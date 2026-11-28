@@ -9,6 +9,15 @@ var RPS_KIND = { Pierre: 'rock', Feuille: 'paper', Ciseaux: 'scissors' };
 var LANG_LABEL = { fr: 'Français', en: 'English', ar: 'العربية' };
 var HS = '#f5a07f', HL = '#d9826a', HY = '#e8a722';
 var NEEDS_LANG = { quiz: 1, series: 1 };
+// icône de chaque jeu (menu des jeux)
+var GAME_ICON = {
+  ttt: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M18 6v36M30 6v36M6 18h36M6 30h36"/><path d="M8 8l8 8M16 8l-8 8" stroke-width="2.5"/><circle cx="36" cy="36" r="4" stroke-width="2.5"/></svg>',
+  rps: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="18" width="14" height="16" rx="6"/><path d="M21 22h8a4 4 0 0 1 0 8h-8"/><path d="M29 14l5-6M34 14l-2-7M37 14l3-6" stroke-width="2.5"/></svg>',
+  series: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="10" width="36" height="24" rx="4"/><path d="M18 40h12M24 34v6M15 6l9 4 9-4"/></svg>',
+  color: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M24 6C12 6 6 14 6 24s6 18 14 18c4 0 4-4 2-7s0-6 4-6h6c8 0 12-5 12-11C44 12 36 6 24 6z"/><circle cx="15" cy="20" r="3" fill="currentColor"/><circle cx="24" cy="14" r="3" fill="currentColor"/><circle cx="33" cy="20" r="3" fill="currentColor"/></svg>',
+  quiz: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="24" cy="24" r="18"/><path d="M18 19a6 6 0 1 1 8 5.5c-1.5.7-2 2-2 3.5v1"/><circle cx="24" cy="34" r="1.6" fill="currentColor"/></svg>',
+  memory: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="12" width="20" height="26" rx="4"/><rect x="22" y="8" width="20" height="26" rx="4" transform="rotate(8 32 21)"/><path d="M28 16c0-2 2-3 3-3s3 1 3 3c0 2-3 3-3 5M31 26v.5"/></svg>'
+};
 var GAME_KEYS = ['ttt', 'rps', 'series', 'color', 'quiz', 'memory'];
 
 function gEl(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -424,6 +433,7 @@ function renderGame() {
     var menu = gEl('div', 'menu');
     GAME_KEYS.forEach(function (k) {
       var mb = gEl('button', 'mcard'); mb.type = 'button';
+      var mico = gEl('span', 'mico'); mico.innerHTML = GAME_ICON[k] || ''; mb.appendChild(mico);
       mb.appendChild(gEl('span', 'mname', T('name_' + k)));
       mb.appendChild(gEl('span', 'mdesc', T('desc_' + k)));
       mb.addEventListener('click', function () {
