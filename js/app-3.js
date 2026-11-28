@@ -3820,6 +3820,51 @@
   $('multi-modal').addEventListener('click', function (e) { if (e.target === this) mClose(); });
   var acctUser = null;
   var ACCT_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2.25c-3.2 0-9.5 1.6-9.5 4.75V21h19v-2c0-3.15-6.3-4.75-9.5-4.75z"/></svg>';
+  // photo : recadrée au centre et réduite à 128 px avant l'envoi
+  function resizeAvatar(file) {
+    return new Promise(function (res, rej) {
+      var fr = new FileReader();
+      fr.onload = function () {
+        var im = new Image();
+        im.onload = function () {
+          var S = 128, c = document.createElement('canvas'); c.width = S; c.height = S;
+          var side = Math.min(im.width, im.height), sx = (im.width - side) / 2, sy = (im.height - side) / 2;
+          c.getContext('2d').drawImage(im, sx, sy, side, side, 0, 0, S, S);
+          var url = c.toDataURL('image/webp', 0.85);
+          if (url.indexOf('data:image/webp') !== 0) url = c.toDataURL('image/jpeg', 0.85);
+          res(url);
+        };
+        im.onerror = function () { rej(new Error('image')); };
+        im.src = fr.result;
+      };
+      fr.onerror = function () { rej(new Error('file')); };
+      fr.readAsDataURL(file);
+    });
+  }
+  var profPending = null;
+  function openProfile() {
+    if (!acctUser) return;
+    var secs = $('authpage').querySelectorAll('.ap-wrap > section');
+    for (var i = 0; i < secs.length; i++) secs[i].hidden = secs[i].id !== 'au-profile';
+    $('authpage').hidden = false; $('authpage').scrollTop = 0;
+    $('acct-menu').hidden = true;
+    profPending = null; $('prof-name').value = acctUser.name || ''; $('prof-msg').textContent = '';
+    $('prof-img').src = acctUser.avatar || '';
+  }
+  $('acct-profile').addEventListener('click', openProfile);
+  $('au-prof-back').addEventListener('click', function () { $('authpage').hidden = true; });
+  $('prof-file').addEventListener('change', function () {
+    var f = this.files && this.files[0]; if (!f) return;
+    resizeAvatar(f).then(function (url) { profPending = url; $('prof-img').src = url; $('prof-msg').textContent = ''; })
+      .catch(function () { $('prof-msg').textContent = "Ce fichier n'est pas une image valide."; });
+  });
+  $('prof-save').addEventListener('click', function () {
+    if (!window.a2gAuth || !acctUser) return;
+    var keep = acctUser.avatar && acctUser.avatar.indexOf('data:') === 0 ? acctUser.avatar : '';
+    window.a2gAuth.saveProfile($('prof-name').value, profPending || keep)
+      .then(function () { profPending = null; $('prof-msg').textContent = 'Profil enregistré.'; })
+      .catch(function () { $('prof-msg').textContent = "Impossible d'enregistrer. Vérifie les règles Firestore."; });
+  });
   function renderAcct() {
     renderBrand();
     var t = $('acct-text'), b = $('acct-btn'), note = $('dev-note');
@@ -3828,7 +3873,8 @@
       t.textContent = '';
       var nb = document.createElement('b'); nb.textContent = acctUser.name || acctUser.email; t.appendChild(nb);
       if (acctUser.email) { var em = document.createElement('span'); em.className = 'em'; em.textContent = acctUser.email; t.appendChild(document.createElement('br')); t.appendChild(em); }
-      b.textContent = (acctUser.name || acctUser.email || '?').trim().charAt(0);
+      if (acctUser.avatar) { b.textContent = ''; var av = document.createElement('img'); av.src = acctUser.avatar; av.alt = ''; b.appendChild(av); }
+      else b.textContent = (acctUser.name || acctUser.email || '?').trim().charAt(0);
       b.classList.add('on'); b.title = 'Mon compte'; b.setAttribute('aria-label', 'Mon compte');
       if (note) note.textContent = tr('devnote');
     } else {
