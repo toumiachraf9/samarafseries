@@ -3848,11 +3848,13 @@
     for (var i = 0; i < secs.length; i++) secs[i].hidden = secs[i].id !== 'au-profile';
     $('authpage').hidden = false; $('authpage').scrollTop = 0;
     $('acct-menu').hidden = true;
+    // « Mon profil » est une vraie page : le retour du navigateur la ferme et revient à l'accueil
+    try { if (!authPushed) { window.history.pushState({ a2gAuth: 1 }, ''); authPushed = true; } } catch (e) {}
     profPending = null; $('prof-name').value = acctUser.name || ''; $('prof-msg').textContent = '';
     $('prof-img').src = acctUser.avatar || '';
   }
   $('acct-profile').addEventListener('click', openProfile);
-  $('au-prof-back').addEventListener('click', function () { $('authpage').hidden = true; });
+  $('au-prof-back').addEventListener('click', function () { closeAuth(); });
   $('prof-file').addEventListener('change', function () {
     var f = this.files && this.files[0]; if (!f) return;
     resizeAvatar(f).then(function (url) { profPending = url; $('prof-img').src = url; $('prof-msg').textContent = ''; })
@@ -3958,7 +3960,14 @@
   });
   $('acct-go-login').addEventListener('click', function () { openAuth('login'); });
   $('acct-go-signup').addEventListener('click', function () { openAuth('signup'); });
-  $('acct-out').addEventListener('click', function () { $('acct-menu').hidden = true; if (window.a2gAuth) window.a2gAuth.out(); });
+  // Se déconnecter : écran « Déconnexion… », puis la page est rechargée (comme sur les grands sites)
+  $('acct-out').addEventListener('click', function () {
+    $('acct-menu').hidden = true;
+    $('leave-screen').hidden = false; document.body.classList.add('leaving');
+    var minWait = new Promise(function (r) { setTimeout(r, 900); });
+    var out = (window.a2gAuth ? window.a2gAuth.out() : Promise.resolve()).catch(function () {});
+    Promise.all([out, minWait]).then(function () { location.replace(location.pathname + location.search); });
+  });
   document.addEventListener('click', function (e) { if (!$('acct-menu').hidden && !e.target.closest('.home-acct')) $('acct-menu').hidden = true; });
   // les écouteurs des pages de connexion sont isolés : une erreur ici ne doit jamais empêcher le site de démarrer
   try {
