@@ -5,7 +5,7 @@
     var A = await import(base + 'firebase-app.js');
     var U = await import(base + 'firebase-auth.js');
     var F = await import(base + 'firebase-firestore.js');
-    var app = initializeApp({
+    var app = A.initializeApp({
       apiKey: "AIzaSyBMLpHz3JBPI1_RFYXcl4PdHhE10FB_v8Q",
       authDomain: "anything2gether-9be31.firebaseapp.com",
       projectId: "anything2gether-9be31",
