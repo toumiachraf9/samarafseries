@@ -431,8 +431,8 @@ function renderGame() {
     if (PICK) { drawPicker(body); return; }
     body.appendChild(gEl('p', 'gmsg', T('menu_intro')));
     var menu = gEl('div', 'menu');
-    GAME_KEYS.forEach(function (k) {
-      var mb = gEl('button', 'mcard'); mb.type = 'button';
+    GAME_KEYS.forEach(function (k, i) {
+      var mb = gEl('button', 'mcard'); mb.type = 'button'; mb.style.setProperty('--i', i);
       var mico = gEl('span', 'mico'); mico.innerHTML = GAME_ICON[k] || ''; mb.appendChild(mico);
       mb.appendChild(gEl('span', 'mname', T('name_' + k)));
       mb.appendChild(gEl('span', 'mdesc', T('desc_' + k)));

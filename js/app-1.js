@@ -254,6 +254,7 @@
   window.__theme = {
     bind: function (fnSend, fnConns, fnNote, fnHost) { send = fnSend; getConns = fnConns; notifyFn = fnNote; if (fnHost) amHost = fnHost; },
     refresh: function () { syncUI(); },
+    reload: function () { load(); apply(); },
     snapshot: snapshot,
     receive: receive
   };
