@@ -51,5 +51,44 @@
         prof = data; emit(build(u, prof));
       }
     };
+
+    // YouTube (lecture seule) : abonnements -> vidéos de moins de 60 s (Shorts)
+    var ytToken = null, ytExp = 0;
+    async function ytAuth() {
+      if (ytToken && Date.now() < ytExp) return ytToken;
+      var p = new U.GoogleAuthProvider();
+      p.addScope('https://www.googleapis.com/auth/youtube.readonly');
+      var res = await U.signInWithPopup(auth, p);
+      var cred = U.GoogleAuthProvider.credentialFromResult(res);
+      ytToken = cred && cred.accessToken; ytExp = Date.now() + 50 * 60 * 1000;
+      return ytToken;
+    }
+    async function yt(path, params) {
+      var r = await fetch('https://www.googleapis.com/youtube/v3/' + path + '?' + new URLSearchParams(params).toString(),
+        { headers: { Authorization: 'Bearer ' + ytToken } });
+      if (!r.ok) throw new Error('yt-' + r.status);
+      return r.json();
+    }
+    function isoSecs(d) { var x = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(d || ''); return x ? (+x[1] || 0) * 3600 + (+x[2] || 0) * 60 + (+x[3] || 0) : 9999; }
+    window.a2gShorts = async function () {
+      await ytAuth();
+      var subs = await yt('subscriptions', { part: 'snippet', mine: 'true', maxResults: '50' });
+      var chans = (subs.items || []).map(function (x) { return x.snippet.resourceId.channelId; });
+      if (!chans.length) return [];
+      var ch = await yt('channels', { part: 'contentDetails', id: chans.join(','), maxResults: '50' });
+      var pls = (ch.items || []).map(function (x) { return x.contentDetails.relatedPlaylists.uploads; });
+      var lists = await Promise.all(pls.map(function (pl) { return yt('playlistItems', { part: 'contentDetails', playlistId: pl, maxResults: '10' }); }));
+      var ids = [];
+      lists.forEach(function (l) { (l.items || []).forEach(function (x) { ids.push(x.contentDetails.videoId); }); });
+      var out = [];
+      for (var j = 0; j < ids.length; j += 50) {
+        var vs = await yt('videos', { part: 'contentDetails,snippet', id: ids.slice(j, j + 50).join(','), maxResults: '50' });
+        (vs.items || []).forEach(function (v) {
+          if (isoSecs(v.contentDetails.duration) <= 60) out.push({ id: v.id, title: v.snippet.title, pub: v.snippet.publishedAt });
+        });
+      }
+      out.sort(function (a, b) { return a.pub < b.pub ? 1 : -1; });
+      return out.slice(0, 200);
+    };
   } catch (e) { console.error('[comptes]', e); }
 })();

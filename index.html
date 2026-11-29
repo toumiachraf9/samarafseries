@@ -692,6 +692,9 @@
   /* pages du compte : glissent depuis la droite comme une navigation */
   .authpage { animation: pageSlide .35s cubic-bezier(.2,.8,.2,1) both; }
   @keyframes pageSlide { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+  .shbar { position: absolute; left: 10px; top: 10px; z-index: 8; display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,.55); padding: 6px; border-radius: 12px; }
+  .shbar[hidden] { display: none; }
+  .shbar #sh-label { color: #fff; font-size: 13px; min-width: 56px; text-align: center; }
   .btn.right { border-color: #2e9e4f; }
   .btn.wrong { border-color: #c44; }
   .rbar { display: flex; gap: 4px; margin-top: 4px; }
@@ -942,6 +945,7 @@
         <video id="video" playsinline controls></video>
 
         <div id="yt" hidden></div>
+        <div class="shbar" id="shbar" hidden><button class="btn small" id="sh-prev" type="button">▲</button><span id="sh-label"></span><button class="btn small" id="sh-next" type="button">▼</button></div>
         <div class="pctl" id="pctl" hidden><button class="btn small" id="p-stop" type="button">■ Stop</button><button class="btn small" id="p-clear" type="button">✕ Clear</button></div>
 
         <div class="drop" id="drop">
@@ -951,6 +955,7 @@
             <progress id="prog" max="100" value="0" hidden></progress>
             <div class="srcgrid"><button class="srctile" type="button" data-quick="youtube"><span class="sico" style="background:#ff0000;color:#fff"><img src="assets/icon-03-60c25fde.png" alt="" data-remove-on-error><svg viewBox="0 0 24 24" width="22" height="22" fill="#fff" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span><span class="slbl">YouTube</span></button><button class="srctile" type="button" data-quick="dailymotion"><span class="sico" style="background:#0066dc;color:#fff"><img src="assets/icon-04-161059f0.png" alt="" data-remove-on-error>d</span><span class="slbl">Dailymotion</span></button><button class="srctile" type="button" data-quick="twitch"><span class="sico" style="background:#9146ff;color:#fff"><img src="assets/icon-05-2d954c88.png" alt="" data-remove-on-error>t</span><span class="slbl">Twitch</span></button><button class="srctile" type="button" data-quick="kick"><span class="sico" style="background:#000;color:#53fc18"><img src="assets/icon-06-a312cbd7.png" alt="" data-remove-on-error>K</span><span class="slbl">Kick</span></button><button class="srctile" type="button" data-quick="spotify"><span class="sico" style="background:#000;color:#1db954"><img src="assets/icon-07-e912091d.png" alt="" data-remove-on-error>S</span><span class="slbl">Spotify</span></button><button class="srctile" type="button" data-quick="facebook"><span class="sico" style="background:#1877f2;color:#fff"><img src="assets/icon-08-057ffe0f.png" alt="" data-remove-on-error>f</span><span class="slbl">Facebook</span></button><button class="srctile" id="src-screen" type="button" hidden><span class="sico" style="background:#2d2b3f;color:#fff"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><span class="slbl" data-i18n="scr_label">Partager l'écran</span></button>
             <button class="srctile" id="src-multi" type="button"><span class="sico" style="background:#2d2b52;color:#fff"><img src="assets/icon-09-dea6b4cb.png" alt=""></span><span class="slbl" data-i18n="multi_label">Multi-vidéo</span></button>
+            <button class="srctile" id="src-shorts" type="button"><span class="sico" style="background:#ff2d2d;color:#fff"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 9l4 2.5-4 2.5z" fill="currentColor"/></svg></span><span class="slbl" data-i18n="src_shorts">Shorts</span></button>
             <button class="srctile" id="src-games" type="button"><span class="sico" style="background:#12213a;padding:0;overflow:hidden"><img src="assets/games-icon.png" alt="" style="width:100%;height:100%;object-fit:cover;display:block"></span><span class="slbl" data-i18n="src_games">Jeux</span></button>
             <button class="srctile" id="btn-pick" type="button"><span class="sico" style="background:#4fd1c5;color:#12111a"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></span><span class="slbl" data-i18n="src_file">Fichier vidéo</span></button></div>
           </div>
@@ -1180,7 +1185,7 @@
 <script src="js/games-q-series.js?v=2"></script>
 <script src="js/games-q-artrivia.js?v=2"></script>
 <script src="js/games.js?v=37"></script>
-<script src="js/app-3.js?v=46"></script>
-<script type="module" src="js/app-4-module.js?v=3"></script>
+<script src="js/app-3.js?v=47"></script>
+<script type="module" src="js/app-4-module.js?v=4"></script>
 </body>
 </html>
