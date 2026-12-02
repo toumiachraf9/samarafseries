@@ -1487,12 +1487,6 @@
         if (pcx) pcx.addEventListener('iceconnectionstatechange', function () {
           var st = pcx.iceConnectionState;
           if (st === 'connected' || st === 'completed') { reTries = 0; clearTimeout(netRestartT); }
-          if (st === 'disconnected') {                    // coupure passagère : on relance la négociation d'abord
-            clearTimeout(netRestartT);
-            netRestartT = setTimeout(function () {
-              if (pcx.iceConnectionState === 'disconnected') { try { if (pcx.restartIce) pcx.restartIce(); } catch (e) {} }
-            }, 2500);
-          }
           if (st === 'failed') {                          // liaison directe impossible : on passe tout de suite par le relais
             sysOnce('ice-fail', "La connexion directe n'a pas pu s'établir. Si ça persiste, essayez depuis un autre réseau (Wi-Fi ou 4G).", 120000);
             if (!isHost && !relayNow()) guestLink();
