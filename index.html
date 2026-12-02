@@ -734,7 +734,25 @@
   .netq.good { color: #3ddc84; }
   .netq.mid { color: #ffb347; }
   .netq.bad { color: #ff5c5c; }
-  .btn.dimmed { opacity: .35; filter: grayscale(.5); cursor: not-allowed; }
+  .btn.dimmed { opacity: .35; filter: grayscale(.5); cursor: not-allowed; pointer-events: none; }
+  /* barre des commandes : se cache quand une vidéo joue, flèche pour l'afficher quelques secondes */
+  .filebar { transition: opacity .3s ease, padding .35s ease, border-width .35s ease; }
+  .filebar.bar-off { max-height: 0 !important; opacity: 0; padding-top: 0 !important; padding-bottom: 0 !important; overflow: hidden; border-width: 0 !important; }
+  .filebar.bar-peek { max-height: 400px; opacity: 1; }
+  .bar-toggle { display: block; margin: 6px auto 0; background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 2px 16px; color: var(--fg); font-size: 16px; line-height: 1.2; cursor: pointer; transition: transform .35s ease; }
+  .bar-toggle:active { transform: scale(.94); }
+  .bar-toggle[hidden] { display: none; }
+  .bar-toggle.open { transform: rotate(180deg); }
+  /* bouton d'envoi : icône avion dans un carré, couleur du thème */
+  .send .btn.primary.send-ico { width: 40px; height: 40px; min-width: 40px; padding: 0; background: transparent; border: 0; color: var(--accent); display: inline-flex; align-items: center; justify-content: center; box-shadow: none; }
+  .send .btn.primary.send-ico svg { width: 40px; height: 40px; display: block; }
+  .send .btn.primary.send-ico:active { transform: scale(.92); }
+  /* icône d'envoi à l'intérieur de la zone d'écriture, à droite */
+  .send { position: relative; }
+  .send #msg { padding-right: 46px; }
+  .send .btn.primary.send-ico { position: absolute; right: 22px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; min-width: 30px; min-height: 30px; margin: 0; }
+  .send .btn.primary.send-ico svg { width: 30px; height: 30px; }
+  .send .btn.primary.send-ico:active { transform: translateY(-50%) scale(.9); }
   .btn.right { border-color: #2e9e4f; }
   .btn.wrong { border-color: #c44; }
   .rbar { display: flex; gap: 4px; margin-top: 4px; }
@@ -1036,6 +1054,7 @@
           </div>
         </div>
       </div>
+      <button class="bar-toggle" id="bar-toggle" type="button" title="Afficher les commandes" hidden>▾</button>
       <div class="filebar">
         <span class="fname" id="fname" data-i18n="r_nov">Aucune vidéo pour l'instant</span>
         <span class="xfer" id="xfer" hidden></span>
@@ -1092,7 +1111,7 @@
         <input type="file" id="photo" accept="image/*" hidden>
         </div>
         <input type="text" id="msg" maxlength="500" placeholder="Écrire un message…" data-i18n-ph="r_msg_ph">
-        <button class="btn primary" type="submit" data-i18n="r_send">Envoyer</button>
+        <button class="btn primary send-ico" type="submit" data-i18n-title="r_send" aria-label="Envoyer" title="Envoyer"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M19.6 5.1 4.1 11.2c-.4.2-.4.7.1.9l4 1.2 1.5 4.4c.2.5.7.6 1 .2l2.2-2.6 3.5 2.6c.4.3.9.1 1-.3l2.2-12.9c.1-.5-.4-.9-.9-.6z" fill="currentColor"/></svg></button>
       </form>
     </aside>
   </div>
@@ -1232,7 +1251,7 @@
 <script src="js/games-q-series.js?v=2"></script>
 <script src="js/games-q-artrivia.js?v=2"></script>
 <script src="js/games.js?v=38"></script>
-<script src="js/app-3.js?v=70"></script>
+<script src="js/app-3.js?v=74"></script>
 <script type="module" src="js/app-4-module.js?v=6"></script>
 </body>
 </html>
