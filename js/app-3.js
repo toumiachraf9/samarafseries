@@ -1618,6 +1618,8 @@
       case 'source':
         // transfert déjà en cours pour cette même vidéo (reconnexion, message en double) : on ne remet rien à zéro
         if (!localFile && roomMode === 'file' && rx && rx.meta && !rx.done && rx.meta.key === d.key) break;
+        // reconnexion : j'ai déjà cette même vidéo chargée → je ne la remets pas à zéro (la position arrive ensuite)
+        if (hasVideo && !localFile && roomMode === 'file' && rx && rx.meta && rx.meta.key === d.key) break;
         if (rx && rx.meta && rx.meta.key !== d.key) teardownRx();
         if (DISK_OK) cleanDisk(d.key);
         // un ami choisit une vidéo : la mienne (si j'en ai une) est remplacée par la sienne
@@ -1706,40 +1708,34 @@
   var netQ = document.createElement('span');
   netQ.id = 'netq'; netQ.className = 'netq'; netQ.hidden = true;
   $('status-text').insertAdjacentElement('afterend', netQ);
-  var rttNow = 0;   // dernière latence mesurée (ms) : sert à adapter l'envoi de fichiers
+  var rttNow = 0, netLastOk = 0;   // dernière latence mesurée (ms) : sert à adapter l'envoi de fichiers
   setInterval(function () {
     var c = openConns()[0], pcx = c && c.peerConnection;
-    if (!pcx || !pcx.getStats) { netQ.hidden = true; return; }
+    if (!pcx || !pcx.getStats) { if (!openConns().length) netQ.hidden = true; return; }
     pcx.getStats().then(function (rep) {
       var rtt = null, pair = null;
-      rep.forEach(function (r) { if (r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded' && typeof r.currentRoundTripTime === 'number') { rtt = r.currentRoundTripTime; pair = r; } });
-      if (rtt === null) { netQ.hidden = true; return; }
+      rep.forEach(function (r) { if (r.type === 'candidate-pair' && (r.nominated || r.selected) && r.state === 'succeeded' && typeof r.currentRoundTripTime === 'number') { rtt = r.currentRoundTripTime; pair = r; } });
+      if (rtt === null) { if (Date.now() - netLastOk > 8000) netQ.hidden = true; return; }   // une mesure manquante ne cache plus l'indicateur tout de suite
+      netLastOk = Date.now();
       var local = pair && rep.get(pair.localCandidateId);
       var relay = !!(local && local.candidateType === 'relay');          // passe par le relais Cloudflare (payant au-delà du quota)
       var ms = Math.round(rtt * 1000); rttNow = ms;
       var cls = relay ? 'relay' : (ms < 150 ? 'good' : (ms < 400 ? 'mid' : 'bad'));
       var lbl = relay ? 'relais' : (cls === 'good' ? 'bonne' : (cls === 'mid' ? 'faible' : 'mauvaise'));
       netQ.hidden = false; netQ.className = 'netq ' + cls; netQ.textContent = '● ' + lbl + ' · ' + ms + ' ms';
-    }).catch(function () { netQ.hidden = true; });
+    }).catch(function () { if (Date.now() - netLastOk > 8000) netQ.hidden = true; });
   }, 2000);
   // barre des commandes : cachée quand une vidéo est dans le lecteur, la flèche l'affiche quelques secondes
-  var barT = null;
+  // la pastille affiche ou cache la barre ; son état reste jusqu'au prochain clic
+  var barOpen = false;
   function barSync() {
     var bar = document.querySelector('.filebar'), tg = $('bar-toggle');
     if (!bar || !tg) return;
     tg.hidden = !hasVideo;
-    var peek = bar.classList.contains('bar-peek');
-    bar.classList.toggle('bar-off', !!hasVideo && !peek);
-    tg.classList.toggle('open', !!hasVideo && peek);
+    bar.classList.toggle('bar-off', !!hasVideo && !barOpen);
+    tg.classList.toggle('open', !!hasVideo && barOpen);
   }
-  function barPeek() {
-    var bar = document.querySelector('.filebar'); if (!bar) return;
-    bar.classList.add('bar-peek'); bar.classList.remove('bar-off');
-    clearTimeout(barT);
-    barT = setTimeout(function () { bar.classList.remove('bar-peek'); barSync(); }, 4000);
-    barSync();
-  }
-  $('bar-toggle').addEventListener('click', barPeek);
+  $('bar-toggle').addEventListener('click', function () { barOpen = !barOpen; barSync(); });
   setInterval(barSync, 500);
   // état de stockage de chacun : visible uniquement par l'hôte
   var storeQ = document.createElement('span');
@@ -1753,13 +1749,14 @@
     storeQ.hidden = false; storeQ.textContent = 'Stockage · ' + disk + ' disque · ' + ram + ' RAM';
   }
   // réseau revenu ou changé (Wi-Fi ↔ 4G) : on rétablit tout de suite, sans attendre
+  // réseau revenu : on ne fait quelque chose que si la liaison est réellement coupée
+  // (le changement de réseau se déclenche souvent sur téléphone : ne jamais relancer une liaison qui marche)
   function onNetChange() {
-    lastTry = 0; reTries = 0;
-    openConns().forEach(function (c) { try { if (c.peerConnection && c.peerConnection.restartIce) c.peerConnection.restartIce(); } catch (e) {} });
+    if (openConns().length) return;
+    lastTry = 0;
     guestLink();
   }
   window.addEventListener('online', onNetChange);
-  try { if (navigator.connection) navigator.connection.addEventListener('change', onNetChange); } catch (e) {}
   // retour au premier plan (appel téléphonique, changement d'application, réseau revenu) : on vérifie tout de suite que le lien est vivant
   function onResume() {
     if (!peer || document.hidden) return;
