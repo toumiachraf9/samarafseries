@@ -516,9 +516,7 @@
     var pct = Math.min(100, 100 * st.got / st.meta.size);
     if (hasVideo) {                                  // la vidéo est déjà chargée : pas d'overlay par-dessus la lecture, seulement la progression
       $('drop').hidden = true;
-      var t = 'Réception · ' + mbTxt(st.got) + ' / ' + mbTxt(st.meta.size) + ' · ' + pct.toFixed(1) + ' %';
-      if (pv.active && !pv.done) t += ' · lisible jusqu’à ' + fmtT(pvAllowed());
-      setXfer(t);
+      setXfer('Réception ' + Math.floor(pct) + ' %');   // seulement l'état et le pourcentage
       return;
     }
     setXfer('');
