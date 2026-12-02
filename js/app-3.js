@@ -1722,6 +1722,25 @@
       netQ.hidden = false; netQ.className = 'netq ' + cls; netQ.textContent = '● ' + lbl + ' · ' + ms + ' ms';
     }).catch(function () { netQ.hidden = true; });
   }, 2000);
+  // barre des commandes : cachée quand une vidéo est dans le lecteur, la flèche l'affiche quelques secondes
+  var barT = null;
+  function barSync() {
+    var bar = document.querySelector('.filebar'), tg = $('bar-toggle');
+    if (!bar || !tg) return;
+    tg.hidden = !hasVideo;
+    var peek = bar.classList.contains('bar-peek');
+    bar.classList.toggle('bar-off', !!hasVideo && !peek);
+    tg.classList.toggle('open', !!hasVideo && peek);
+  }
+  function barPeek() {
+    var bar = document.querySelector('.filebar'); if (!bar) return;
+    bar.classList.add('bar-peek'); bar.classList.remove('bar-off');
+    clearTimeout(barT);
+    barT = setTimeout(function () { bar.classList.remove('bar-peek'); barSync(); }, 4000);
+    barSync();
+  }
+  $('bar-toggle').addEventListener('click', barPeek);
+  setInterval(barSync, 500);
   // état de stockage de chacun : visible uniquement par l'hôte
   var storeQ = document.createElement('span');
   storeQ.id = 'storeq'; storeQ.className = 'storeq'; storeQ.hidden = true;
@@ -3241,14 +3260,14 @@
 
   /* ---------- interface ---------- */
   /* ---------- page d'accueil : retour visuel, clavier ---------- */
-  var busyTm = null, busyAt = 0, busyTimers = [], busyTotal = 0;
+  var busyTm = null, busyAt = 0, busyTimers = [], busyTotal = 0, busyNow = false;
   // étapes du message pendant le chargement : (clé de texte, délai avant la suivante en ms)
   var BUSY_STEPS = {
     create: [['conn_1', 400], ['conn_2', 350], ['create_wait', 800], ['conn_done', 450]],   // total ≈ 2 s, création la plus longue
     join:   [['conn_1', 500], ['conn_2', 400], ['conn_3', 600], ['conn_done', 500]]        // total ≈ 2 s
   };
   function setBusy(on, mode) {
-    busyAt = on ? Date.now() : busyAt;
+    busyAt = on ? Date.now() : busyAt; busyNow = !!on;
     var T = I18N[curLang] || I18N.fr;
     busyTimers.forEach(function (t) { clearTimeout(t); }); busyTimers = [];
     clearTimeout(busyTm);
@@ -3287,10 +3306,12 @@
   $('code').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('btn-join').click(); } });
 
   $('btn-create').addEventListener('click', function () {
+    if (busyNow) return;
     var n = readName(); if (!n) return;
     myName = n; setBusy(true, 'create'); createRoom();
   });
   $('btn-join').addEventListener('click', function () {
+    if (busyNow) return;
     var n = readName(); if (!n) return;
     var id = cleanId($('room-id').value);
     if (id.length !== 9) { $('home-error').textContent = "Entre l'ID de la salle (9 chiffres)."; $('room-id').focus(); return; }
@@ -3380,7 +3401,13 @@
     if (notify) conns.slice().forEach(function (c) { try { c.send({ t: isHost ? 'closed' : 'bye' }); } catch (e) {} });
     try { sessionStorage.removeItem('a2g-session'); } catch (e) {}
     try { if (msg) sessionStorage.setItem('a2g-notice', msg); } catch (e) {}
-    if (notify) { document.body.classList.add('leaving'); $('leave-screen').hidden = false; }
+    if (notify) {
+      // Quitter : la vidéo s'arrête et se vide dès que l'écran de déconnexion apparaît (comme Stop puis Clear)
+      try { video.pause(); } catch (e) {}
+      try { stopYT(true); stopEmbed(true); } catch (e) {}
+      try { video.removeAttribute('src'); video.load(); } catch (e) {}
+      document.body.classList.add('leaving'); $('leave-screen').hidden = false;
+    }
     setTimeout(function () { location.replace(location.pathname + location.search); }, notify ? 1100 : 0);
   }
   // Quitter : demande d'abord confirmation
