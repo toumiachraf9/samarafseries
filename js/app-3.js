@@ -514,14 +514,10 @@
     if (now - (st.shownAt || 0) < 250 && st.got < st.meta.size) return;
     st.shownAt = now;
     var pct = Math.min(100, 100 * st.got / st.meta.size);
-    if (hasVideo) {
-      var t = 'Réception ' + Math.floor(pct) + ' %';
-      if (pv.active && !pv.done) t += ' · lisible jusqu’à ' + fmtT(pvAllowed());
-      setXfer(t);
-    } else {
-      setXfer('');
-      setDrop('Réception de la vidéo', st.meta.name + ' · ' + mbTxt(st.got) + ' / ' + mbTxt(st.meta.size) + ' · ' + pct.toFixed(1) + ' %', false, Math.floor(pct));
-    }
+    var sub = st.meta.name + ' · ' + mbTxt(st.got) + ' / ' + mbTxt(st.meta.size) + ' · ' + pct.toFixed(1) + ' %';
+    if (hasVideo && pv.active && !pv.done) sub += ' · lisible jusqu’à ' + fmtT(pvAllowed());
+    setXfer('');
+    setDrop('Réception de la vidéo', sub, false, Math.floor(pct));   // même affichage que chez l'hôte
   }
   // Réception côté ami : chaque morceau est écrit sur le disque de l'appareil (stockage privé du site),
   // au fur et à mesure. La mémoire reste faible, quelle que soit la taille du fichier.
@@ -1784,7 +1780,7 @@
   function leave(e) {
     // l'hôte qui ferme l'onglet ferme le salon pour tout le monde ; l'ami ne fait que se retirer
     // l'hôte qui ferme la page : la salle est fermée, elle ne sera pas restaurée à la réouverture
-    if (isHost && !(e && e.persisted)) { try { localStorage.removeItem('a2g-session'); } catch (x) {} }
+    if (isHost && !(e && e.persisted)) { try { sessionStorage.removeItem('a2g-session'); } catch (x) {} }
     if (!(e && e.persisted)) conns.slice().forEach(function (c) { try { c.send({ t: isHost ? 'closed' : 'bye' }); } catch (x) {} });
     if (!(e && e.persisted)) { try { peer && peer.destroy(); } catch (x) {} }     // page mise en cache (retour arrière) : on garde la connexion
   }
@@ -2959,8 +2955,9 @@
 
   /* ---------- salle ---------- */
   function backHome(msg) {
+    enterTok++;                                          // annule une entrée encore en attente (code refusé)
     setBusy(false);
-    try { localStorage.removeItem('a2g-session'); } catch (e) {}
+    try { sessionStorage.removeItem('a2g-session'); } catch (e) {}
     holdScreen(false);
     try { peer && peer.destroy(); } catch (e) {}
     conns = []; peer = null;
@@ -3041,11 +3038,12 @@
   }
   /* ---------- session : le salon reste ouvert après actualisation ---------- */
   function saveSession() {
-    try { localStorage.setItem('a2g-session', JSON.stringify({ host: isHost, id: roomId, code: roomCode, name: myName })); } catch (e) {}
+    try { sessionStorage.setItem('a2g-session', JSON.stringify({ host: isHost, id: roomId, code: roomCode, name: myName })); } catch (e) {}
   }
   function readSession() {
+    try { localStorage.removeItem('a2g-session'); } catch (e) {}   // ancienne version : ne doit plus rouvrir une salle
     try {
-      var x = JSON.parse(localStorage.getItem('a2g-session') || 'null');
+      var x = JSON.parse(sessionStorage.getItem('a2g-session') || 'null');
       return (x && /^[1-9][0-9]{8}$/.test(x.id) && /^[A-Z0-9]{6}$/.test(x.code)) ? x : null;
     } catch (e) { return null; }
   }
@@ -3350,7 +3348,7 @@
     if (closing) return;
     closing = true;
     if (notify) conns.slice().forEach(function (c) { try { c.send({ t: isHost ? 'closed' : 'bye' }); } catch (e) {} });
-    try { localStorage.removeItem('a2g-session'); } catch (e) {}
+    try { sessionStorage.removeItem('a2g-session'); } catch (e) {}
     try { if (msg) sessionStorage.setItem('a2g-notice', msg); } catch (e) {}
     if (notify) { document.body.classList.add('leaving'); $('leave-screen').hidden = false; }
     setTimeout(function () { location.replace(location.pathname + location.search); }, notify ? 1100 : 0);
@@ -4053,11 +4051,12 @@
       .catch(function () { $('prof-reset-msg').textContent = T.prof_reset_err; });
   });
   // attente un peu plus longue à la création ou à l'entrée : donne l'impression d'un vrai serveur
-  var enterRoomNow = enterRoom;
+  var enterRoomNow = enterRoom, enterTok = 0;
   enterRoom = function () {
     var wait = busyAt ? Math.max(0, 1500 - (Date.now() - busyAt)) : 0;
     busyAt = 0;
-    if (wait) setTimeout(enterRoomNow, wait); else enterRoomNow();
+    var tok = ++enterTok;
+    if (wait) setTimeout(function () { if (tok === enterTok) enterRoomNow(); }, wait); else enterRoomNow();
   };
   $('prof-file').addEventListener('change', function () {
     var f = this.files && this.files[0]; if (!f) return;
