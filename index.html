@@ -726,6 +726,14 @@
   .plyr__control.cin-btn, .plyr__control.pl-stop, .plyr__control.pl-clear { opacity: 1; }
   .plyr__control.pl-stop[hidden], .plyr__control.pl-clear[hidden] { display: none; }
   .plyr__control.cin-btn .cin-ico { font-size: 17px; line-height: 1; }
+    /* qualité de la liaison dans l'en-tête */
+  .netq { font-size: 12px; margin-inline-start: 8px; font-weight: 600; }
+  .netq[hidden] { display: none; }
+  .storeq { font-size: 12px; color: var(--muted); margin-inline-start: 8px; }
+  .storeq[hidden] { display: none; }
+  .netq.good { color: #3ddc84; }
+  .netq.mid { color: #ffb347; }
+  .netq.bad { color: #ff5c5c; }
   .btn.right { border-color: #2e9e4f; }
   .btn.wrong { border-color: #c44; }
   .rbar { display: flex; gap: 4px; margin-top: 4px; }
@@ -1223,7 +1231,7 @@
 <script src="js/games-q-series.js?v=2"></script>
 <script src="js/games-q-artrivia.js?v=2"></script>
 <script src="js/games.js?v=38"></script>
-<script src="js/app-3.js?v=58"></script>
+<script src="js/app-3.js?v=62"></script>
 <script type="module" src="js/app-4-module.js?v=6"></script>
 </body>
 </html>

@@ -47,6 +47,7 @@
     catch (e) { return Math.random().toString(36).slice(2, 10); }
   })();
   var joinedOnce = false, noReconnect = false, lastTry = 0, typers = {}, lastTypingSent = 0;
+  var reTries = 0, netRestartT = null;   // reconnexion progressive et relance de négociation
   var hadGuest = false, emptySince = 0, EMPTY_LIMIT = 60000, closing = false;   // plus personne en ligne depuis plus d'une minute : le salon se ferme
   var history = [], seenMids = {}, msgSeq = 0, lostShown = false, lastResume = 0, lastUnavail = 0;
   var remote = { playing: false, time: 0, at: 0, known: false };   // dernier état connu de la source
@@ -305,8 +306,8 @@
         for (var off = from; off < f.size; off += SL) {
           if (id !== xferId || c.dead || !c.open) return;                        // autre fichier, nouvel envoi, ou ami parti
           // on n'envoie pas plus loin que l'accusé de réception : pas de file qui gonfle en mémoire
-          while (c.open && !c.dead && (sent - acked > WINDOW || (c.dataChannel && c.dataChannel.bufferedAmount > 4194304))) {
-            if (sent - acked > WINDOW && Date.now() - lastAckAt > 30000) throw new Error('stall');
+          while (c.open && !c.dead && (sent - acked > winNow() || (c.dataChannel && c.dataChannel.bufferedAmount > 4194304))) {
+            if (sent - acked > winNow() && Date.now() - lastAckAt > 30000) throw new Error('stall');
             await sleep(20);
           }
           c.send(await readSlice(f, off, Math.min(f.size, off + SL)));           // relit en cas d'échec ponctuel
@@ -1416,6 +1417,7 @@
     txt.textContent = roomCount > 1 ? roomCount + ' en ligne' : 'Connecté'; }
     else { dot.className = 'dot wait'; txt.textContent = isHost ? "En attente d'un ami…" : (joinedOnce ? 'Connexion perdue · reconnexion…' : 'Connexion…'); }
     if (window.__theme) window.__theme.refresh();
+    renderStore();
   }
   // présence : l'hôte envoie le nombre de personnes toutes les 3 s (même rythme que la synchro)
   setInterval(function () {
@@ -1480,12 +1482,23 @@
     c.on('open', function () {
       // un lien valide existe déjà : cette connexion en double est abandonnée
       if (!isHost && openConns().some(function (o) { return o !== c && !o.dead; })) { c.replaced = true; dropConn(c, true); return; }
-      c.wasOpen = true;
+      c.wasOpen = true; reTries = 0;
       c.lastSeen = Date.now();
       try {                                               // prévient si la liaison directe échoue (réseau bloqué)
         var pcx = c.peerConnection;
         if (pcx) pcx.addEventListener('iceconnectionstatechange', function () {
-          if (pcx.iceConnectionState === 'failed') sysOnce('ice-fail', "La connexion directe n'a pas pu s'établir. Si ça persiste, essayez depuis un autre réseau (Wi-Fi ou 4G).", 120000);
+          var st = pcx.iceConnectionState;
+          if (st === 'connected' || st === 'completed') { reTries = 0; clearTimeout(netRestartT); }
+          if (st === 'disconnected') {                    // coupure passagère : on relance la négociation d'abord
+            clearTimeout(netRestartT);
+            netRestartT = setTimeout(function () {
+              if (pcx.iceConnectionState === 'disconnected') { try { if (pcx.restartIce) pcx.restartIce(); } catch (e) {} }
+            }, 2500);
+          }
+          if (st === 'failed') {                          // liaison directe impossible : on passe tout de suite par le relais
+            sysOnce('ice-fail', "La connexion directe n'a pas pu s'établir. Si ça persiste, essayez depuis un autre réseau (Wi-Fi ou 4G).", 120000);
+            if (!isHost && !relayNow()) guestLink();
+          }
         });
       } catch (e) {}
       if (conns.indexOf(c) < 0) conns.push(c);
@@ -1496,6 +1509,7 @@
       }
       updateStatus();
       c.send({ t: 'hello', name: myName, cid: myCid, gid: gameId, q: myQ, a: myA, code: isHost ? '' : roomCode });
+      c.send({ t: 'store', mode: DISK_OK ? 'disk' : 'ram' });   // dit à l'hôte si son navigateur garde les fichiers sur le disque ou en RAM
     });
     c.on('data', function (d) { c.lastSeen = Date.now(); handle(d, c); });
     c.on('close', function () { dropConn(c); });
@@ -1518,6 +1532,7 @@
       else sendBest(c.peer);                                                   // diffusion live vers cet ami
     }
     if (yt.active) c.send({ t: 'yt', id: yt.id, time: ytCur(), playing: ytPlaying(), name: myName, audio: !!yt.audio });
+    else if (hasVideo && !liveMode) c.send({ t: 'state', playing: !video.paused, time: video.currentTime });   // reprend la position exacte, sans clic sur Sync
     if (multi.active && isHost) { c.send({ t: 'multi', a: multi.a, b: multi.b }); c.send({ t: 'mmute', k: 'A', on: !!multi.mutedA }); c.send({ t: 'mmute', k: 'B', on: !!multi.mutedB }); }
     if (embedSrc) c.send({ t: 'embed', src: embedSrc, label: embedLabel, name: myName });
     if (spot.active && isHost) c.send({ t: 'spot', uri: spot.uri, name: myName });
@@ -1530,6 +1545,7 @@
     switch (d.t) {
       case 'denied':                                 // l'hôte a refusé le code d'accès
         noReconnect = true; backHome("Code d'accès incorrect pour cette salle. Vérifie l'ID et le code."); return;
+      case 'store': c.storeMode = d.mode === 'disk' ? 'disk' : 'ram'; renderStore(); break;
       case 'hello':                                  // arrivée silencieuse : rien dans le chat
         if (isHost) c.pname = String(d.name || '').slice(0, 20);
         if (isHost && d.code !== roomCode) {         // mauvais code d'accès : connexion refusée
@@ -1665,12 +1681,21 @@
   }
 
   // Présence : chacun envoie un signe de vie toutes les 3 s. Sans nouvelles pendant 20 s, la connexion est considérée coupée.
+  function relayNow() {
+    if (isHost || relayOnly) return false;
+    relayOnly = true;
+    try { if (peer) peer.destroy(); } catch (e) {}
+    peer = null; lastTry = 0; reTries = 0;
+    guestLink();
+    return true;
+  }
   // invité : rétablit le lien avec l'hôte (nouveau lien de signalisation, ou nouvelle connexion directe)
   function guestLink() {
     if (isHost || noReconnect || !joinedOnce || !roomCode || openConns().length) return;
     var now = Date.now();
-    if (now - lastTry < 6000) return;
-    lastTry = now;
+    var wait = Math.min(8000, 1000 * Math.pow(2, reTries));   // 1 s, 2 s, 4 s, 8 s
+    if (now - lastTry < wait) return;
+    lastTry = now; reTries++;
     if (!peer || peer.destroyed) {
       startPeer(null, function () { setupConn(peer.connect(peerId(roomId), { reliable: true })); });
     } else if (peer.disconnected) {
@@ -1679,6 +1704,45 @@
       try { setupConn(peer.connect(peerId(roomId), { reliable: true })); } catch (e) {}
     }
   }
+  // qualité de la liaison : latence mesurée toutes les 2 s, affichée à côté du statut
+  var netQ = document.createElement('span');
+  netQ.id = 'netq'; netQ.className = 'netq'; netQ.hidden = true;
+  $('status-text').insertAdjacentElement('afterend', netQ);
+  var rttNow = 0;   // dernière latence mesurée (ms) : sert à adapter l'envoi de fichiers
+  setInterval(function () {
+    var c = openConns()[0], pcx = c && c.peerConnection;
+    if (!pcx || !pcx.getStats) { netQ.hidden = true; return; }
+    pcx.getStats().then(function (rep) {
+      var rtt = null, pair = null;
+      rep.forEach(function (r) { if (r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded' && typeof r.currentRoundTripTime === 'number') { rtt = r.currentRoundTripTime; pair = r; } });
+      if (rtt === null) { netQ.hidden = true; return; }
+      var local = pair && rep.get(pair.localCandidateId);
+      var relay = !!(local && local.candidateType === 'relay');          // passe par le relais Cloudflare (payant au-delà du quota)
+      var ms = Math.round(rtt * 1000); rttNow = ms;
+      var cls = relay ? 'relay' : (ms < 150 ? 'good' : (ms < 400 ? 'mid' : 'bad'));
+      var lbl = relay ? 'relais' : (cls === 'good' ? 'bonne' : (cls === 'mid' ? 'faible' : 'mauvaise'));
+      netQ.hidden = false; netQ.className = 'netq ' + cls; netQ.textContent = '● ' + lbl + ' · ' + ms + ' ms';
+    }).catch(function () { netQ.hidden = true; });
+  }, 2000);
+  // état de stockage de chacun : visible uniquement par l'hôte
+  var storeQ = document.createElement('span');
+  storeQ.id = 'storeq'; storeQ.className = 'storeq'; storeQ.hidden = true;
+  $('status-text').insertAdjacentElement('afterend', storeQ);
+  function renderStore() {
+    if (!storeQ) return;
+    if (!isHost) { storeQ.hidden = true; return; }
+    var disk = DISK_OK ? 1 : 0, ram = DISK_OK ? 0 : 1;          // moi
+    openConns().forEach(function (c) { if (c.storeMode === 'disk') disk++; else if (c.storeMode === 'ram') ram++; });
+    storeQ.hidden = false; storeQ.textContent = 'Stockage · ' + disk + ' disque · ' + ram + ' RAM';
+  }
+  // réseau revenu ou changé (Wi-Fi ↔ 4G) : on rétablit tout de suite, sans attendre
+  function onNetChange() {
+    lastTry = 0; reTries = 0;
+    openConns().forEach(function (c) { try { if (c.peerConnection && c.peerConnection.restartIce) c.peerConnection.restartIce(); } catch (e) {} });
+    guestLink();
+  }
+  window.addEventListener('online', onNetChange);
+  try { if (navigator.connection) navigator.connection.addEventListener('change', onNetChange); } catch (e) {}
   // retour au premier plan (appel téléphonique, changement d'application, réseau revenu) : on vérifie tout de suite que le lien est vivant
   function onResume() {
     if (!peer || document.hidden) return;
@@ -1737,7 +1801,7 @@
     config: {
       iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun2.l.google.com:19302' }, { urls: 'stun:stun3.l.google.com:19302' }, { urls: 'stun:stun4.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' },
         { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
         { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
         { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
@@ -1808,7 +1872,12 @@
         updateStatus();
       }
     });
-    peer.on('disconnected', function () { try { peer.reconnect(); } catch (e) {} });
+    peer.on('disconnected', function () {
+      // le serveur de signalisation a coupé : on relance avec une attente croissante (1 s, 2 s, 4 s … 8 s max)
+      var n = peer.__retry || 0; peer.__retry = n + 1;
+      setTimeout(function () { if (peer && !peer.destroyed && peer.disconnected) { try { peer.reconnect(); } catch (e) {} } }, Math.min(8000, 1000 * Math.pow(2, n)));
+    });
+    peer.on('open', function () { peer.__retry = 0; });
   }
 
   video.addEventListener('loadeddata', function () { if (hasVideo) { $('drop').hidden = true; } });
@@ -2247,6 +2316,14 @@
   }
 
   /* ---------- envoi : qui reçoit quoi ---------- */
+  // fenêtre d'envoi selon la latence : petite sur une liaison lente, plus grande sur une bonne liaison
+  // (la taille des morceaux reste fixe, pour que la reprise d'un transfert reste compatible)
+  function winNow() {
+    var base = (typeof WINDOW === 'number') ? WINDOW : 16;
+    if (rttNow > 300) return Math.max(4, Math.floor(base / 2));
+    if (rttNow > 0 && rttNow < 100) return Math.floor(base * 1.5);
+    return base;
+  }
   function sendBest(pid) {
     rtcServe(pid);                                                   // diffusion live de la vidéo à cet ami
   }
@@ -3025,8 +3102,12 @@
       enterRoom();
       var jc = peer.connect(peerId(roomId), { reliable: true });
       setupConn(jc);
-      setTimeout(function () {
-        if (myTry !== joinTry || jc.open || isHost) return;
+      var t0 = Date.now();
+      var chk = setInterval(function () {
+        if (myTry !== joinTry || jc.open || isHost) { clearInterval(chk); return; }
+        var st = jc.peerConnection && jc.peerConnection.iceConnectionState;
+        if (st !== 'failed' && Date.now() - t0 < 6000) return;     // rien de cassé : on laisse encore la liaison s'ouvrir
+        clearInterval(chk);
         if (!relayOnly) {
           relayOnly = true;
           try { peer.destroy(); } catch (e) {}
@@ -3035,7 +3116,7 @@
         } else {
           sysOnce('join-fail', "Connexion impossible, même par le relais. Essaie en 4G, ou quitte puis rejoins la salle.", 60000);
         }
-      }, 10000);
+      }, 500);
     });
   }
 
