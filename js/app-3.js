@@ -3031,11 +3031,11 @@
     if (!id) return;
     var h = readHistory().filter(function (x) { return String(x) !== String(id); });
     h.unshift(String(id));
-    try { localStorage.setItem('a2g-history', JSON.stringify(h.slice(0, 5))); } catch (e) {}
+    try { localStorage.setItem('a2g-history', JSON.stringify(h.slice(0, 2))); } catch (e) {}
   }
   function renderHistory() {
     var box = $('hist'), list = $('hist-list'); if (!box || !list) return;
-    var h = readHistory(); list.textContent = ''; box.hidden = !h.length;
+    var h = readHistory().slice(0, 2); list.textContent = ''; box.hidden = !h.length;   // seulement les 2 dernières salles
     h.forEach(function (id) {
       var b = document.createElement('button'); b.type = 'button'; b.className = 'btn small'; b.textContent = fmtId(id);
       b.addEventListener('click', function () { $('room-id').value = fmtId(id); $('home-error').textContent = ''; $('code').focus(); });
@@ -3313,33 +3313,40 @@
     el.classList.add('ch-out');
     setTimeout(function () { el.classList.remove('ch-out'); el.hidden = true; next(); }, ms);
   }
-  function chooseWithLoad(which) {           // sortie du choix, chargement, puis la carte choisie
+  function chooseWithLoad(which) {           // le bouton cliqué charge sur place, l'autre s'assombrit ; ensuite la carte s'affiche
     if (chooseBusy) return;
     chooseBusy = true;
-    fadeOut($('chooser'), 200, function () {
-      $('choose-load').hidden = false;
-      setTimeout(function () {
-        $('choose-load').hidden = true;
+    var on = $(which === 'create' ? 'choose-create' : 'choose-join');
+    var other = $(which === 'create' ? 'choose-join' : 'choose-create');
+    on.dataset.orig = on.textContent;
+    on.textContent = 'Chargement…';
+    on.classList.add('busy'); on.disabled = true;
+    other.classList.add('dimmed'); other.disabled = true;
+    setTimeout(function () {
+      on.classList.remove('busy'); on.disabled = false;
+      on.textContent = on.dataset.orig; delete on.dataset.orig;
+      other.classList.remove('dimmed'); other.disabled = false;
+      fadeOut($('chooser'), 200, function () {
         chooseBusy = false;
         showCards(which);
-      }, 700);
-    });
+      });
+    }, 500);
   }
-  function backWithLoad() {                  // sortie de la carte, chargement, puis retour au choix
+  function backWithLoad(back) {              // la flèche cliquée charge sur place, puis la carte s'efface et le choix revient
     if (chooseBusy) return;
     chooseBusy = true;
-    backBtns().forEach(function (b) { b.hidden = true; });
-    fadeOut($('cards'), 200, function () {
-      $('choose-load').hidden = false;
-      setTimeout(function () {
+    if (back) { back.classList.add('busy'); back.disabled = true; }
+    setTimeout(function () {
+      if (back) { back.classList.remove('busy'); back.disabled = false; }
+      fadeOut($('cards'), 200, function () {
         chooseBusy = false;
         showChooser();
-      }, 350);
-    });
+      });
+    }, 500);
   }
   $('choose-create').addEventListener('click', function () { chooseWithLoad('create'); });
   $('choose-join').addEventListener('click', function () { chooseWithLoad('join'); });
-  backBtns().forEach(function (b) { b.addEventListener('click', backWithLoad); });
+  backBtns().forEach(function (b) { b.addEventListener('click', function () { backWithLoad(b); }); });
   try { $('fixed-code').checked = localStorage.getItem('a2g-fixed') === '1'; } catch (e) {}
   syncFixedUi();
   $('fixed-code').addEventListener('change', syncFixedUi);

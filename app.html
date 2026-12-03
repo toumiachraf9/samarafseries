@@ -76,6 +76,8 @@
   #card-create h2, #card-join h2 { text-align: center; }
   .choose-back { position: absolute; top: 12px; left: 12px; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin: 0; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--panel-2); color: var(--fg); cursor: pointer; transition: filter .15s ease, transform .15s ease; }
   .choose-back:hover { filter: brightness(1.12); }
+  .choose-back.busy svg { display: none; }
+  .choose-back.busy::after { content: ''; width: 16px; height: 16px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: spinLoop .7s linear infinite; }
   .choose-back:active { transform: scale(.94); }
   .choose-load { display: flex; justify-content: center; padding: 28px 0; }
   @keyframes chIn { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }

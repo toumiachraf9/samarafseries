@@ -5,7 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'none'">
 <title>anything2gether : présentation</title>
-<script src="js/presentation.js" defer></script>
+<script>
+  /* page d'accueil affichée une seule fois : après la première lecture (clic sur « Watch! »), les visites suivantes vont directement à l'application */
+  (function () {
+    var seen = false;
+    try { seen = localStorage.getItem('a2g-landing-seen') === '1'; } catch (e) {}
+    if (seen) { location.replace('app.html'); return; }
+    document.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('a[href="app.html"]')) {
+        try { localStorage.setItem('a2g-landing-seen', '1'); } catch (err) {}
+      }
+    });
+  })();
+  </script>
+  <script src="js/presentation.js" defer></script>
 <meta name="description" content="Regardez des vidéos à deux, en même temps, même à distance. Gratuit, sans inscription obligatoire.">
 <link rel="canonical" href="https://toumiachraf9.github.io/samarafseries/presentation.html">
 <link rel="preconnect" href="https://fonts.googleapis.com">
