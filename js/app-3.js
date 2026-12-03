@@ -562,7 +562,7 @@
         st.parts.push(d);                                                    // secours : pas de disque disponible
       }).then(function () {
         st.written++;
-        if (!st.err && c.open && (st.written % 16 === 0 || st.written === st.total)) {
+        if (!st.err && c.open && (st.written % 8 === 0 || st.written === st.total)) {   // accusé tous les 8 morceaux : jamais de longue attente
           c.send(JSON.stringify({ k: 'ack', id: st.id, n: st.written }));
         }
       }).then(function () {
@@ -1929,14 +1929,15 @@
     if (!src) return false;
     fullRetry.n++; fullRetry.at = now;
     applyingUntil = Date.now() + 5000;                 // la pause due à l'erreur n'est pas envoyée aux autres
+    var resumeAt = video.currentTime || 0;             // position au moment de l'erreur : on y revient
     try { video.removeAttribute('src'); video.load(); } catch (x) {}
     video.src = src;
     video.addEventListener('loadedmetadata', function once() {
       video.removeEventListener('loadedmetadata', once);
-      try { video.currentTime = 0; } catch (x) {}
+      try { video.currentTime = resumeAt; } catch (x) {}
       tryPlay();
     });
-    addMsg('', 'Erreur de lecture : la vidéo redémarre depuis le début.', 'sys');
+    addMsg('', 'Erreur de lecture : la vidéo reprend à la même position.', 'sys');
     return true;
   }
   video.addEventListener('error', function () {
@@ -2327,8 +2328,8 @@
   // fenêtre d'envoi selon la latence : petite sur une liaison lente, plus grande sur une bonne liaison
   // (la taille des morceaux reste fixe, pour que la reprise d'un transfert reste compatible)
   function winNow() {
-    var base = (typeof WINDOW === 'number') ? WINDOW : 16;
-    if (rttNow > 300) return Math.max(4, Math.floor(base / 2));
+    var base = (typeof WINDOW === 'number') ? WINDOW : 32;
+    if (rttNow > 300) return Math.max(24, Math.floor(base * 0.75));
     if (rttNow > 0 && rttNow < 100) return Math.floor(base * 1.5);
     return base;
   }
