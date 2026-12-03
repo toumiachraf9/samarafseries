@@ -4109,7 +4109,7 @@
     $('prof-img').src = acctUser.avatar || '';
     fillProfInfo(); $('prof-reset-msg').textContent = '';
   }
-  $('acct-profile').addEventListener('click', openProfile);
+  $('acct-profile').addEventListener('click', function () { location.href = 'profile.html'; });   // « Mon profil » est une page à part
   $('au-prof-back').addEventListener('click', function () { closeAuth(); });
   $('prof-theme-open').addEventListener('click', function () { $('tmodal').hidden = false; });
   $('prof-theme-save').addEventListener('click', function () {
