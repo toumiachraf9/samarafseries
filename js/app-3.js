@@ -2673,12 +2673,6 @@
     f.setAttribute('allowfullscreen', '');
     f.setAttribute('frameborder', '0');
     $('yt').textContent = ''; $('yt').appendChild(f);
-    if (label === 'Twitch') {
-      // couche transparente au-dessus du haut du lecteur Twitch : son titre et ses boutons ne s'affichent plus au survol
-      $('yt').style.position = 'relative';
-      var sh = document.createElement('div'); sh.className = 'tw-shield';
-      $('yt').appendChild(sh);
-    } else { $('yt').style.position = ''; }
     $('fname').textContent = label;
     if (embedFit) setTimeout(fitEmbed, 0);
   }
