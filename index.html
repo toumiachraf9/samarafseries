@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://apis.google.com https://unpkg.com https://cdn.jsdelivr.net https://www.youtube.com https://www.gstatic.com https://player.twitch.tv https://open.spotify.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://i.ytimg.com https://lh3.googleusercontent.com; media-src 'self' blob: data: https:; worker-src 'self' blob:; connect-src 'self' blob: https://*.workers.dev wss://0.peerjs.com https://0.peerjs.com https://*.googleapis.com https://*.firebaseapp.com https://accounts.spotify.com https://api.spotify.com; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.twitch.tv https://www.twitch.tv https://clips.twitch.tv https://player.kick.com https://kick.com https://www.dailymotion.com https://www.facebook.com https://web.facebook.com https://open.spotify.com https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://apis.google.com https://unpkg.com https://cdn.jsdelivr.net https://www.youtube.com https://www.gstatic.com https://player.twitch.tv https://open.spotify.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://i.ytimg.com https://lh3.googleusercontent.com https://static-cdn.jtvnw.net; media-src 'self' blob: data: https:; worker-src 'self' blob:; connect-src 'self' blob: https://*.workers.dev wss://0.peerjs.com https://0.peerjs.com https://*.googleapis.com https://*.firebaseapp.com https://accounts.spotify.com https://api.spotify.com; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.twitch.tv https://www.twitch.tv https://clips.twitch.tv https://player.kick.com https://kick.com https://www.dailymotion.com https://www.facebook.com https://web.facebook.com https://open.spotify.com https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover">
 <meta name="description" content="anything2gether : regardez ensemble des vidéos publiques (YouTube, Dailymotion, Twitch, Kick, Facebook) ou vos propres fichiers, en synchronisation, avec un chat. Gratuit ; les vidéos ne sont pas stockées sur nos serveurs.">
 <link rel="canonical" href="https://toumiachraf9.github.io/samarafseries/">
@@ -753,6 +753,46 @@
   .send .btn.primary.send-ico { position: absolute; right: 22px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; min-width: 30px; min-height: 30px; margin: 0; }
   .send .btn.primary.send-ico svg { width: 30px; height: 30px; }
   .send .btn.primary.send-ico:active { transform: translateY(-50%) scale(.9); }
+  /* pseudo : petit volet lisible, même opacité que les autres volets */
+  #name-label { display: inline-block; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 2px 10px; color: var(--fg); }
+  /* bouton playlist dans le lecteur : couleur du thème, visible au passage de la souris */
+  .plbtn { position: absolute; top: 10px; right: 10px; z-index: 9; width: 38px; height: 38px; padding: 0; background: transparent; border: 0; color: var(--accent); cursor: pointer; opacity: 0; transition: opacity .25s ease, transform .2s ease; }
+  .plbtn.on { opacity: 1; }
+  .plbtn:active { transform: scale(.9); }
+  .plbtn svg { width: 38px; height: 38px; display: block; }
+  .plbtn[hidden] { display: none; }
+  /* panneau de la file d'attente : volet translucide, animé */
+  .qpanel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 14px 40px rgba(0,0,0,.35); padding: 14px; animation: qIn .35s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes qIn { from { opacity: 0; transform: translateY(-8px) scale(.98); } to { opacity: 1; transform: none; } }
+  .qpanel .qhead b { color: var(--accent); font-family: var(--f-display); }
+  .qlist li { animation: qItem .4s ease both; }
+  @keyframes qItem { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+  /* panneau de la playlist : présentation soignée */
+  .qpanel { width: min(440px, calc(100% - 20px)); padding: 16px; border-radius: 18px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .qpanel .qhead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .qpanel .qhead b { font-size: 17px; flex: 1 1 auto; letter-spacing: .2px; }
+  .qpanel .qhead .btn { border-radius: 999px; padding: 6px 14px; font-size: 13px; }
+  .qpanel .qhead .btn.primary { background: var(--accent); color: var(--bg, #0c0a14); border-color: transparent; }
+  .qpanel .qlink { margin: 12px 0 4px; }
+  .qpanel .qlink input { border-radius: 12px; border: 1px solid var(--line); transition: box-shadow .2s ease, border-color .2s ease; }
+  .qpanel .qlink input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
+  .qpanel .qlink .btn { border-radius: 12px; }
+  .qpanel .qlist { gap: 8px; padding-top: 10px; max-height: 52vh; overflow: auto; }
+  .qpanel .qitem { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; transition: transform .2s ease, border-color .2s ease; }
+  .qpanel .qitem:hover { transform: translateX(3px); border-color: var(--accent); }
+  .qpanel .qn { color: var(--accent); font-weight: 700; min-width: 26px; }
+  .qpanel .qname { font-weight: 600; }
+  .qpanel .qsize { font-size: 12px; opacity: .7; border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; }
+  .qpanel .qitem button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--fg); cursor: pointer; font-size: 12px; transition: background .15s ease, color .15s ease, transform .15s ease; }
+  .qpanel .qitem button:hover:not(:disabled) { background: var(--accent); color: var(--bg, #0c0a14); transform: scale(1.08); }
+  .qpanel .qitem button:disabled { opacity: .25; cursor: default; }
+  .qpanel .qempty { text-align: center; padding: 26px 12px; opacity: .75; font-style: italic; list-style: none; }
+  /* streameurs récents (Twitch) */
+  .twrecent { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 10px; }
+  .twrecent[hidden] { display: none; }
+  .twchip { display: inline-flex; align-items: center; gap: 8px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px 4px 4px; color: var(--fg); cursor: pointer; transition: transform .2s ease, border-color .2s ease; }
+  .twchip img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; background: var(--panel); }
+  .twchip:hover { transform: translateY(-2px); border-color: var(--accent); }
   .btn.right { border-color: #2e9e4f; }
   .btn.wrong { border-color: #c44; }
   .rbar { display: flex; gap: 4px; margin-top: 4px; }
@@ -1005,6 +1045,7 @@
         <div id="yt" hidden></div>
         <div class="shbar" id="shbar" hidden><button class="btn small" id="sh-prev" type="button">▲</button><span id="sh-label"></span><button class="btn small" id="sh-next" type="button">▼</button></div>
         <div class="pctl pctl-cin" id="pctl-cin" hidden><button class="btn small" id="p-cinema" type="button">🎬 Cinéma</button></div>
+        <button class="plbtn" id="plbtn" type="button" data-i18n-title="pl_title" title="Playlist" aria-label="Playlist" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="7" cy="8" r="1.4" fill="currentColor"/><path d="M10 8h7M7 12h10M7 16h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
         <div class="pctl" id="pctl" hidden><button class="btn small" id="p-stop" type="button">■ Stop</button><button class="btn small" id="p-clear" type="button">✕ Clear</button></div>
 
         <div class="drop" id="drop">
@@ -1195,6 +1236,8 @@
         <label class="lbl" for="yt-url" data-i18n="r_url">Lien de la vidéo</label>
         <input type="text" id="yt-url" placeholder="" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url">
         <p class="error" id="yt-err" role="alert"></p>
+        <p class="lbl" id="tw-recent-lbl" data-i18n="tw_recent" hidden>Récemment regardés</p>
+        <div class="twrecent" id="tw-recent" hidden></div>
         <div class="trow">
           <button class="btn primary" id="yt-go" type="button" data-i18n="r_go">Lire pour tous</button>
           <button class="btn" id="yt-stop" type="button" data-i18n="r_stop" hidden>Arrêter la vidéo</button>
@@ -1251,7 +1294,7 @@
 <script src="js/games-q-series.js?v=2"></script>
 <script src="js/games-q-artrivia.js?v=2"></script>
 <script src="js/games.js?v=38"></script>
-<script src="js/app-3.js?v=74"></script>
+<script src="js/app-3.js?v=88"></script>
 <script type="module" src="js/app-4-module.js?v=6"></script>
 </body>
 </html>
