@@ -306,8 +306,8 @@
         for (var off = from; off < f.size; off += SL) {
           if (id !== xferId || c.dead || !c.open) return;                        // autre fichier, nouvel envoi, ou ami parti
           // on n'envoie pas plus loin que l'accusé de réception : pas de file qui gonfle en mémoire
-          while (c.open && !c.dead && (sent - acked > winNow() || (c.dataChannel && c.dataChannel.bufferedAmount > 4194304))) {
-            if (sent - acked > winNow() && Date.now() - lastAckAt > 30000) throw new Error('stall');
+          while (c.open && !c.dead && (sent - acked > WINDOW || (c.dataChannel && c.dataChannel.bufferedAmount > 4194304))) {
+            if (sent - acked > WINDOW && Date.now() - lastAckAt > 30000) throw new Error('stall');
             await sleep(20);
           }
           c.send(await readSlice(f, off, Math.min(f.size, off + SL)));           // relit en cas d'échec ponctuel
@@ -544,7 +544,7 @@
           st.meta = m; st.id = m.id; st.total = Math.ceil(m.size / 65536); st.lastAt = Date.now();
           pvStart(m);
           st.from = m.from || 0; st.got = st.from; st.wbytes = st.from; st.ck = st.from; st.written = st.from / 65536;
-          setDrop('Réception de la vidéo', m.name, false, 0);
+          if (hasVideo) $('drop').hidden = true; else setDrop('Réception de la vidéo', m.name, false, 0);   // pas d'overlay par-dessus une vidéo qui joue
           st.chain = st.chain.then(function () { return openDiskFor(st); });
         } else if (m.k === 'end' && m.id === st.id && st.meta) {
           st.done = true;
@@ -562,7 +562,7 @@
         st.parts.push(d);                                                    // secours : pas de disque disponible
       }).then(function () {
         st.written++;
-        if (!st.err && c.open && (st.written % 8 === 0 || st.written === st.total)) {   // accusé tous les 8 morceaux : jamais de longue attente
+        if (!st.err && c.open && (st.written % 16 === 0 || st.written === st.total)) {
           c.send(JSON.stringify({ k: 'ack', id: st.id, n: st.written }));
         }
       }).then(function () {
@@ -1485,12 +1485,7 @@
       try {                                               // prévient si la liaison directe échoue (réseau bloqué)
         var pcx = c.peerConnection;
         if (pcx) pcx.addEventListener('iceconnectionstatechange', function () {
-          var st = pcx.iceConnectionState;
-          if (st === 'connected' || st === 'completed') { reTries = 0; clearTimeout(netRestartT); }
-          if (st === 'failed') {                          // liaison directe impossible : on passe tout de suite par le relais
-            sysOnce('ice-fail', "La connexion directe n'a pas pu s'établir. Si ça persiste, essayez depuis un autre réseau (Wi-Fi ou 4G).", 120000);
-            if (!isHost && !relayNow()) guestLink();
-          }
+          if (pcx.iceConnectionState === 'failed') sysOnce('ice-fail', "La connexion directe n'a pas pu s'établir. Si ça persiste, essayez depuis un autre réseau (Wi-Fi ou 4G).", 120000);
         });
       } catch (e) {}
       if (conns.indexOf(c) < 0) conns.push(c);
@@ -1524,7 +1519,7 @@
       else sendBest(c.peer);                                                   // diffusion live vers cet ami
     }
     if (yt.active) c.send({ t: 'yt', id: yt.id, time: ytCur(), playing: ytPlaying(), name: myName, audio: !!yt.audio });
-    else if (hasVideo && !liveMode) c.send({ t: 'state', playing: !video.paused, time: video.currentTime });   // reprend la position exacte, sans clic sur Sync
+
     if (multi.active && isHost) { c.send({ t: 'multi', a: multi.a, b: multi.b }); c.send({ t: 'mmute', k: 'A', on: !!multi.mutedA }); c.send({ t: 'mmute', k: 'B', on: !!multi.mutedB }); }
     if (embedSrc) c.send({ t: 'embed', src: embedSrc, label: embedLabel, name: myName });
     if (spot.active && isHost) c.send({ t: 'spot', uri: spot.uri, name: myName });
@@ -1675,21 +1670,12 @@
   }
 
   // Présence : chacun envoie un signe de vie toutes les 3 s. Sans nouvelles pendant 20 s, la connexion est considérée coupée.
-  function relayNow() {
-    if (isHost || relayOnly) return false;
-    relayOnly = true;
-    try { if (peer) peer.destroy(); } catch (e) {}
-    peer = null; lastTry = 0; reTries = 0;
-    guestLink();
-    return true;
-  }
   // invité : rétablit le lien avec l'hôte (nouveau lien de signalisation, ou nouvelle connexion directe)
   function guestLink() {
     if (isHost || noReconnect || !joinedOnce || !roomCode || openConns().length) return;
     var now = Date.now();
-    var wait = Math.min(8000, 1000 * Math.pow(2, reTries));   // 1 s, 2 s, 4 s, 8 s
-    if (now - lastTry < wait) return;
-    lastTry = now; reTries++;
+    if (now - lastTry < 6000) return;
+    lastTry = now;
     if (!peer || peer.destroyed) {
       startPeer(null, function () { setupConn(peer.connect(peerId(roomId), { reliable: true })); });
     } else if (peer.disconnected) {
@@ -1698,27 +1684,6 @@
       try { setupConn(peer.connect(peerId(roomId), { reliable: true })); } catch (e) {}
     }
   }
-  // qualité de la liaison : latence mesurée toutes les 2 s, affichée à côté du statut
-  var netQ = document.createElement('span');
-  netQ.id = 'netq'; netQ.className = 'netq'; netQ.hidden = true;
-  $('status-text').insertAdjacentElement('afterend', netQ);
-  var rttNow = 0, netLastOk = 0;   // dernière latence mesurée (ms) : sert à adapter l'envoi de fichiers
-  setInterval(function () {
-    var c = openConns()[0], pcx = c && c.peerConnection;
-    if (!pcx || !pcx.getStats) { if (!openConns().length) netQ.hidden = true; return; }
-    pcx.getStats().then(function (rep) {
-      var rtt = null, pair = null;
-      rep.forEach(function (r) { if (r.type === 'candidate-pair' && (r.nominated || r.selected) && r.state === 'succeeded' && typeof r.currentRoundTripTime === 'number') { rtt = r.currentRoundTripTime; pair = r; } });
-      if (rtt === null) { if (Date.now() - netLastOk > 8000) netQ.hidden = true; return; }   // une mesure manquante ne cache plus l'indicateur tout de suite
-      netLastOk = Date.now();
-      var local = pair && rep.get(pair.localCandidateId);
-      var relay = !!(local && local.candidateType === 'relay');          // passe par le relais Cloudflare (payant au-delà du quota)
-      var ms = Math.round(rtt * 1000); rttNow = ms;
-      var cls = relay ? 'relay' : (ms < 150 ? 'good' : (ms < 400 ? 'mid' : 'bad'));
-      var lbl = relay ? 'relais' : (cls === 'good' ? 'bonne' : (cls === 'mid' ? 'faible' : 'mauvaise'));
-      netQ.hidden = false; netQ.className = 'netq ' + cls; netQ.textContent = '● ' + lbl + ' · ' + ms + ' ms';
-    }).catch(function () { if (Date.now() - netLastOk > 8000) netQ.hidden = true; });
-  }, 2000);
   // barre des commandes : cachée quand une vidéo est dans le lecteur, la flèche l'affiche quelques secondes
   // la pastille affiche ou cache la barre ; son état reste jusqu'au prochain clic
   var barOpen = false;
@@ -1743,14 +1708,6 @@
     storeQ.hidden = false; storeQ.textContent = 'Stockage · ' + disk + ' disque · ' + ram + ' RAM';
   }
   // réseau revenu ou changé (Wi-Fi ↔ 4G) : on rétablit tout de suite, sans attendre
-  // réseau revenu : on ne fait quelque chose que si la liaison est réellement coupée
-  // (le changement de réseau se déclenche souvent sur téléphone : ne jamais relancer une liaison qui marche)
-  function onNetChange() {
-    if (openConns().length) return;
-    lastTry = 0;
-    guestLink();
-  }
-  window.addEventListener('online', onNetChange);
   // retour au premier plan (appel téléphonique, changement d'application, réseau revenu) : on vérifie tout de suite que le lien est vivant
   function onResume() {
     if (!peer || document.hidden) return;
@@ -1809,7 +1766,7 @@
     config: {
       iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun2.l.google.com:19302' }, { urls: 'stun:stun3.l.google.com:19302' }, { urls: 'stun:stun4.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' },
+        { urls: 'stun:stun1.l.google.com:19302' },
         { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
         { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
         { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
@@ -1880,12 +1837,7 @@
         updateStatus();
       }
     });
-    peer.on('disconnected', function () {
-      // le serveur de signalisation a coupé : on relance avec une attente croissante (1 s, 2 s, 4 s … 8 s max)
-      var n = peer.__retry || 0; peer.__retry = n + 1;
-      setTimeout(function () { if (peer && !peer.destroyed && peer.disconnected) { try { peer.reconnect(); } catch (e) {} } }, Math.min(8000, 1000 * Math.pow(2, n)));
-    });
-    peer.on('open', function () { peer.__retry = 0; });
+    peer.on('disconnected', function () { try { peer.reconnect(); } catch (e) {} });
   }
 
   video.addEventListener('loadeddata', function () { if (hasVideo) { $('drop').hidden = true; } });
@@ -2325,14 +2277,6 @@
   }
 
   /* ---------- envoi : qui reçoit quoi ---------- */
-  // fenêtre d'envoi selon la latence : petite sur une liaison lente, plus grande sur une bonne liaison
-  // (la taille des morceaux reste fixe, pour que la reprise d'un transfert reste compatible)
-  function winNow() {
-    var base = (typeof WINDOW === 'number') ? WINDOW : 32;
-    if (rttNow > 300) return Math.max(24, Math.floor(base * 0.75));
-    if (rttNow > 0 && rttNow < 100) return Math.floor(base * 1.5);
-    return base;
-  }
   function sendBest(pid) {
     rtcServe(pid);                                                   // diffusion live de la vidéo à cet ami
   }
@@ -3113,12 +3057,8 @@
       enterRoom();
       var jc = peer.connect(peerId(roomId), { reliable: true });
       setupConn(jc);
-      var t0 = Date.now();
-      var chk = setInterval(function () {
-        if (myTry !== joinTry || jc.open || isHost) { clearInterval(chk); return; }
-        var st = jc.peerConnection && jc.peerConnection.iceConnectionState;
-        if (st !== 'failed' && Date.now() - t0 < 6000) return;     // rien de cassé : on laisse encore la liaison s'ouvrir
-        clearInterval(chk);
+      setTimeout(function () {
+        if (myTry !== joinTry || jc.open || isHost) return;
         if (!relayOnly) {
           relayOnly = true;
           try { peer.destroy(); } catch (e) {}
@@ -3127,7 +3067,7 @@
         } else {
           sysOnce('join-fail', "Connexion impossible, même par le relais. Essaie en 4G, ou quitte puis rejoins la salle.", 60000);
         }
-      }, 500);
+      }, 10000);
     });
   }
 
