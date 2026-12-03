@@ -2798,7 +2798,7 @@
   var TW_WORKER = 'https://twitch-profile.toumiachraf9.workers.dev';   // adresse du Worker « twitch-profile » : à remplacer après déploiement
   function twLoginOf(u) { var m = /^https?:\/\/(?:www\.|m\.)?twitch\.tv\/([A-Za-z0-9_]{3,25})(?:[\/?#]|$)/i.exec(u || ''); return m ? m[1].toLowerCase() : ''; }
   function twStored() { try { return JSON.parse(localStorage.getItem('a2g-tw') || '[]'); } catch (e) { return []; } }
-  function twSave(list) { try { localStorage.setItem('a2g-tw', JSON.stringify(list.slice(0, 12))); } catch (e) {} }
+  function twSave(list) { try { localStorage.setItem('a2g-tw', JSON.stringify(list.slice(0, 4))); } catch (e) {} }
   function twRender() {
     var box = $('tw-recent'), lbl = $('tw-recent-lbl'); if (!box) return;
     var list = twStored(); box.textContent = '';
