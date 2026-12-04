@@ -233,6 +233,18 @@
   .send { position: relative; display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
   .send input { flex: 1; min-width: 0; }
   .emoji-btn { padding: 8px 12px; font-size: 18px; line-height: 1; }
+  .msg img.photo { cursor: zoom-in; }
+  /* ---------- visionneuse de photo ---------- */
+  .lightbox { position: fixed; inset: 0; z-index: 500; background: rgba(8,7,14,.94); display: flex; }
+  .lightbox[hidden] { display: none; }
+  .lb-stage { flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .lb-stage.zoomed { cursor: grab; }
+  .lb-stage img { max-width: 100%; max-height: 100%; object-fit: contain; transform-origin: center center; will-change: transform; -webkit-user-drag: none; }
+  .lb-bar { position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); display: flex; gap: 8px; z-index: 2; }
+  .lb-btn { width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(255,255,255,.18); background: rgba(30,28,46,.85); color: #fff; display: grid; place-items: center; cursor: pointer; padding: 0; }
+  .lb-btn svg { width: 22px; height: 22px; }
+  .lb-btn:hover, .lb-btn:focus-visible { background: rgba(70,66,100,.95); outline: none; }
+  body.lb-open { overflow: hidden; }
   .msg img.photo { display: block; max-width: min(260px, 100%); max-height: 320px; width: auto; height: auto; border-radius: 10px; margin-top: 4px; }
   .msg a.lnk { color: var(--peer); text-decoration: underline; word-break: break-all; }
   /* barre de saisie : boutons icônes compacts, champ qui prend la place restante, bouton Envoyer toujours visible */
@@ -743,15 +755,14 @@
     /* qualité de la liaison dans l'en-tête */
   .netq { font-size: 12px; margin-inline-start: 8px; font-weight: 600; }
   .netq[hidden] { display: none; }
-  .storeq { font-size: 12px; color: var(--muted); margin-inline-start: 8px; }
-  .storeq[hidden] { display: none; }
   .netq.good { color: #3ddc84; }
   .netq.mid { color: #ffb347; }
   .netq.bad { color: #ff5c5c; }
   .btn.dimmed { opacity: .35; filter: grayscale(.5); cursor: not-allowed; pointer-events: none; }
   /* barre des commandes : se cache quand une vidéo joue, flèche pour l'afficher quelques secondes */
   .filebar { transition: opacity .3s ease, padding .35s ease, border-width .35s ease; }
-  .filebar.bar-off { max-height: 0 !important; opacity: 0; padding-top: 0 !important; padding-bottom: 0 !important; overflow: hidden; border-width: 0 !important; }
+  .sizebar { transition: opacity .3s ease, padding .35s ease, border-width .35s ease; }
+  .filebar.bar-off, .sizebar.bar-off { max-height: 0 !important; opacity: 0; padding-top: 0 !important; padding-bottom: 0 !important; overflow: hidden; border-width: 0 !important; }
   .filebar.bar-peek { max-height: 400px; opacity: 1; }
   .bar-toggle { display: block; margin: 6px auto 0; background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 2px 16px; color: var(--fg); font-size: 16px; line-height: 1.2; cursor: pointer; transition: transform .35s ease; }
   .bar-toggle:active { transform: scale(.94); }
@@ -773,7 +784,7 @@
   .plstack { position: absolute; top: 50%; right: 10px; transform: translateY(-50%); z-index: 9; display: flex; flex-direction: column; gap: 8px; opacity: 0; pointer-events: none; transition: opacity .25s ease; }
   .plstack.on { opacity: 1; pointer-events: auto; }
   .plstack[hidden] { display: none; }
-  .plbtn { width: 30px; height: 30px; padding: 0; background: transparent; border: 0; color: var(--accent); cursor: pointer; transition: transform .2s ease; }
+  .plbtn { width: 30px; height: 30px; padding: 0; background: transparent; border: 0; color: var(--fg); cursor: pointer; transition: transform .2s ease; }
   .plbtn:active { transform: scale(.9); }
   .plbtn svg { width: 30px; height: 30px; display: block; }
   .plbtn[hidden] { display: none; }
@@ -919,6 +930,70 @@
   #multi-wrap .mzv { min-width: 40px; text-align: right; font-variant-numeric: tabular-nums; color: #fff; }
   #multi-wrap #m-time { min-width: 86px; font-variant-numeric: tabular-nums; }
   .pf-grid .mico, .btn .mico { width: 18px; height: 18px; margin-inline-end: 6px; }
+
+  /* ---------- accueil : tout centré (logo, titre, pseudo, boutons, listes, pied de page) ---------- */
+  #home { justify-items: center; align-content: center; text-align: center; }
+  .home-wrap, .intro-box { width: 100%; max-width: 760px; margin-inline: auto; }
+  .home-wrap { justify-items: center; }
+  .home-wrap > * { width: 100%; }
+  .home-wrap .app-icon { display: block; margin: 0 auto 14px; }
+  .brand, .invite, .note, .lede, .error { text-align: center; margin-inline: auto; }
+  .namefield { margin-inline: auto; justify-items: center; }
+  .namefield input { text-align: center; }
+  .chooser { justify-items: stretch; }
+  .hist { margin-inline: auto; text-align: center; }
+  .hist-list { justify-content: center; }
+  .intro-box { box-sizing: border-box; }
+  .features { margin-inline: auto; max-width: 560px; text-align: center; justify-items: center; }
+  .features li { padding-inline-start: 0; text-align: center; }
+  .features li::before { position: static; display: inline; margin-inline-end: 8px; }
+  html[dir=rtl] .features li { text-align: center; }
+  .how { text-align: center; }
+  .site-foot { justify-content: center; text-align: center; }
+  /* petits écrans : on laisse la place aux boutons Thème / Langue / Compte en haut */
+  @media (max-width: 520px) { #home { padding-top: calc(64px + env(safe-area-inset-top, 0px)); align-content: start; } }
+  @media (max-height: 500px) and (orientation: landscape) { #home { padding-top: 56px; align-content: start; } }
+  /* animations des photos : apparition dans le chat, ouverture/fermeture de la visionneuse, fondu du message d'envoi */
+  @keyframes photoIn { from { opacity: 0; transform: translateY(14px) scale(.9); } to { opacity: 1; transform: none; } }
+  @keyframes lbIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes lbOut { to { opacity: 0; } }
+  @keyframes lbPicIn { from { opacity: 0; transform: scale(.88); } to { opacity: 1; transform: none; } }
+  @keyframes lbPicOut { to { opacity: 0; transform: scale(.9); } }
+  @keyframes msgOut { to { opacity: 0; transform: translateY(-6px); max-height: 0; margin: 0; padding-top: 0; padding-bottom: 0; } }
+  .msg img.photo { animation: photoIn .38s cubic-bezier(.2,.8,.2,1) both; transform-origin: bottom left; }
+  .msg.me img.photo { transform-origin: bottom right; }
+  .lightbox:not([hidden]) { animation: lbIn .22s ease both; }
+  .lightbox:not([hidden]) .lb-stage img { animation: lbPicIn .28s cubic-bezier(.2,.8,.2,1) both; }
+  .lightbox.closing { animation: lbOut .22s ease forwards !important; pointer-events: none; }
+  .lightbox.closing .lb-stage img { animation: lbPicOut .22s ease forwards !important; }
+  .msg.msg-out { animation: msgOut .22s ease forwards; overflow: hidden; }
+  @media (prefers-reduced-motion: reduce) { .msg img.photo, .lightbox:not([hidden]), .lightbox:not([hidden]) .lb-stage img { animation: none; } .lightbox.closing, .lightbox.closing .lb-stage img { animation-duration: .01s !important; } }
+  /* écran « Choisis ta source » ajusté par script (mobile) : toutes les icônes tiennent dans la zone vidéo */
+  .drop.fit { padding: 8px 12px; overflow: hidden; }
+  .drop.fit .drop-inner { max-width: none; gap: 8px; }
+  .drop.fit .srcgrid { display: flex; flex-wrap: wrap; justify-content: center; max-width: none; width: 100%; margin: 0; gap: var(--gy, 8px) 6px; }
+  .drop.fit .srctile { width: calc((100% - (var(--cols, 4) - 1) * 6px) / var(--cols, 4)); }
+  .drop.fit .sico { width: var(--ico, 46px); height: var(--ico, 46px); border-radius: calc(var(--ico, 46px) * .27); font-size: calc(var(--ico, 46px) * .42); }
+  .drop.fit .sico svg { width: 55%; height: 55%; }
+  .drop.fit .srctile { font-size: 11px; gap: 4px; max-width: none; }
+  .drop.fit .slbl { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .drop.fit.nolbl .slbl { display: none; }
+  .drop.fit.notitle #drop-title { display: none; }
+  /* volet des commandes sur mobile : réglages compacts (2 colonnes), flèche facile à toucher */
+  @media (max-width: 860px) {
+    .sizebar.show { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 10px; padding: 6px max(12px, env(safe-area-inset-left, 0px)); }
+    .sizebar .sizeopt { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .sizebar .sizeopt select { flex: 1 1 auto; min-width: 0; width: 100%; }
+    .sizebar .sizeopt input[type="range"] { flex: 1 1 auto; min-width: 0; width: 100%; }
+    .sizebar #zoom-val { flex: none; min-width: 3.4em; text-align: end; font-variant-numeric: tabular-nums; }
+    .sizebar #btn-chat { width: 100%; }
+    .bar-toggle { margin: 2px auto; padding: 5px 28px; min-height: 30px; }
+    /* vidéo en lecture : le volet flotte en haut de la vidéo au lieu de la rétrécir (il se range tout seul après 15 s) */
+    .layout.src-on:not(.fs) .stage, .layout.src-on:not(.fs) .filebar, .layout.src-on:not(.fs) .sizebar { grid-row: 1; grid-column: 1; }
+    .layout.src-on:not(.fs) .filebar, .layout.src-on:not(.fs) .sizebar { align-self: start; z-index: 7; background: rgba(18, 17, 26, 0.94); box-sizing: border-box; }
+    .layout.src-on:not(.fs) .filebar { min-height: 50px; border-top: 0; }
+    .layout.src-on:not(.fs) .sizebar { margin-top: 50px; }
+  }
 </style>
 </head>
 <body>
@@ -1310,6 +1385,15 @@
   </div>
 </div>
 
+<div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Photo">
+  <div class="lb-stage" id="lb-stage"><img id="lb-img" alt="" draggable="false"></div>
+  <div class="lb-bar">
+    <button class="lb-btn" id="lb-out" type="button" aria-label="Dézoomer" title="Dézoomer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6"/></svg></button>
+    <button class="lb-btn" id="lb-in" type="button" aria-label="Zoomer" title="Zoomer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6M11 8v6"/></svg></button>
+    <button class="lb-btn" id="lb-dl" type="button" aria-label="Télécharger" title="Télécharger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button>
+    <button class="lb-btn" id="lb-close" type="button" aria-label="Fermer" title="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+</div>
 <script src="js/app-1.js"></script>
 
 <script src="js/app-2.js"></script>
@@ -1318,7 +1402,7 @@
 <script src="js/games-q-series.js?v=2"></script>
 <script src="js/games-q-artrivia.js?v=2"></script>
 <script src="js/games.js?v=38"></script>
-<script src="js/app-3.js?v=92"></script>
+<script src="js/app-3.js?v=99"></script>
 <script type="module" src="js/app-4-module.js?v=6"></script>
 </body>
 </html>

@@ -1256,11 +1256,112 @@
     if (same) el.classList.add('cont');
     else { var w = document.createElement('span'); w.className = 'who'; w.textContent = who; el.appendChild(w); }
     var im = document.createElement('img');
-    im.className = 'photo'; im.alt = 'Photo envoyée'; im.src = src; im.loading = 'lazy';
+    im.className = 'photo'; im.alt = 'Photo envoyée'; im.src = src;
     el.appendChild(im);
     box.appendChild(el);
     box.scrollTop = box.scrollHeight;
+    // la hauteur de l'image n'est connue qu'une fois chargée : on redescend à ce moment-là
+    var down = function () {
+      box.scrollTop = box.scrollHeight;
+      if (gcOpen) { var g = $('gchat-log'); if (g) g.scrollTop = g.scrollHeight; }
+    };
+    if (im.complete) down(); else { im.addEventListener('load', down); im.addEventListener('error', down); }
+    if (gcOpen) { var gl = $('gchat-log'); gl.appendChild(el.cloneNode(true)); gl.scrollTop = gl.scrollHeight; }
   }
+
+  // ---------- visionneuse de photo : clic pour agrandir, zoom, télécharger, fermer ----------
+  (function () {
+    var lb = $('lightbox'), stage = $('lb-stage'), pic = $('lb-img');
+    var sc = 1, tx = 0, ty = 0, curSrc = '', pts = {}, startDist = 0, startSc = 1, drag = null, lastTap = 0;
+    function apply() { pic.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + sc + ')'; stage.classList.toggle('zoomed', sc > 1); }
+    function clampPan() {
+      var r = stage.getBoundingClientRect(), w = pic.offsetWidth * sc, h = pic.offsetHeight * sc;
+      var mx = Math.max(0, (w - r.width) / 2), my = Math.max(0, (h - r.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    }
+    function setZoom(n, cx, cy) {
+      n = Math.min(6, Math.max(1, n));
+      if (cx != null) {                                   // zoom centré sur le point visé
+        var r = stage.getBoundingClientRect(), ox = cx - (r.left + r.width / 2), oy = cy - (r.top + r.height / 2), k = n / sc;
+        tx = ox - (ox - tx) * k; ty = oy - (oy - ty) * k;
+      }
+      sc = n; if (sc === 1) { tx = 0; ty = 0; } clampPan(); apply();
+    }
+    var closeT = null;
+    function open(src) {
+      clearTimeout(closeT); lb.classList.remove('closing');
+      curSrc = src; pic.src = src; sc = 1; tx = 0; ty = 0; apply();
+      lb.hidden = false; document.body.classList.add('lb-open');
+      $('lb-close').focus();
+    }
+    function close() {
+      if (lb.hidden || lb.classList.contains('closing')) return;
+      pts = {}; drag = null;
+      lb.classList.add('closing');                       // animation de sortie, puis on masque
+      closeT = setTimeout(function () {
+        lb.hidden = true; lb.classList.remove('closing'); pic.removeAttribute('src'); document.body.classList.remove('lb-open');
+      }, 220);
+    }
+    function download() {
+      var m = /^data:image\/(\w+)/.exec(curSrc), ext = m ? (m[1] === 'jpeg' ? 'jpg' : m[1]) : 'jpg';
+      var a = document.createElement('a'); a.href = curSrc; a.download = 'photo-' + Date.now() + '.' + ext;
+      document.body.appendChild(a); a.click(); a.remove();
+    }
+    // clic sur une photo du chat (délégation : marche aussi dans le chat du jeu)
+    function onPhotoClick(e) {
+      var t = e.target;
+      if (t && t.tagName === 'IMG' && t.classList.contains('photo') && /^data:image\//.test(t.src)) open(t.src);
+    }
+    $('msgs').addEventListener('click', onPhotoClick);
+    $('gchat-log').addEventListener('click', onPhotoClick);
+    $('lb-close').addEventListener('click', close);
+    $('lb-dl').addEventListener('click', download);
+    $('lb-in').addEventListener('click', function () { var r = stage.getBoundingClientRect(); setZoom(sc * 1.5, r.left + r.width / 2, r.top + r.height / 2); });
+    $('lb-out').addEventListener('click', function () { var r = stage.getBoundingClientRect(); setZoom(sc / 1.5, r.left + r.width / 2, r.top + r.height / 2); });
+    document.addEventListener('keydown', function (e) {
+      if (lb.hidden) return;
+      if (e.key === 'Escape') close();
+      else if (e.key === '+' || e.key === '=') setZoom(sc * 1.5);
+      else if (e.key === '-') setZoom(sc / 1.5);
+    });
+    stage.addEventListener('click', function (e) { if (e.target === stage && !drag) close(); });   // clic hors de l'image = fermer
+    stage.addEventListener('wheel', function (e) { e.preventDefault(); setZoom(sc * (e.deltaY < 0 ? 1.2 : 1 / 1.2), e.clientX, e.clientY); }, { passive: false });
+    stage.addEventListener('dblclick', function (e) { if (e.target === pic) setZoom(sc > 1 ? 1 : 2.5, e.clientX, e.clientY); });
+    // doigts / souris : glisser pour déplacer, pincer pour zoomer
+    stage.addEventListener('pointerdown', function (e) {
+      if (e.target.closest && e.target.closest('.lb-bar')) return;
+      try { stage.setPointerCapture(e.pointerId); } catch (x) {}
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var ids = Object.keys(pts);
+      if (ids.length === 2) { var a = pts[ids[0]], b = pts[ids[1]]; startDist = Math.hypot(a.x - b.x, a.y - b.y); startSc = sc; drag = null; }
+      else if (ids.length === 1) {
+        drag = { x: e.clientX, y: e.clientY, tx: tx, ty: ty, moved: false };
+        if (e.pointerType === 'touch' && e.target === pic) {           // double tap = zoom
+          var now = Date.now(); if (now - lastTap < 300) { setZoom(sc > 1 ? 1 : 2.5, e.clientX, e.clientY); lastTap = 0; } else lastTap = now;
+        }
+      }
+    });
+    stage.addEventListener('pointermove', function (e) {
+      if (!pts[e.pointerId]) return;
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var ids = Object.keys(pts);
+      if (ids.length === 2 && startDist) {
+        var a = pts[ids[0]], b = pts[ids[1]];
+        setZoom(startSc * Math.hypot(a.x - b.x, a.y - b.y) / startDist, (a.x + b.x) / 2, (a.y + b.y) / 2);
+      } else if (drag && sc > 1) {
+        var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+        tx = drag.tx + dx; ty = drag.ty + dy; clampPan(); apply();
+      }
+    });
+    function up(e) {
+      delete pts[e.pointerId];
+      if (Object.keys(pts).length < 2) startDist = 0;
+      if (!Object.keys(pts).length) setTimeout(function () { drag = null; }, 0);
+    }
+    stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+  })();
+
   // réduit la photo (1024 px max, JPEG) pour qu'elle passe facilement dans la connexion
   function compressPhoto(file, cb) {
     var url = URL.createObjectURL(file), im = new Image();
@@ -1692,33 +1793,44 @@
       try { setupConn(peer.connect(peerId(roomId), { reliable: true })); } catch (e) {}
     }
   }
-  // barre des commandes : cachée quand une vidéo est dans le lecteur, la flèche l'affiche quelques secondes
-  // la pastille affiche ou cache la barre ; son état reste jusqu'au prochain clic
-  var barOpen = false;
+  // volet des commandes (barre de boutons + réglages sous la vidéo) : dès qu'une vidéo est dans le lecteur,
+  // il se range tout seul après 15 s sans activité dessus ; la flèche le rouvre (et relance le délai)
+  var barOpen = true, barAct = Date.now(), barDown = false, barPrevSrc = false, BAR_IDLE = 15000;
+  function barTouch() { barAct = Date.now(); }
+  ['pointerdown', 'pointermove', 'touchstart', 'touchmove', 'wheel', 'scroll', 'keydown', 'input', 'change', 'focusin', 'click'].forEach(function (ev) {
+    ['.filebar', '#sizebar', '#bar-toggle'].forEach(function (sel) {
+      var el = document.querySelector(sel); if (el) el.addEventListener(ev, barTouch, { passive: true, capture: true });
+    });
+  });
+  ['.filebar', '#sizebar', '#bar-toggle'].forEach(function (sel) {
+    var el = document.querySelector(sel); if (!el) return;
+    el.addEventListener('pointerdown', function () { barDown = true; barTouch(); }, true);   // doigt / souris maintenu (curseur de zoom…)
+  });
+  ['pointerup', 'pointercancel', 'touchend', 'touchcancel'].forEach(function (ev) {
+    document.addEventListener(ev, function () { if (barDown) { barDown = false; barTouch(); } }, true);
+  });
   function barSync() {
     var stk = $('plstack'); if (stk) stk.hidden = !isHost;   // boutons du lecteur : hôte seulement
     var srcNow = !!(hasVideo || yt.active || embedSrc);
+    if ($('plbtn')) $('plbtn').hidden = !srcNow;          // playlist : même règle que stop et clear (seulement pendant la lecture)
     if ($('plstop')) $('plstop').hidden = !srcNow;
     if ($('plclear')) $('plclear').hidden = !srcNow;
-    var bar = document.querySelector('.filebar'), tg = $('bar-toggle');
+    var bar = document.querySelector('.filebar'), sb = $('sizebar'), tg = $('bar-toggle');
     if (!bar || !tg) return;
-    tg.hidden = !hasVideo;
-    bar.classList.toggle('bar-off', !!hasVideo && !barOpen);
-    tg.classList.toggle('open', !!hasVideo && barOpen);
+    if (srcNow && !barPrevSrc) { barOpen = true; barTouch(); }          // une vidéo vient d'arriver : volet ouvert, délai de 15 s lancé
+    barPrevSrc = srcNow;
+    if (srcNow && barOpen && !barDown && Date.now() - barAct >= BAR_IDLE) barOpen = false;
+    var off = srcNow && !barOpen;
+    var lay = document.querySelector('.layout'); if (lay) lay.classList.toggle('src-on', srcNow);   // sert au volet flottant sur mobile
+    tg.hidden = !srcNow;
+    bar.classList.toggle('bar-off', off);
+    if (sb) sb.classList.toggle('bar-off', off && !sb.classList.contains('fs-panel'));   // en plein écran, le panneau Taille a son propre menu
+    tg.classList.toggle('open', srcNow && barOpen);
   }
-  $('bar-toggle').addEventListener('click', function () { barOpen = !barOpen; barSync(); });
+  $('bar-toggle').addEventListener('click', function () { barOpen = !barOpen; barTouch(); barSync(); });
   setInterval(barSync, 500);
-  // état de stockage de chacun : visible uniquement par l'hôte
-  var storeQ = document.createElement('span');
-  storeQ.id = 'storeq'; storeQ.className = 'storeq'; storeQ.hidden = true;
-  $('status-text').insertAdjacentElement('afterend', storeQ);
-  function renderStore() {
-    if (!storeQ) return;
-    if (!isHost) { storeQ.hidden = true; return; }
-    var disk = DISK_OK ? 1 : 0, ram = DISK_OK ? 0 : 1;          // moi
-    openConns().forEach(function (c) { if (c.storeMode === 'disk') disk++; else if (c.storeMode === 'ram') ram++; });
-    storeQ.hidden = false; storeQ.textContent = 'Stockage · ' + disk + ' disque · ' + ram + ' RAM';
-  }
+  // l'affichage « Stockage · disque · RAM » en haut a été supprimé ; on garde la fonction (appelée ailleurs) sans rien afficher
+  function renderStore() {}
   // réseau revenu ou changé (Wi-Fi ↔ 4G) : on rétablit tout de suite, sans attendre
   // retour au premier plan (appel téléphonique, changement d'application, réseau revenu) : on vérifie tout de suite que le lien est vivant
   function onResume() {
@@ -3231,19 +3343,83 @@
   }
 
   /* ---------- taille de la zone de chat ---------- */
-  var CHAT_SIZES = ['Petit', 'Moyen', 'Grand', 'Très grand'], chatLvl = 1;
-  try { var sv = parseInt(localStorage.getItem('samaraf-chatsize'), 10); if (sv >= 0 && sv < CHAT_SIZES.length) chatLvl = sv; } catch (e) {}
-  function setChatLvl(n) {
+  // taille par défaut : « Très grand » (3) sur téléphone, « Moyen » (1) sur ordinateur. Clé v2 : seul un choix fait volontairement est mémorisé
+  var CHAT_SIZES = ['Petit', 'Moyen', 'Grand', 'Très grand'];
+  var phoneMq = window.matchMedia ? window.matchMedia('(max-width: 860px), (pointer: coarse) and (max-height: 520px)') : { matches: false };
+  function defaultChatLvl() { return phoneMq.matches ? 3 : 1; }
+  var chatLvl = defaultChatLvl(), chatSaved = false;
+  try { var sv = parseInt(localStorage.getItem('samaraf-chatsize-v2'), 10); if (sv >= 0 && sv < CHAT_SIZES.length) { chatLvl = sv; chatSaved = true; } } catch (e) {}
+  function setChatLvl(n, save) {
     chatLvl = n;
     layout.setAttribute('data-chat', String(n));
     $('chatsize').value = String(n);
-    try { localStorage.setItem('samaraf-chatsize', String(n)); } catch (e) {}
+    if (save) { chatSaved = true; try { localStorage.setItem('samaraf-chatsize-v2', String(n)); } catch (e) {} }
+    if (window.fitSrcGrid) window.fitSrcGrid();
   }
-  setChatLvl(chatLvl);
+  setChatLvl(chatLvl, false);
+  // sans choix de ta part, la taille suit l'appareil (ex. rotation d'un téléphone, fenêtre redimensionnée)
+  if (phoneMq.addEventListener) phoneMq.addEventListener('change', function () { if (!chatSaved) setChatLvl(defaultChatLvl(), false); });
   $('chatsize').addEventListener('change', function (e) {
     if (layout.classList.contains('nochat')) toggleChat();                 // chat masqué : choisir une taille le réaffiche
-    setChatLvl(parseInt(e.target.value, 10));
+    setChatLvl(parseInt(e.target.value, 10), true);
   });
+
+  /* ---------- écran « Choisis ta source » : les icônes s'adaptent à la zone vidéo (mobile) ---------- */
+  (function () {
+    var drop = $('drop'), inner = drop.querySelector('.drop-inner'), grid = drop.querySelector('.srcgrid'), raf = 0;
+    var mq = window.matchMedia ? window.matchMedia('(max-width: 860px)') : { matches: false };
+    function reset() { drop.classList.remove('fit', 'nolbl', 'notitle'); drop.style.removeProperty('--ico'); drop.style.removeProperty('--cols'); drop.style.removeProperty('--gy'); }
+    function visibleH(el) { return (el && !el.hidden && el.offsetParent !== null) ? el.offsetHeight : 0; }
+    function compute() {
+      raf = 0;
+      if (drop.hidden || !grid || !mq.matches) { reset(); return; }
+      var tiles = Array.prototype.filter.call(grid.children, function (t) { return !t.hidden; }).length;
+      if (!tiles) return;
+      var W = drop.clientWidth - 24, H = drop.clientHeight - 16;
+      if (W <= 0 || H <= 0) return;
+      var title = $('drop-title'), titleH = visibleH(title) || 24, gap = 8;
+      var others = 0;                                       // texte, barre de progression… hors titre et grille
+      Array.prototype.forEach.call(inner.children, function (c) { if (c !== grid && c !== title) { var h = visibleH(c); if (h) others += h + gap; } });
+      var GX = 6, GY = 8, best = null;
+      function search(withTitle, withLabel) {
+        var avail = H - others - (withTitle ? titleH + gap : 0), lblH = withLabel ? 18 : 0, list = [], top = 0;
+        for (var c = 2; c <= Math.min(tiles, 8); c++) {
+          var r = Math.ceil(tiles / c), tw = (W - (c - 1) * GX) / c;
+          var sz = Math.min(tw - 4, 56, (avail - (r - 1) * GY) / r - lblH);
+          list.push({ s: sz, c: c, fill: (tiles - (r - 1) * c) / c });
+          if (sz > top) top = sz;
+        }
+        // parmi les tailles quasi égales à la meilleure : la dernière ligne la plus remplie, puis le plus de colonnes
+        var res = null;
+        list.forEach(function (x) {
+          if (x.s < top - 2) return;
+          if (!res || x.fill > res.fill + 0.01 || (Math.abs(x.fill - res.fill) <= 0.01 && x.c > res.c)) res = x;
+        });
+        return res;
+      }
+      var opts = [[true, true], [false, true], [false, false]];   // d'abord tout garder, puis sans titre, puis sans noms
+      for (var i = 0; i < opts.length; i++) {
+        var r = search(opts[i][0], opts[i][1]);
+        if (r && (r.s >= (i === 2 ? 20 : 34) || i === 2)) { best = { s: r.s, c: r.c, t: opts[i][0], l: opts[i][1] }; break; }
+      }
+      if (!best) return;
+      drop.classList.add('fit');
+      drop.classList.toggle('notitle', !best.t);
+      drop.classList.toggle('nolbl', !best.l);
+      drop.style.setProperty('--ico', Math.max(18, Math.floor(best.s)) + 'px');
+      drop.style.setProperty('--cols', String(best.c));
+      drop.style.setProperty('--gy', GY + 'px');
+    }
+    window.fitSrcGrid = function () { if (!raf) raf = requestAnimationFrame(compute); };
+    if (window.ResizeObserver) new ResizeObserver(window.fitSrcGrid).observe(drop);
+    if (window.MutationObserver) {
+      new MutationObserver(window.fitSrcGrid).observe(inner, { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true });
+    }
+    window.addEventListener('resize', window.fitSrcGrid);
+    window.addEventListener('orientationchange', window.fitSrcGrid);
+    if (mq.addEventListener) mq.addEventListener('change', window.fitSrcGrid);
+    window.fitSrcGrid();
+  })();
 
   /* ---------- interface ---------- */
   /* ---------- page d'accueil : retour visuel, clavier ---------- */
@@ -3501,7 +3677,15 @@
     if (!f || !/^image\//.test(f.type)) return;
     if (!isHost && !openConns().length) { addMsg('', "Tu n'es pas connecté au salon : photo non envoyée.", 'sys'); return; }
     addMsg('', 'Envoi de la photo…', 'sys');
+    var sendingEl = $('msgs').lastElementChild;
+    var clearSending = function () {                 // le message « Envoi… » s'efface en fondu
+      var el = sendingEl; sendingEl = null;
+      if (!el) return;
+      el.classList.add('msg-out');
+      setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); if (gcOpen) gcRebuild(); }, 220);
+    };
     compressPhoto(f, function (data) {
+      clearSending();
       if (!data) { addMsg('', 'Photo non envoyée : format non pris en charge ou image trop lourde.', 'sys'); return; }
       var mid = myCid + '-' + (++msgSeq) + '-' + Date.now().toString(36);
       seenMids[mid] = 1;
