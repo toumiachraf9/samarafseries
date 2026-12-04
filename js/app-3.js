@@ -5,11 +5,11 @@
   var plyrPlayer = null;
   if (window.Plyr) {
     plyrPlayer = new Plyr(video, {
-      controls: ['play-large', 'play', 'progress', 'current-time', 'duration', 'mute', 'volume', 'captions', 'settings', 'fullscreen'],
+      controls: ['play-large', 'play', 'progress', 'current-time', 'duration', 'mute', 'volume', 'captions', 'settings'],   // bouton plein écran du lecteur retiré
       settings: ['captions'],
       seekTime: 10,
       i18n: { rewind: 'Reculer de {seektime} s', fastForward: 'Avancer de {seektime} s' },
-      fullscreen: { enabled: true, fallback: true, iosNative: false },
+      fullscreen: { enabled: false, fallback: true, iosNative: false },
       captions: { active: true, update: true },
       keyboard: { focused: true, global: false },
       tooltips: { controls: false, seek: true }
@@ -767,6 +767,15 @@
     queue.push(f); renderQueue();
     if (!hasVideo && !yt.active && !embedSrc) playNext();
   }
+  var QI = (function () {
+    function ic(d, fill) { return '<svg viewBox="0 0 24 24" fill="' + (fill ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; }
+    return {
+      play: ic('<path d="M8 5v14l11-7z"/>', true),
+      up: ic('<path d="M6 15l6-6 6 6"/>'),
+      down: ic('<path d="M6 9l6 6 6-6"/>'),
+      remove: ic('<path d="M6 6l12 12M18 6L6 18"/>')
+    };
+  })();
   function renderQueue() {
     var T = I18N[curLang] || I18N.fr; var n = queue.length, label = n ? T.r_qtitle + ' (' + n + ')' : T.r_qtitle;
     $('btn-queue').textContent = label; $('fs-queue').textContent = label;
@@ -783,15 +792,16 @@
       var nm = document.createElement('span'); nm.className = 'qname'; var shown = f.isLink ? f.name + ' · ' + f.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 45) : f.name; nm.textContent = shown; nm.title = shown;
       var sz = document.createElement('span'); sz.className = 'qsize'; sz.textContent = f.isLink ? T.q_link_tag : fmtSize(f.size);
       li.appendChild(num); li.appendChild(nm); li.appendChild(sz);
-      function mk(txt, label, fn, off) {
-        var b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.setAttribute('aria-label', label);
+      function mk(icon, label, fn, off) {
+        var b = document.createElement('button'); b.type = 'button'; b.innerHTML = icon;   // icônes SVG fixes, aucune donnée utilisateur
+        b.setAttribute('aria-label', label); b.title = label;
         if (off) b.disabled = true; else b.addEventListener('click', fn);
         li.appendChild(b);
       }
-      mk('▶', T.q_play, function () { queue.splice(i, 1); renderQueue(); startFromQueue(f); });
-      mk('▲', T.q_up, function () { var t = queue[i - 1]; queue[i - 1] = queue[i]; queue[i] = t; renderQueue(); }, i === 0);
-      mk('▼', T.q_down, function () { var t = queue[i + 1]; queue[i + 1] = queue[i]; queue[i] = t; renderQueue(); }, i === n - 1);
-      mk('✕', T.q_remove, function () { queue.splice(i, 1); renderQueue(); });
+      mk(QI.play, T.q_play, function () { queue.splice(i, 1); renderQueue(); startFromQueue(f); });
+      mk(QI.up, T.q_up, function () { var t = queue[i - 1]; queue[i - 1] = queue[i]; queue[i] = t; renderQueue(); }, i === 0);
+      mk(QI.down, T.q_down, function () { var t = queue[i + 1]; queue[i + 1] = queue[i]; queue[i] = t; renderQueue(); }, i === n - 1);
+      mk(QI.remove, T.q_remove, function () { queue.splice(i, 1); renderQueue(); });
       ul.appendChild(li);
     });
   }
@@ -1168,13 +1178,31 @@
   }
   function pctlHide() { var el = $('pctl'), cin = $('pctl-cin'); if (el) el.classList.remove('on'); if (cin) cin.classList.remove('on'); }
   // mode cinéma = même fonction que l'ancien bouton « Plein écran » (plein écran, chat visible)
-  function toggleCinema() { toggleFs(); }
-  $('btn-full').addEventListener('click', toggleCinema);
+  // MODE CINÉMA DÉSACTIVÉ pour le moment (boutons retirés) : pour le réactiver, remettre toggleFs() ici, le bouton #btn-full dans la barre et mountCinemaBtn()
+  function toggleCinema() { /* désactivé */ }
+  if ($('btn-full')) $('btn-full').addEventListener('click', toggleCinema);
   $('p-cinema').addEventListener('click', toggleCinema);
   var pstage = $('pctl').parentElement;
   // bouton playlist : apparaît au passage de la souris (ou au toucher) puis se cache
   var plT = null;
-  function plShow() { var b = $('plstack'); if (!b || b.hidden) return; b.classList.add('on'); clearTimeout(plT); plT = setTimeout(function () { b.classList.remove('on'); }, 2200); }
+  // lecteur de fichiers (Plyr) : la pile de boutons suit exactement la barre de lecture (même moment d'apparition et de disparition)
+  var plyrBox = plyrPlayer && plyrPlayer.elements && plyrPlayer.elements.container;
+  function plExt() { var bx = $('yt'); return !!bx && !bx.hidden; }   // vidéo externe (YouTube…) : pas de barre Plyr
+  function plSync() {
+    var b = $('plstack'); if (!b || !plyrBox || plExt()) return;
+    clearTimeout(plT);
+    b.classList.toggle('on', !plyrBox.classList.contains('plyr--hide-controls'));
+  }
+  function plShow() {
+    var b = $('plstack'); if (!b || b.hidden) return;
+    if (plyrBox && !plExt()) return;   // c'est la barre Plyr qui décide
+    b.classList.add('on'); clearTimeout(plT); plT = setTimeout(function () { b.classList.remove('on'); }, 2200);
+  }
+  if (plyrBox && window.MutationObserver) {
+    new MutationObserver(plSync).observe(plyrBox, { attributes: true, attributeFilter: ['class'] });
+    if ($('yt')) new MutationObserver(function () { var b = $('plstack'); if (plExt()) { if (b) b.classList.remove('on'); } else plSync(); }).observe($('yt'), { attributes: true, attributeFilter: ['hidden'] });
+    plSync();
+  }
   $('plbtn').addEventListener('click', function (e) { e.stopPropagation(); toggleQueue(); });
   $('plstop').addEventListener('click', function (e) { e.stopPropagation(); pStop(); });
   $('plclear').addEventListener('click', function (e) { e.stopPropagation(); pClear(false); });
@@ -2360,6 +2388,7 @@
   // bouton cinéma intégré à la barre du lecteur, juste avant le plein écran (même principe que le menu de qualité)
   var cinBtn = null, stopBtn = null, clrBtn = null;
   function mountCinemaBtn() {
+    return;   // mode cinéma désactivé : on ne monte plus son bouton dans le lecteur
     if (!plyrPlayer || cinBtn) return;
     var ctrls = plyrPlayer.elements && plyrPlayer.elements.controls;
     if (!ctrls) return;
@@ -2370,21 +2399,7 @@
     cinBtn.innerHTML = '<span class="cin-ico" aria-hidden="true">🎬</span>';
     cinBtn.addEventListener('click', function (e) { e.stopPropagation(); toggleCinema(); });
     ctrls.insertBefore(cinBtn, fs || null);
-    // Stop (hôte seulement) : juste après le bouton lecture / pause
-    stopBtn = document.createElement('button');
-    stopBtn.type = 'button'; stopBtn.className = 'plyr__control pl-stop'; stopBtn.hidden = true;
-    stopBtn.setAttribute('aria-label', 'Stop'); stopBtn.title = 'Stop';
-    stopBtn.innerHTML = '<span class="cin-ico" aria-hidden="true">■</span>';
-    stopBtn.addEventListener('click', function (e) { e.stopPropagation(); pStop(); });
-    var playBtn = ctrls.querySelector('[data-plyr="play"]');
-    ctrls.insertBefore(stopBtn, playBtn ? playBtn.nextSibling : null);
-    // Clear (hôte seulement) : dans la barre du lecteur
-    clrBtn = document.createElement('button');
-    clrBtn.type = 'button'; clrBtn.className = 'plyr__control pl-clear'; clrBtn.hidden = true;
-    clrBtn.setAttribute('aria-label', 'Clear'); clrBtn.title = 'Clear';
-    clrBtn.innerHTML = '<span class="cin-ico" aria-hidden="true">✕</span>';
-    clrBtn.addEventListener('click', function (e) { e.stopPropagation(); pClear(false); });
-    ctrls.insertBefore(clrBtn, fs || null);
+    // Stop et Clear ne sont plus dans la barre du lecteur (ils restent dans la pile de boutons à droite de la vidéo)
   }
   if (plyrPlayer) { mountQualityUI(); mountCinemaBtn(); if (!qUI) { try { plyrPlayer.on('ready', mountQualityUI); } catch (e) {} } try { plyrPlayer.on('ready', mountCinemaBtn); } catch (e) {} }
 
@@ -3312,7 +3327,7 @@
     layout.classList.toggle('fs', on);
     layout.classList.toggle('pfs', pseudoFs);
     applyRot();
-    $('btn-full').textContent = on ? 'Quitter le plein écran' : 'Plein écran';
+    if ($('btn-full')) $('btn-full').textContent = on ? 'Quitter le plein écran' : 'Plein écran';
     // le panneau taille/zoom est déplacé dans la scène en plein écran, puis remis à sa place
     var sb = $('sizebar'), fm = $('fsmenu');
     if (on && sb.parentNode !== fm) { fm.appendChild(sb); sb.classList.add('fs-panel'); }
@@ -3552,7 +3567,7 @@
   $('q-close').addEventListener('click', function () { $('qpanel').hidden = true; });
   $('q-clear').addEventListener('click', function () { queue = []; renderQueue(); });
   $('qfile').addEventListener('change', function (e) { addToQueue(e.target.files); e.target.value = ''; });
-  $('btn-sub').addEventListener('click', function () { $('subfile').click(); });
+  if ($('btn-sub')) $('btn-sub').addEventListener('click', function () { $('subfile').click(); });   // bouton Sous-titres retiré de la barre
   $('btn-sync').addEventListener('click', function () {
     if (yt.active) { ytEmit(); addMsg('', 'Ta position a été envoyée à tout le monde.', 'sys'); return; }
     if (!hasVideo) return;
@@ -3815,6 +3830,9 @@
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-title]'), function (el) {
       var k = el.getAttribute('data-i18n-title'); if (L[k] != null) el.title = L[k];
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-aria]'), function (el) {
+      var k = el.getAttribute('data-i18n-aria'); if (L[k] != null) el.setAttribute('aria-label', L[k]);
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-ph]'), function (el) {
       var k = el.getAttribute('data-i18n-ph'); if (L[k] != null) el.placeholder = L[k];
