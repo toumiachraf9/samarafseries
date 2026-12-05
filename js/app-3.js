@@ -3345,6 +3345,22 @@
     startPeer(peerId(roomId), function () {
       enterRoom();
       addMsg('', "Salle créée. Envoie l'ID " + fmtId(roomId) + ' et le code ' + roomCode + ' à ton ami.', 'sys');
+      // message d'accueil : ID et code en carte, avec un bouton de copie à côté de chacun
+      (function () {
+        var m = $('msgs').lastChild; if (!m) return;
+        m.textContent = "Salle créée. Envoie l'ID et le code à ton ami.";
+        var info = document.createElement('div'); info.className = 'rm-info';
+        [['ID', fmtId(roomId), "Copier l'ID"], ['Code', roomCode, 'Copier le code']].forEach(function (x) {
+          var r = document.createElement('div'); r.className = 'rm-info-row';
+          var l = document.createElement('span'); l.textContent = x[0];
+          var v = document.createElement('b'); v.textContent = x[1];
+          var cb = document.createElement('button'); cb.type = 'button'; cb.className = 'pincp'; cb.title = x[2]; cb.setAttribute('aria-label', x[2]);
+          cb.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+          cb.addEventListener('click', function () { copyText(x[1], cb); });
+          r.appendChild(l); r.appendChild(v); r.appendChild(cb); info.appendChild(r);
+        });
+        m.appendChild(info);
+      })();
     });
   }
   function createRoom() {
@@ -4651,11 +4667,9 @@
       [['ID', fmtId(roomId), T.pin_copy_id || "Copier l'ID"], ['Code', roomCode, T.pin_copy_code || 'Copier le code']].forEach(function (x) {
         var r = document.createElement('div'); r.className = 'rm-info-row';
         var l = document.createElement('span'); l.textContent = x[0];
-        var v = document.createElement('b'); v.textContent = x[1];
-        var cb = document.createElement('button'); cb.type = 'button'; cb.className = 'pincp'; cb.title = x[2]; cb.setAttribute('aria-label', x[2]);
-        cb.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
-        cb.addEventListener('click', function () { copyText(x[1], cb); });
-        r.appendChild(l); r.appendChild(v); r.appendChild(cb); info.appendChild(r);
+        var c = document.createElement('button'); c.type = 'button'; c.className = 'copychip'; c.textContent = x[1]; c.title = x[2]; c.setAttribute('aria-label', x[2]);
+        c.addEventListener('click', function () { copyText(x[1], c); });
+        r.appendChild(l); r.appendChild(c); info.appendChild(r);
       });
       box.appendChild(info);
     }

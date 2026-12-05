@@ -318,6 +318,11 @@
   .rm-pane .msgs { flex: 1 1 auto; }
   .rm-info { display: grid; gap: 6px; padding: 10px 12px; border-radius: 14px; border: 1px dashed var(--line); background: var(--panel-2); font-size: 13px; }
   .rm-info-row { display: flex; align-items: center; gap: 8px; }
+  /* onglet Personnes : puces sans fond orangé */
+  .rm-info .copychip { background: transparent; border-color: var(--line); }
+  .rm-info .copychip:hover { background: rgba(255, 255, 255, .08); }
+  .rm-info .copychip.ok { background: transparent; border-color: var(--accent); color: var(--accent); }
+  .msg.sys .rm-info { margin-top: 6px; font-style: normal; color: var(--fg); }
   .rm-info-row span { color: var(--muted); min-width: 38px; }
   .rm-info-row b { letter-spacing: .06em; font-variant-numeric: tabular-nums; }
   .rm-p { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel-2); }
@@ -346,6 +351,11 @@
   .msg .who { font-size: 12px; font-weight: 700; color: var(--peer); }
   .msg.me .who { color: var(--accent); }
   .msg.sys { color: var(--muted); font-size: 13px; font-style: italic; }
+  .copychip { display: inline-block; margin: 0 1px; padding: 1px 8px; border: 1px solid var(--accent); border-radius: 8px; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--fg); font-family: inherit; font-weight: 700; font-size: 13px; line-height: 1.5; font-style: normal; letter-spacing: .05em; cursor: pointer; transition: background .2s ease, transform .15s ease; }
+  .copychip:hover { background: color-mix(in srgb, var(--accent) 40%, transparent); }
+  .copychip:active { transform: scale(.95); }
+  .copychip.ok { background: var(--accent); color: var(--accent-ink, #2a1a00); }
+  .copychip.ok::after { content: ' ✓ copié'; font-weight: 600; letter-spacing: 0; }
   .msg.cont { margin-top: -7px; }
   .msg.big .txt { font-size: 30px; line-height: 1.2; }
   .send { position: relative; display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
