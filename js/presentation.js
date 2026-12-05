@@ -1,7 +1,7 @@
 // Page de présentation : langue (FR / EN / AR) et thème de l'utilisateur (même réglage que la salle)
 (function () {
   var T = {
-    fr: { h1a: 'Regardez ensemble,', h1b: 'même à distance', hp: "anything2gether synchronise la vidéo entre vous deux, avec un chat, des jeux et une file d'attente. Rien à installer, gratuit, et sans inscription obligatoire.",
+    fr: { h1a: 'Une vidéo, deux écrans,', h1b: 'zéro décalage', hp: "anything2gether synchronise la vidéo entre vous deux, avec un chat, des jeux et une file d'attente. Rien à installer, gratuit, et sans inscription obligatoire.",
       see: 'Voir les fonctions', fh: "Tout ce qu'il faut pour regarder à deux", fs: 'Une salle, un code, et vous lancez la même vidéo au même moment.',
       f1t: 'Lecture synchronisée', f1d: "Lecture, pause et position suivent l'hôte en temps réel sur les deux appareils.",
       f2t: 'Plateformes de vidéo', f2d: 'YouTube, Dailymotion, Twitch, Kick et Facebook, avec le lien ou la vidéo choisie.',
@@ -95,7 +95,7 @@
       q5: "Quelles vidéos puis-je regarder ?",
       a5: "Un lien YouTube, Dailymotion, Twitch, Kick ou Facebook, ou un fichier vidéo de votre appareil.",
       foot: 'site gratuit', app: "Ouvrir l'application", title: 'anything2gether : présentation' },
-    en: { h1a: 'Watch together,', h1b: 'even from afar', hp: 'anything2gether keeps the video in sync between you, with chat, games and a queue. Nothing to install, free, no sign-up required.',
+    en: { h1a: 'One video, two screens,', h1b: 'zero delay', hp: 'anything2gether keeps the video in sync between you, with chat, games and a queue. Nothing to install, free, no sign-up required.',
       see: 'See features', fh: 'Everything you need to watch together', fs: 'One room, one code, and you start the same video at the same moment.',
       f1t: 'Synced playback', f1d: 'Play, pause and position follow the host in real time on both devices.',
       f2t: 'Video platforms', f2d: 'YouTube, Dailymotion, Twitch, Kick and Facebook, with the link or video you choose.',
@@ -189,7 +189,7 @@
       q5: "Which videos can I watch?",
       a5: "A YouTube, Dailymotion, Twitch, Kick or Facebook link, or a video file from your device.",
       foot: 'free site', app: 'Open the app', title: 'anything2gether: overview' },
-    ar: { h1a: 'شاهدوا معاً،', h1b: 'حتى عن بُعد', hp: 'تزامن anything2gether الفيديو بينكما، مع دردشة وألعاب وقائمة انتظار. لا حاجة للتثبيت، مجاني، ولا يتطلب تسجيلاً.',
+    ar: { h1a: 'فيديو واحد، شاشتان،', h1b: 'بلا أي تأخير', hp: 'تزامن anything2gether الفيديو بينكما، مع دردشة وألعاب وقائمة انتظار. لا حاجة للتثبيت، مجاني، ولا يتطلب تسجيلاً.',
       see: 'عرض الميزات', fh: 'كل ما تحتاجه للمشاهدة معاً', fs: 'غرفة واحدة، ورمز واحد، وتبدآن الفيديو نفسه في اللحظة نفسها.',
       f1t: 'تشغيل متزامن', f1d: 'التشغيل والإيقاف والموضع يتبعان المضيف في الوقت الفعلي على الجهازين.',
       f2t: 'منصات الفيديو', f2d: 'YouTube وDailymotion وTwitch وKick وFacebook، بالرابط أو الفيديو الذي تختاره.',
