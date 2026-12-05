@@ -412,6 +412,18 @@
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible' && (sendsActive > 0 || rtcBroadcaster || !$('room').hidden)) holdScreen(true);
   });
+  // attend que le tampon d'envoi du canal repasse sous la limite : événement « bufferedamountlow » (pas de scrutation)
+  function waitDrain(c, high) {
+    var dc = c.dataChannel;
+    if (!dc || dc.readyState !== 'open' || dc.bufferedAmount <= high) return Promise.resolve();
+    return new Promise(function (res) {
+      var t;
+      function done() { dc.removeEventListener('bufferedamountlow', done); dc.removeEventListener('close', done); clearTimeout(t); res(); }
+      dc.bufferedAmountLowThreshold = Math.floor(high / 4);
+      dc.addEventListener('bufferedamountlow', done); dc.addEventListener('close', done);
+      t = setTimeout(done, 1000);                                                 // filet de sécurité
+    });
+  }
   function sendWholeFile(pid, tries, from) {
     tries = tries || 0; from = Math.floor((from || 0) / 65536) * 65536;
     if (!localFile || !peer || roomMode !== 'file') return;
@@ -435,10 +447,10 @@
         sysOnce('sendfail', "Impossible d'ouvrir la connexion d'envoi. Change de réseau (Wi-Fi ou données) ou demande à ton ami de recharger la page.", 60000);
       }
     }, 25000);
-    var acked = from / 65536, lastAckAt = Date.now();
+    var acked = from / 65536, lastAckAt = Date.now(), wakeAck = null;
     c.on('data', function (d) {
       if (typeof d !== 'string') return;
-      try { var m = JSON.parse(d); if (m.k === 'ack' && m.id === id && m.n > acked) { acked = m.n; lastAckAt = Date.now(); c.actAt = lastAckAt; } } catch (e) {}
+      try { var m = JSON.parse(d); if (m.k === 'ack' && m.id === id && m.n > acked) { acked = m.n; lastAckAt = Date.now(); c.actAt = lastAckAt; if (wakeAck) wakeAck(); } } catch (e) {}
     });
     c.on('open', async function () {
       clearTimeout(openTimer);
@@ -453,18 +465,26 @@
       }
       try {
         c.send(JSON.stringify({ k: 'meta', id: id, key: fileKeyOf(f), name: f.name, size: f.size, type: f.type || 'video/mp4', from: from }));
-        var SL = 65536, sent = acked;
+        var SL = 65536, BIG = 1048576, sent = acked;
         show(from);
-        for (var off = from; off < f.size; off += SL) {
+        // lecture par blocs de 1 Mo (une seule lecture disque pour 16 morceaux), envoi par morceaux de 64 Ko
+        for (var off = from; off < f.size; off += BIG) {
           if (id !== xferId || c.dead || !c.open) return;                        // autre fichier, nouvel envoi, ou ami parti
-          // on n'envoie pas plus loin que l'accusé de réception : pas de file qui gonfle en mémoire
-          while (c.open && !c.dead && (sent - acked > WINDOW || (c.dataChannel && c.dataChannel.bufferedAmount > 4194304))) {
-            if (sent - acked > WINDOW && Date.now() - lastAckAt > 30000) throw new Error('stall');
-            await sleep(20);
+          var big = await readSlice(f, off, Math.min(f.size, off + BIG));        // relit en cas d'échec ponctuel
+          for (var p = 0; p < big.byteLength; p += SL) {
+            if (id !== xferId || c.dead || !c.open) return;
+            // pas plus loin que l'accusé de réception (file qui gonfle en mémoire) ; puis attente de l'événement « tampon vidé »
+            while (c.open && !c.dead && sent - acked > WINDOW) {
+              if (Date.now() - lastAckAt > 30000) throw new Error('stall');
+              await new Promise(function (r) { var t = setTimeout(r, 250); wakeAck = function () { clearTimeout(t); r(); }; });
+            }
+            wakeAck = null;
+            await waitDrain(c, 2097152);
+            if (c.dead || !c.open) return;
+            c.send(big.slice(p, Math.min(big.byteLength, p + SL)));
+            sent++; c.actAt = Date.now();
           }
-          c.send(await readSlice(f, off, Math.min(f.size, off + SL)));           // relit en cas d'échec ponctuel
-          sent++; c.actAt = Date.now();
-          show(Math.min(f.size, off + SL));
+          show(Math.min(f.size, off + big.byteLength));
         }
         if (id === xferId && c.open && !c.dead) c.send(JSON.stringify({ k: 'end', id: id }));
         while (c.open && !c.dead && c.dataChannel && c.dataChannel.bufferedAmount > 0) await sleep(100);
@@ -512,7 +532,7 @@
              lastPlaying: false, waitingSince: 0, starved: false };
   }
   var pv = pvFresh();
-  function pvReset() { pv = pvFresh(); setXfer(''); }
+  function pvReset() { pv = pvFresh(); setXfer(''); rgStop(); }
   function pvStart(m) {
     if (!pvOpt || roomMode !== 'file' || localFile) { pv.on = false; return; }
     if (pv.on && pv.active && !pv.done && pv.key === m.key) {          // l'hôte relance l'envoi : la lecture en cours continue
@@ -682,6 +702,169 @@
     if (fresh < (stalled ? 524288 : pvStep())) return;
     if (stalled || video.currentTime >= pvSnapAvail() - 20) pvSwap();
   }, 1000);
+
+  /* =====================================================
+     LECTURE À LA DEMANDE PAR PLAGES D'OCTETS (mode fichier complet, côté ami)
+     Un petit service worker (sw-a2g.js) fait passer la vidéo par une adresse virtuelle « a2g-stream/… ».
+     Quand le lecteur demande une plage d'octets :
+       - déjà sur le disque de l'ami (point de contrôle) ou fichier complet → lu en local ;
+       - sinon → demandée à l'hôte sur une connexion dédiée « range » (blocs de 1 Mo, préchargement du bloc suivant).
+     Résultat : on peut sauter n'importe où pendant la réception, sans « instantanés » ni retour en arrière,
+     même si l'index MP4 est à la fin du fichier. Le téléchargement continu en parallèle (et reste reprenable).
+     Sans service worker (navigateur non compatible) : l'ancien système d'instantanés reste utilisé.
+     ===================================================== */
+  var RG_BLK = 1048576, RG_MAX = 2097152, RG_FRAME = 61440;
+  var swOK = false, rg = null;
+  (function swInit() {
+    if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
+    navigator.serviceWorker.addEventListener('controllerchange', function () { swOK = true; });
+    navigator.serviceWorker.addEventListener('message', function (e) {
+      var m = e.data, port = e.ports && e.ports[0];
+      if (!m || m.a2g !== 'read' || !port) return;
+      var me = rg;
+      if (!me || me.sid !== m.sid) { port.postMessage({ ok: false }); return; }
+      rgRead(me, +m.a || 0, +m.b || 0).then(function (buf) {
+        port.postMessage({ ok: true, size: me.size, mime: me.mime, start: Math.max(0, +m.a || 0), data: buf }, [buf]);
+      }, function () { port.postMessage({ ok: false }); });
+    });
+    navigator.serviceWorker.register('sw-a2g.js').then(function () { return navigator.serviceWorker.ready; })
+      .then(function () { if (navigator.serviceWorker.controller) swOK = true; })
+      .catch(function () {});
+  })();
+  function rgBegin(st, m) {
+    if (rg && rg.key === m.key) { rg.st = st; return; }             // reprise du même fichier : la lecture continue
+    pvReset();                                                      // (arrête aussi une ancienne lecture à la demande)
+    var sid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    rg = { sid: sid, key: m.key, size: m.size, mime: mimeFor(m.name, m.type), st: st, conn: null, connP: null,
+           cache: new Map(), rid: 0, full: null, dfile: null, dfileCk: -1 };
+    startVideo('a2g-stream/' + sid + '.mp4', m.name + ' · réception en cours');
+    showToast('Vidéo', 'prête : tu peux lancer la lecture pendant la réception.');
+  }
+  function rgStop() {
+    var me = rg; rg = null;
+    if (!me) return;
+    if (me.conn) { try { me.conn.close(); } catch (e) {} }
+  }
+  // transfert terminé : le fichier complet est local, on ne change pas la source de la vidéo
+  function rgFull(file, label) {
+    if (!rg) return;
+    rg.full = file; rg.cache.clear();
+    if (rg.conn) { try { rg.conn.close(); } catch (e) {} rg.conn = null; }
+    $('fname').textContent = label;
+    pv.done = true; pv.on = false;
+  }
+  async function rgRead(me, a, b) {
+    b = Math.min(me.size, b > a ? b : me.size, a + RG_MAX);
+    if (a >= b) return new ArrayBuffer(0);
+    if (me.full) return me.full.slice(a, b).arrayBuffer();
+    var st = me.st;
+    if (st && st.fh && st.ck >= b) {                                // zone déjà validée sur le disque
+      try {
+        if (!me.dfile || me.dfileCk !== st.ck) { me.dfile = await st.fh.getFile(); me.dfileCk = st.ck; }
+        return await me.dfile.slice(a, b).arrayBuffer();
+      } catch (e) { me.dfile = null; me.dfileCk = -1; }              // fichier modifié entre-temps : on passe par l'hôte
+    }
+    var out = new Uint8Array(b - a), pos = a;
+    while (pos < b) {
+      var bi = Math.floor(pos / RG_BLK), blk = await rgBlock(me, bi);
+      var o = pos - bi * RG_BLK, n = Math.min(blk.byteLength - o, b - pos);
+      if (n <= 0) throw new Error('bloc incomplet');
+      out.set(blk.subarray(o, o + n), pos - a); pos += n;
+    }
+    if (b < me.size) rgBlock(me, Math.floor((b - 1) / RG_BLK) + 1).catch(function () {});   // préchargement du bloc suivant
+    return out.buffer;
+  }
+  function rgBlock(me, i) {
+    var p = me.cache.get(i);
+    if (p) return p;
+    var a = i * RG_BLK, b = Math.min(me.size, a + RG_BLK);
+    if (a >= me.size) return Promise.resolve(new Uint8Array(0));
+    p = rgFetch(me, a, b).then(function (u) { return u; }, function (e) { me.cache.delete(i); throw e; });
+    me.cache.set(i, p);
+    if (me.cache.size > 24) me.cache.delete(me.cache.keys().next().value);
+    return p;
+  }
+  function rgConn(me) {
+    if (me.conn && me.conn.open) return Promise.resolve(me.conn);
+    if (me.connP) return me.connP;
+    me.connP = new Promise(function (res, rej) {
+      if (!peer) { rej(new Error('pas de connexion')); return; }
+      var c = peer.connect(peerId(roomId), { label: 'range', serialization: 'raw', reliable: true }), t;
+      c.pend = {};
+      t = setTimeout(function () { try { c.close(); } catch (e) {} rej(new Error('connexion range trop longue')); }, 15000);
+      c.on('open', function () { clearTimeout(t); me.conn = c; res(c); });
+      c.on('data', function (d) { rgData(c, d); });
+      c.on('close', function () { clearTimeout(t); rgFail(me, c); rej(new Error('fermée')); });
+      c.on('error', function () { clearTimeout(t); rgFail(me, c); rej(new Error('erreur')); });
+    }).then(function (c) { me.connP = null; return c; }, function (e) { me.connP = null; throw e; });
+    return me.connP;
+  }
+  function rgFetch(me, a, b, tries) {
+    tries = tries || 0;
+    return rgConn(me).then(function (c) {
+      return new Promise(function (res, rej) {
+        var id = ++me.rid, e = { parts: [], n: 0, res: res, rej: rej, timer: null };
+        e.arm = function () { clearTimeout(e.timer); e.timer = setTimeout(function () { delete c.pend[id]; rej(new Error('délai dépassé')); }, 20000); };
+        e.arm(); c.pend[id] = e;
+        try { c.send(JSON.stringify({ r: id, k: me.key, a: a, b: b })); } catch (x) { clearTimeout(e.timer); delete c.pend[id]; rej(x); }
+      });
+    }).catch(function (err) {
+      if (tries < 2 && rg === me) return sleep(500 * (tries + 1)).then(function () { return rgFetch(me, a, b, tries + 1); });   // coupure : nouvelle connexion
+      throw err;
+    });
+  }
+  function rgData(c, d) {
+    if (typeof d === 'string' || !d || d.byteLength < 8) return;
+    var v = new DataView(d), id = v.getUint32(0), fl = v.getUint32(4), e = c.pend && c.pend[id];
+    if (!e) return;
+    if (fl & 2) { delete c.pend[id]; clearTimeout(e.timer); e.rej(new Error('refusé par l’hôte')); return; }
+    if (d.byteLength > 8) { var u = new Uint8Array(d, 8); e.parts.push(u); e.n += u.byteLength; }
+    e.arm();
+    if (fl & 1) {
+      delete c.pend[id]; clearTimeout(e.timer);
+      var out = new Uint8Array(e.n), p = 0;
+      e.parts.forEach(function (u) { out.set(u, p); p += u.byteLength; });
+      e.res(out);
+    }
+  }
+  function rgFail(me, c) {
+    var pend = c.pend || {}; c.pend = {};
+    Object.keys(pend).forEach(function (k) { clearTimeout(pend[k].timer); pend[k].rej(new Error('connexion fermée')); });
+    if (me.conn === c) me.conn = null;
+  }
+  // hôte : sert les plages demandées par l'ami (comme un mini serveur HTTP « Range » en P2P)
+  function rgServe(c) {
+    var chain = Promise.resolve();
+    c.on('data', function (d) {
+      if (typeof d !== 'string') return;
+      var m; try { m = JSON.parse(d); } catch (e) { return; }
+      if (!m || typeof m.r !== 'number') return;
+      chain = chain.then(function () { return rgReply(c, m); }).catch(function () {});     // une demande à la fois par ami
+    });
+    c.on('error', function () {});
+  }
+  async function rgReply(c, m) {
+    function frame(flags, u8) {
+      var f = new Uint8Array(8 + (u8 ? u8.byteLength : 0)), v = new DataView(f.buffer);
+      v.setUint32(0, m.r); v.setUint32(4, flags);
+      if (u8) f.set(u8, 8);
+      return f;
+    }
+    try {
+      if (!localFile || roomMode !== 'file' || m.k !== fileKeyOf(localFile)) throw new Error('autre fichier');
+      var fc = prepareSend(localFile), f = fc.file || await fc.p;                      // même fichier (faststart) que l'envoi complet
+      var a = Math.max(0, Math.min(+m.a || 0, f.size)), b = Math.max(a, Math.min(+m.b || 0, f.size, a + 4194304));
+      if (b === a) { c.send(frame(1)); return; }
+      var buf = new Uint8Array(await readSlice(f, a, b));
+      for (var o = 0; o < buf.byteLength; o += RG_FRAME) {
+        if (!c.open) return;
+        await waitDrain(c, 1048576);
+        var e = Math.min(buf.byteLength, o + RG_FRAME);
+        c.send(frame(e >= buf.byteLength ? 1 : 0, buf.subarray(o, e)));
+      }
+    } catch (err) { try { if (c.open) c.send(frame(2)); } catch (x) {} }
+  }
+
   // progression dans la barre sous la vidéo
   function rxShow(st) {
     var now = Date.now();
@@ -716,7 +899,7 @@
         var m; try { m = JSON.parse(d); } catch (e) { return; }
         if (m.k === 'meta') {
           st.meta = m; st.id = m.id; st.total = Math.ceil(m.size / 65536); st.lastAt = Date.now();
-          pvStart(m);
+          if (swOK && roomMode === 'file' && !localFile) rgBegin(st, m); else pvStart(m);
           st.from = m.from || 0; st.got = st.from; st.wbytes = st.from; st.ck = st.from; st.written = st.from / 65536;
           if (hasVideo) $('drop').hidden = true; else setDrop('Réception de la vidéo', m.name, false, 0);   // pas d'overlay par-dessus une vidéo qui joue
           st.chain = st.chain.then(function () { return openDiskFor(st); });
@@ -885,10 +1068,12 @@
         try { localStorage.removeItem(PART_KEY); } catch (e) {}
         await pruneDisk(st.fname);
         var file = await st.fh.getFile();
-        rxPlay(URL.createObjectURL(file), st.meta.name + ' · ' + fmtSize(file.size));
+        if (rg && rg.key === st.meta.key) rgFull(file, st.meta.name + ' · ' + fmtSize(file.size));   // la lecture continue sans changer de source
+        else rxPlay(URL.createObjectURL(file), st.meta.name + ' · ' + fmtSize(file.size));
       } else {
         var blob = new Blob(st.parts, { type: st.meta.type }); st.parts = [];
-        rxPlay(URL.createObjectURL(blob), st.meta.name + ' · ' + fmtSize(blob.size));
+        if (rg && rg.key === st.meta.key) rgFull(blob, st.meta.name + ' · ' + fmtSize(blob.size));
+        else rxPlay(URL.createObjectURL(blob), st.meta.name + ' · ' + fmtSize(blob.size));
       }
       setXfer('');
       addMsg('', 'Vidéo reçue en entier. La lecture est synchronisée avec ton ami.', 'sys');
@@ -2145,6 +2330,7 @@
     });
     peer.on('connection', function (c) {
       if (c.label === 'file') receiveWhole(c);
+      else if (c.label === 'range') { if (isHost) rgServe(c); }
       else if (isHost) setupConn(c);
     });
     peer.on('error', function (e) {
@@ -2273,7 +2459,7 @@
   // après la fin du téléchargement, après un rechargement ou une reconnexion, au lieu de repartir de 0.
   var POS_KEY = 'a2g-pos', lastPosSave = 0;
   function savePos() {
-    if (localFile || !hasVideo || liveMode || yt.active || (pv.active && !pv.done)) return;
+    if (localFile || !hasVideo || liveMode || yt.active || (pv.active && !pv.done) || (rg && !rg.full)) return;
     var m = readMeta(); if (!m || !m.key) return;
     if (!isFinite(video.duration) || video.duration - video.currentTime < 5) return;   // presque fini : on ne reprend pas à la fin
     var now = Date.now(); if (now - lastPosSave < 2000) return; lastPosSave = now;
@@ -2287,7 +2473,7 @@
     video.addEventListener('loadedmetadata', function once() {
       video.removeEventListener('loadedmetadata', once);
       if (pendingState) { var p = pendingState; pendingState = null; applyState(p); }
-      else if (!localFile && (!pv.active || pv.done)) {                 // pas de position de l'hôte : on reprend là où on était
+      else if (!localFile && !rg && (!pv.active || pv.done)) {                 // pas de position de l'hôte : on reprend là où on était
         var mm = readMeta(), sp = mm ? savedPosFor(mm.key) : 0;
         if (sp) { try { video.currentTime = sp; } catch (e) {} }
       }
