@@ -461,7 +461,7 @@
         var key = pct.toFixed(1);
         if (key === lastPct) return;
         lastPct = key;
-        if (!sendHidden && !anyReady()) setDrop('Envoi de la vidéo à ' + who, f.name + ' · ' + mbTxt(bytes) + ' / ' + mbTxt(f.size) + ' · ' + pct.toFixed(1) + ' %', false, Math.floor(pct));
+        if (!sendHidden && !anyReady()) setTransfer('Envoi de la vidéo à ' + who, f.name, bytes, f.size);
       }
       try {
         c.send(JSON.stringify({ k: 'meta', id: id, key: fileKeyOf(f), name: f.name, size: f.size, type: f.type || 'video/mp4', from: from }));
@@ -758,6 +758,7 @@
     if (a >= b) return new ArrayBuffer(0);
     if (me.full) return me.full.slice(a, b).arrayBuffer();
     var st = me.st;
+
     if (st && st.fh && st.ck >= b) {                                // zone déjà validée sur le disque
       try {
         if (!me.dfile || me.dfileCk !== st.ck) { me.dfile = await st.fh.getFile(); me.dfileCk = st.ck; }
@@ -877,7 +878,7 @@
       return;
     }
     setXfer('');
-    setDrop('Réception de la vidéo', st.meta.name + ' · ' + mbTxt(st.got) + ' / ' + mbTxt(st.meta.size) + ' · ' + pct.toFixed(1) + ' %', false, Math.floor(pct));
+    setTransfer('Réception de la vidéo', st.meta.name, st.got, st.meta.size);
   }
   // Réception côté ami : chaque morceau est écrit sur le disque de l'appareil (stockage privé du site),
   // au fur et à mesure. La mémoire reste faible, quelle que soit la taille du fichier.
@@ -901,7 +902,7 @@
           st.meta = m; st.id = m.id; st.total = Math.ceil(m.size / 65536); st.lastAt = Date.now();
           if (swOK && roomMode === 'file' && !localFile) rgBegin(st, m); else pvStart(m);
           st.from = m.from || 0; st.got = st.from; st.wbytes = st.from; st.ck = st.from; st.written = st.from / 65536;
-          if (hasVideo) $('drop').hidden = true; else setDrop('Réception de la vidéo', m.name, false, 0);   // pas d'overlay par-dessus une vidéo qui joue
+          if (hasVideo) $('drop').hidden = true; else setTransfer('Réception de la vidéo', m.name, st.from || 0, m.size);   // pas d'overlay par-dessus une vidéo qui joue
           st.chain = st.chain.then(function () { return openDiskFor(st); });
         } else if (m.k === 'end' && m.id === st.id && st.meta) {
           st.done = true;
@@ -1929,8 +1930,22 @@
     broadcast({ t: 'count', n: roomCount, names: memberNames() });
       if (isHost && GAME) broadcast({ t: 'gstate', g: gView() });   // la salle renvoie l'état : aucun ami ne reste bloqué
   }, 3000);
+  // écran de transfert (même carte pour l'envoi et la réception) : titre, nom du fichier, taille reçue/totale, pourcentage
+  var xC = 2 * Math.PI * 52;
+  function setTransfer(title, name, got, size) {
+    var d = $('drop'); d.hidden = false; d.classList.add('xfer');
+    var srcg = document.querySelector('#drop .srcgrid'); if (srcg) srcg.hidden = true;
+    $('btn-pick').hidden = true; if ($('btn-yt-drop')) $('btn-yt-drop').hidden = true;
+    var pct = size > 0 ? Math.max(0, Math.min(100, 100 * got / size)) : 0, t = pct.toFixed(1).split('.');
+    $('x-title').textContent = title; $('x-name').textContent = name || ''; $('x-name').title = name || '';
+    $('x-pct').textContent = t[0]; $('x-dec').textContent = '.' + t[1] + ' %';
+    $('x-arc').style.strokeDashoffset = String(xC * (1 - pct / 100));
+    $('x-fill').style.width = pct + '%';
+    $('x-size').textContent = size > 0 ? mbTxt(got) + ' / ' + mbTxt(size) : '';
+    $('xcard').setAttribute('aria-valuenow', String(Math.floor(pct)));
+  }
   function setDrop(title, text, showPick, progress) {
-    $('drop').hidden = false;
+    $('drop').hidden = false; $('drop').classList.remove('xfer');
     var srcg = document.querySelector('#drop .srcgrid'); if (srcg) srcg.hidden = !showPick;   // pendant un envoi : plus d'icônes
     $('drop-title').textContent = title;
     $('drop-text').textContent = text;
@@ -2122,7 +2137,7 @@
         pvReset();
         resetVideo();
         $('fname').textContent = d.name;
-        setDrop(roomMode === 'file' ? 'Réception de la vidéo' : "Connexion à la vidéo de ton ami…", d.name, false, 0);
+        if (roomMode === 'file') setTransfer('Réception de la vidéo', d.name, 0, d.size); else setDrop("Connexion à la vidéo de ton ami…", d.name, false, 0);
         if (roomMode === 'file') answerSource(d, c);
         break;
       case 'subs': applySubs(d.text); break;
@@ -3488,8 +3503,11 @@
   function syncFixedUi() {
     var on = $('fixed-code').checked;
     try { localStorage.setItem('a2g-fixed', on ? '1' : '0'); } catch (e) {}
-    if (on) { var c = savedCode(); if (!c) { c = genCode(); saveCode(c); } $('fixed-val').value = c; }
-    $('fixed-info').hidden = !on;
+    // la case « Ton code » est toujours visible, avec l'ID de la salle : code gardé si l'option est cochée, sinon code aléatoire
+    var cur = cleanCode($('fixed-val').value);
+    if (on) { var c = savedCode(); if (!c) { c = cur.length === 6 ? cur : genCode(); saveCode(c); } $('fixed-val').value = c; }
+    else if (cur.length !== 6) $('fixed-val').value = genCode();
+    $('fixed-info').hidden = false;
   }
   function cleanCode(v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); }
   /* ---------- ID de salle (style TeamViewer) : 9 chiffres, attribué à cet appareil et gardé ---------- */
@@ -3587,12 +3605,10 @@
   function createRoom() {
     var fixed = $('fixed-code').checked;
     var typed = cleanCode($('fixed-val').value);
-    if (fixed) {                                   // code choisi par l'utilisateur : 6 caractères
-      $('fixed-val').value = typed;
-      if (typed.length !== 6) { $('home-error').textContent = 'Ton code doit faire 6 caractères (lettres et chiffres).'; $('fixed-val').focus(); return; }
-    }
+    $('fixed-val').value = typed;                  // le code affiché dans la case est celui de la salle : 6 caractères
+    if (typed.length !== 6) { $('home-error').textContent = 'Ton code doit faire 6 caractères (lettres et chiffres).'; $('fixed-val').focus(); return; }
     isHost = true; roomMode = savedMode(); roomFixed = fixed; devTries = 0;
-    roomCode = fixed ? typed : genCode();
+    roomCode = typed;
     if (fixed) saveCode(roomCode);
     roomId = myDev;
     openHost();
@@ -3919,10 +3935,10 @@
   $('fixed-code').addEventListener('change', syncFixedUi);
   $('fixed-val').addEventListener('input', function (e) {
     var c = cleanCode(e.target.value); if (c !== e.target.value) e.target.value = c;
-    if (c.length === 6) saveCode(c);
+    if (c.length === 6 && $('fixed-code').checked) saveCode(c);
   });
   $('fixed-val').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btn-create').click(); });
-  $('fixed-new').addEventListener('click', function () { var c = genCode(); saveCode(c); $('fixed-val').value = c; });
+  $('fixed-new').addEventListener('click', function () { var c = genCode(); if ($('fixed-code').checked) saveCode(c); $('fixed-val').value = c; });
   $('code').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btn-join').click(); });
   $('room-id').addEventListener('input', function (e) { e.target.value = fmtId(cleanId(e.target.value)); });
   $('room-id').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('code').focus(); });
