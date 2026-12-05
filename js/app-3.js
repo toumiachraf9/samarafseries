@@ -1931,7 +1931,7 @@
       if (isHost && GAME) broadcast({ t: 'gstate', g: gView() });   // la salle renvoie l'état : aucun ami ne reste bloqué
   }, 3000);
   // écran de transfert (même carte pour l'envoi et la réception) : titre, nom du fichier, taille reçue/totale, pourcentage
-  var xC = 2 * Math.PI * 52;
+  var xC = 2 * Math.PI * 52, xs = { k: '', t: 0, got: 0, v: 0 };
   function setTransfer(title, name, got, size) {
     var d = $('drop'); d.hidden = false; d.classList.add('xfer');
     var srcg = document.querySelector('#drop .srcgrid'); if (srcg) srcg.hidden = true;
@@ -1943,6 +1943,16 @@
     $('x-fill').style.width = pct + '%';
     $('x-size').textContent = size > 0 ? mbTxt(got) + ' / ' + mbTxt(size) : '';
     $('xcard').setAttribute('aria-valuenow', String(Math.floor(pct)));
+    // vitesse de transfert (moyenne lissée)
+    var now = Date.now(), k = title + '|' + (name || '') + '|' + size;
+    if (xs.k !== k || got < xs.got || now - xs.t > 5000) { xs = { k: k, t: now, got: got, v: 0 }; }
+    else if (now - xs.t >= 500) {
+      var inst = (got - xs.got) / (now - xs.t) * 1000;
+      xs.v = xs.v ? xs.v * 0.7 + inst * 0.3 : inst; xs.t = now; xs.got = got;
+    }
+    var sp = $('x-speed');
+    sp.hidden = !(xs.v > 0 && got < size);
+    if (!sp.hidden) sp.textContent = xs.v >= 1048576 ? (xs.v / 1048576).toFixed(1) + ' Mo/s' : Math.max(1, Math.round(xs.v / 1024)) + ' Ko/s';
   }
   function setDrop(title, text, showPick, progress) {
     $('drop').hidden = false; $('drop').classList.remove('xfer');

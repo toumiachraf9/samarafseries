@@ -214,29 +214,36 @@
 
   /* écran de transfert (envoi / réception) : même carte chez l'hôte et chez l'ami */
   .drop { container: dropc / size; }
-  .xcard { display: none; position: relative; width: min(400px, 100%); padding: 26px 24px 22px; border-radius: 22px; justify-items: center; gap: 10px; text-align: center;
-    background: linear-gradient(160deg, rgba(255,255,255,.07), rgba(255,255,255,.02)); border: 1px solid rgba(255,255,255,.12);
+  .xcard { --x1: var(--accent); --x2: var(--accent); --xg1: rgba(255,255,255,.2); --xg2: rgba(255,255,255,.1); --xedge: rgba(255,255,255,.12); --xtint: rgba(255,255,255,.07); --xsh: var(--accent); --xdot: #fff;
+    display: none; position: relative; width: min(400px, 100%); padding: 26px 24px 22px; border-radius: 22px; justify-items: center; gap: 10px; text-align: center;
+    background: linear-gradient(160deg, var(--xtint), rgba(255,255,255,.02)); border: 1px solid var(--xedge);
     box-shadow: 0 24px 60px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.08); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); overflow: hidden; }
+  @supports (color: color-mix(in srgb, red, blue)) {
+    .xcard { --x2: color-mix(in srgb, var(--accent) 45%, #fff); --xg1: color-mix(in srgb, var(--accent) 34%, transparent); --xg2: color-mix(in srgb, var(--tc1, var(--accent)) 38%, transparent);
+      --xedge: color-mix(in srgb, var(--accent) 24%, rgba(255,255,255,.1)); --xtint: color-mix(in srgb, var(--accent) 9%, rgba(255,255,255,.05)); --xsh: color-mix(in srgb, var(--accent) 60%, transparent); --xdot: color-mix(in srgb, var(--accent) 35%, #fff); }
+  }
   .drop.xfer .xcard { display: grid; animation: xin .5s cubic-bezier(.2,.9,.3,1.1) both; }
   .drop.xfer #drop-title, .drop.xfer #drop-text, .drop.xfer #prog { display: none; }
   .xcard::before { content: ""; position: absolute; width: 260px; height: 260px; left: 50%; top: -90px; translate: -50% 0; border-radius: 50%;
-    background: radial-gradient(circle, rgba(255,179,71,.30), rgba(79,209,197,.14) 45%, transparent 70%); filter: blur(10px); animation: xglow 4s ease-in-out infinite; pointer-events: none; }
+    background: radial-gradient(circle, var(--xg1), var(--xg2) 45%, transparent 70%); filter: blur(10px); animation: xglow 4s ease-in-out infinite; pointer-events: none; }
   .xcard > * { position: relative; }
   .xring { position: relative; width: 132px; height: 132px; }
   .xring svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
   .xtrack { fill: none; stroke: rgba(255,255,255,.1); stroke-width: 7; }
-  .xarc { fill: none; stroke: url(#xgrad); stroke-width: 7; stroke-linecap: round; stroke-dasharray: 326.73; stroke-dashoffset: 326.73; transition: stroke-dashoffset .35s linear; filter: drop-shadow(0 0 6px rgba(255,179,71,.55)); }
+  .xarc { fill: none; stroke: url(#xgrad); stroke-width: 7; stroke-linecap: round; stroke-dasharray: 326.73; stroke-dashoffset: 326.73; transition: stroke-dashoffset .35s linear; filter: drop-shadow(0 0 6px var(--xsh)); }
   .xorbit { position: absolute; inset: 0; animation: xspin 3.2s linear infinite; }
-  .xorbit::after { content: ""; position: absolute; left: 50%; top: -3px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: #fff; box-shadow: 0 0 12px 3px rgba(255,255,255,.6); opacity: .85; }
+  .xorbit::after { content: ""; position: absolute; left: 50%; top: -3px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--xdot); box-shadow: 0 0 12px 3px var(--xsh); opacity: .9; }
   .xpct { position: absolute; inset: 0; display: grid; place-content: center; font-family: var(--f-display); font-variant-numeric: tabular-nums; line-height: 1; }
   .xpct b { font-weight: 500; font-size: 34px; letter-spacing: -.02em; }
   .xpct small { font-size: 13px; color: var(--muted); margin-top: 4px; }
   .xtitle { margin: 6px 0 0; font-family: var(--f-display); font-weight: 500; font-size: 16px; text-wrap: balance; }
   .xname { margin: 0; max-width: 100%; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .xbar { width: 100%; height: 6px; margin-top: 4px; border-radius: 99px; background: rgba(255,255,255,.1); overflow: hidden; }
-  .xbar span { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--accent), #4fd1c5); transition: width .35s linear; position: relative; overflow: hidden; }
+  .xbar span { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--x1), var(--x2)); transition: width .35s linear; position: relative; overflow: hidden; }
   .xbar span::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); translate: -100% 0; animation: xshine 1.6s ease-in-out infinite; }
   .xsize { margin: 0; color: var(--fg); font-size: 13px; font-variant-numeric: tabular-nums; opacity: .85; }
+  .xspeed { font-weight: 500; color: var(--accent); }
+  .xspeed::before { content: "\00b7"; margin: 0 7px; color: var(--muted); }
   @keyframes xin { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
   @keyframes xspin { to { transform: rotate(360deg); } }
   @keyframes xglow { 50% { opacity: .55; transform: scale(1.12); } }
@@ -1374,14 +1381,14 @@
             <progress id="prog" max="100" value="0" hidden></progress>
             <div class="xcard" id="xcard" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
               <div class="xring">
-                <svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="xgrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb347"/><stop offset="1" stop-color="#4fd1c5"/></linearGradient></defs><circle class="xtrack" cx="60" cy="60" r="52"/><circle class="xarc" id="x-arc" cx="60" cy="60" r="52"/></svg>
+                <svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="xgrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--x1)"/><stop offset="1" style="stop-color:var(--x2)"/></linearGradient></defs><circle class="xtrack" cx="60" cy="60" r="52"/><circle class="xarc" id="x-arc" cx="60" cy="60" r="52"/></svg>
                 <span class="xorbit" aria-hidden="true"></span>
                 <div class="xpct"><b id="x-pct">0</b><small id="x-dec">.0 %</small></div>
               </div>
               <h2 class="xtitle" id="x-title"></h2>
               <p class="xname" id="x-name"></p>
               <div class="xbar" aria-hidden="true"><span id="x-fill"></span></div>
-              <p class="xsize" id="x-size"></p>
+              <p class="xsize"><span id="x-size"></span><b class="xspeed" id="x-speed" hidden></b></p>
             </div>
             <div class="srcgrid"><button class="srctile" type="button" data-quick="youtube"><span class="sico" style="background:#ff0000;color:#fff"><img src="assets/icon-03-60c25fde.png" alt="" data-remove-on-error><svg viewBox="0 0 24 24" width="22" height="22" fill="#fff" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span><span class="slbl">YouTube</span></button><button class="srctile" type="button" data-quick="dailymotion"><span class="sico" style="background:#0066dc;color:#fff"><img src="assets/icon-04-161059f0.png" alt="" data-remove-on-error>d</span><span class="slbl">Dailymotion</span></button><button class="srctile" type="button" data-quick="twitch"><span class="sico" style="background:#9146ff;color:#fff"><img src="assets/icon-05-2d954c88.png" alt="" data-remove-on-error>t</span><span class="slbl">Twitch</span></button><button class="srctile" type="button" data-quick="kick"><span class="sico" style="background:#000;color:#53fc18"><img src="assets/icon-06-a312cbd7.png" alt="" data-remove-on-error>K</span><span class="slbl">Kick</span></button><button class="srctile" type="button" data-quick="spotify"><span class="sico" style="background:#000;color:#1db954"><img src="assets/icon-07-e912091d.png" alt="" data-remove-on-error>S</span><span class="slbl">Spotify</span></button><button class="srctile" type="button" data-quick="facebook"><span class="sico" style="background:#1877f2;color:#fff"><img src="assets/icon-08-057ffe0f.png" alt="" data-remove-on-error>f</span><span class="slbl">Facebook</span></button><button class="srctile" id="src-screen" type="button" hidden><span class="sico" style="background:#2d2b3f;color:#fff"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><span class="slbl" data-i18n="scr_label">Partager l'écran</span></button>
             <button class="srctile" id="src-multi" type="button"><span class="sico" style="background:#2d2b52;color:#fff"><img src="assets/icon-09-dea6b4cb.png" alt=""></span><span class="slbl" data-i18n="multi_label">Multi-vidéo</span></button>
@@ -1634,7 +1641,7 @@
 <script src="js/games-q-series.js?v=2"></script>
 <script src="js/games-q-artrivia.js?v=2"></script>
 <script src="js/games.js?v=38"></script>
-<script src="js/app-3.js?v=108"></script>
+<script src="js/app-3.js?v=110"></script>
 <script type="module" src="js/app-4-module.js?v=6"></script>
 </body>
 </html>

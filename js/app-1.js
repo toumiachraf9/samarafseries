@@ -53,6 +53,7 @@
     var grad = "linear-gradient(" + theme.a + "deg," + c[0] + "," + c[1] + "," + c[2] + ")";
     r.setProperty("--bg-grad", grad);
     r.setProperty("--accent", theme.ac);
+    r.setProperty("--tc0", c[0]); r.setProperty("--tc1", c[1]); r.setProperty("--tc2", c[2]);   // couleurs du dégradé, utilisées par l'écran de transfert
     r.setProperty("--accent-ink", ink(theme.ac));
     r.setProperty("--pa", String(theme.p / 100));
     r.setProperty("--dim", String(theme.d / 100));
