@@ -56,6 +56,7 @@
   video.addEventListener('play', function () { vp.classList.remove('is-paused'); vpShow(); });
   video.addEventListener('pause', function () { vp.classList.add('is-paused', 'show'); clearTimeout(vpHideT); vpStack(); });
   function vpToggle() {
+    if (pv.starved) return;                 // en attente de données : le spinner reste, la lecture reprend toute seule
     if (video.paused) { var pr = video.play(); if (pr && pr.catch) pr.catch(function () {}); } else video.pause();
   }
   // clic sur l'image : lecture / pause à la souris ; au toucher, un appui affiche ou masque la barre
@@ -508,14 +509,14 @@
   function pvFresh() {
     return { on: false, active: false, done: false, failed: false, key: '', name: '', segs: [], batch: [], batchBytes: 0, got: 0, size: 0,
              mime: 'video/mp4', fullDur: 0, snapBytes: 0, nextProbe: 0, swapping: false, probing: false, lastSwap: 0, guard: false,
-             lastPlaying: false, waitingSince: 0 };
+             lastPlaying: false, waitingSince: 0, starved: false };
   }
   var pv = pvFresh();
   function pvReset() { pv = pvFresh(); setXfer(''); }
   function pvStart(m) {
     if (!pvOpt || roomMode !== 'file' || localFile) { pv.on = false; return; }
     if (pv.on && pv.active && !pv.done && pv.key === m.key) {          // l'hôte relance l'envoi : la lecture en cours continue
-      pv.segs = []; pv.batch = []; pv.batchBytes = 0; pv.got = 0; return;
+      pv.segs = []; pv.batch = []; pv.batchBytes = 0; pv.got = m.from || 0; pv.prefix = null; pv.waitPrefix = !!m.from; return;
     }
     pvReset();
     pv.on = true; pv.key = m.key; pv.name = m.name; pv.size = m.size;
@@ -597,7 +598,7 @@
   // nouvel instantané (plus de données), même position
   function pvSwap(t, userInit) {
     if (!pv.active || pv.done || pv.swapping) return;
-    pv.swapping = true;
+    pv.swapping = true; pv.starved = false;
     var me = pv, cur = (typeof t === 'number') ? t : video.currentTime, snap = pv.got, wasPlaying = pv.lastPlaying;
     var url = URL.createObjectURL(pvBlob());
     pvLoadSrc(url, cur, wasPlaying, function () {
@@ -605,6 +606,7 @@
       return pvAvailAt(snap);
     }, function () {
       me.swapping = false;
+      if (!pv.starved) vpSpin(false);
       if (userInit) { try { broadcast(stateMsg()); } catch (e) {} }
     });
   }
@@ -612,9 +614,10 @@
   function pvFinal(url, label, n) {
     if (pv.swapping && (n || 0) < 50) { setTimeout(function () { pvFinal(url, label, (n || 0) + 1); }, 200); return; }
     var me = pv, t = video.currentTime, wasPlaying = pv.lastPlaying || !video.paused;
-    me.done = true; me.swapping = true;
+    me.done = true; me.swapping = true; me.starved = false;
     pvLoadSrc(url, t, wasPlaying, null, function () {
       me.swapping = false; me.active = false; me.on = false; me.segs = []; me.batch = [];
+      vpSpin(false);
     });
     $('fname').textContent = label;
   }
@@ -647,15 +650,35 @@
     setTimeout(function () { pv.guard = false; }, 400);
   });
   video.addEventListener('waiting', function () { if (pv.active && !pv.done && !pv.waitingSince) pv.waitingSince = Date.now(); });
+  // spinner du lecteur : affiché quand la vidéo attend des données (fin de ce qui est déjà reçu, chargement)
+  function vpSpin(on) { vp.classList.toggle('is-loading', !!on); }
+  video.addEventListener('waiting', function () { if (!video.paused && !video.ended) vpSpin(true); });
+  ['playing', 'canplay', 'pause', 'seeked', 'ended'].forEach(function (ev) {
+    video.addEventListener(ev, function () { if (!pv.starved && !pv.swapping) vpSpin(false); });
+  });
+  // la lecture a rattrapé la fin des données reçues : le navigateur croit que le fichier est fini (« ended » et saut à la fin).
+  // On revient juste avant la fin des données, en pause, avec le spinner, jusqu'à l'arrivée de la suite (pvSwap).
+  function pvStarve() {
+    if (!pv.active || pv.done || pv.swapping || pv.starved) return;
+    pv.starved = true; pv.lastPlaying = true;
+    pv.guard = true; applyingUntil = Date.now() + 3000;
+    try { video.currentTime = Math.max(0, pvSnapAvail() - 1); } catch (e) {}
+    try { video.pause(); } catch (e) {}
+    vpSpin(true);
+    setTimeout(function () { pv.guard = false; }, 400);
+  }
+  video.addEventListener('ended', function () {
+    if (pv.active && !pv.done && pv.size && pv.got < pv.size) pvStarve();
+  });
   video.addEventListener('playing', function () { pv.waitingSince = 0; pv.lastPlaying = true; });
-  video.addEventListener('pause', function () { if (!video.ended && !pv.swapping) pv.lastPlaying = false; });
+  video.addEventListener('pause', function () { if (!video.ended && !pv.swapping && !pv.starved) pv.lastPlaying = false; });
   setInterval(function () {
     if (!pv.on || pv.done || pv.failed || localFile || pv.swapping || pv.probing || pv.waitPrefix) return;
     var now = Date.now();
     if (!pv.active) { if (pv.got >= pv.nextProbe) pvProbe(); return; }
     var fresh = pv.got - pv.snapBytes;
     if (fresh <= 0 || now - pv.lastSwap < 2500) return;
-    var stalled = video.ended || !!video.error || (pv.waitingSince && now - pv.waitingSince > 1500);
+    var stalled = video.ended || pv.starved || !!video.error || (pv.waitingSince && now - pv.waitingSince > 1500);
     if (fresh < (stalled ? 524288 : pvStep())) return;
     if (stalled || video.currentTime >= pvSnapAvail() - 20) pvSwap();
   }, 1000);
@@ -725,8 +748,18 @@
       rxShow(st);
     });
     c.on('close', function () {
-      if (rx === st && st.meta && !st.done) sysOnce('rxclose', "Le transfert s'est arrêté avant la fin. Si l'hôte ne le relance pas, demande-lui de re-sélectionner la vidéo.", 120000);
+      if (rx === st && st.meta && !st.done) {
+        sysOnce('rxclose', "Le transfert s'est interrompu : reprise automatique en cours. Si rien ne repart, demande à l'hôte de re-sélectionner la vidéo.", 120000);
+        setTimeout(function () { rxResume(st, 0); }, 1500);
+      }
     });
+  }
+  // reprise après une coupure : on redemande la suite à l'hôte (à partir du dernier point validé sur le disque), toutes les 4 s
+  function rxResume(st, n) {
+    if (rx !== st || !st.meta || st.done || st.err) return;       // une nouvelle réception a déjà pris le relais
+    var host = openConns()[0];
+    if (host) { try { host.send({ t: 'needfile', key: st.meta.key, from: st.ck || 0 }); } catch (e) {} }
+    if (n < 12) setTimeout(function () { rxResume(st, n + 1); }, 4000);
   }
   // surveillance : si plus rien n'arrive pendant 20 s, on demande à l'hôte de renvoyer le fichier
   setInterval(function () {
@@ -2330,7 +2363,7 @@
     else if (roomMode !== 'file') addMsg('', "Envoi de la vidéo à ton ami. Si le lecteur de ton ami attend des données, utilise « Synchroniser » pour vous recaler.", 'sys');
   }
   function tryPlay() {
-    if (pv.active && !pv.done && video.ended) return;     // fin des données reçues : play() repartirait du début
+    if (pv.active && !pv.done && (video.ended || pv.starved)) return;     // fin des données reçues : on attend la suite (spinner), play() repartirait du début
     var p = video.play();
     if (p && p.catch) p.catch(function () { $('tap').hidden = false; });
   }
@@ -2352,6 +2385,7 @@
     if (!hasVideo || (!liveMode && video.readyState < 1)) { pendingState = s; return; }
     applyingUntil = Date.now() + 1200;
     if (pv.active && !pv.done) pv.lastPlaying = !!s.playing;
+    if (pv.starved) vpSpin(!!s.playing);
     if (!liveMode && Math.abs(video.currentTime - s.time) > 0.7) seekTo(s.time);
     if (pv.swapping) return;
     video.playbackRate = 1;
@@ -2371,6 +2405,7 @@
     remote = { playing: s.playing, time: s.time, at: performance.now(), known: true };
     if (s.oh) origH = s.oh;
     if (localFile) return;
+    if (pv.starved) { pv.lastPlaying = !!s.playing; vpSpin(!!s.playing); }
     if (!hasVideo || (!liveMode && video.readyState < 1)) { pendingState = s; return; }
     if (userRecent() || pv.swapping) return;
     if (liveMode) {                       // flux live : seule la lecture/pause suit l'hôte
