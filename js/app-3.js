@@ -51,7 +51,8 @@
   }
   vp.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse') vpShow(); });
   vp.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse' && e.target !== video) vpShow(); });
-  vp.addEventListener('mouseleave', vpHide);
+  // passer sur l'icône Taille (posée au-dessus du lecteur) ne doit pas masquer la barre
+  vp.addEventListener('mouseleave', function (e) { var t = e.relatedTarget; if (t && t.closest && t.closest('#fsbar')) return; vpHide(); });
   video.addEventListener('play', function () { vp.classList.remove('is-paused'); vpShow(); });
   video.addEventListener('pause', function () { vp.classList.add('is-paused', 'show'); clearTimeout(vpHideT); vpStack(); });
   function vpToggle() {
@@ -3734,7 +3735,6 @@
     $('fsmenu').addEventListener(ev, function () { vpShow(); });
   });
 
-  $('fs-exit').addEventListener('click', toggleFs);
   $('btn-opts').addEventListener('click', function () { $('sizebar').classList.toggle('show'); });
   $('btn-copy').addEventListener('click', function () {
     // dans l'application Android, l'adresse interne n'est pas partageable : on copie seulement le code

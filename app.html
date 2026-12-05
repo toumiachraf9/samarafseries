@@ -208,6 +208,7 @@
   .fsico:hover { background: rgba(255, 255, 255, .16); }
   .fsico:active { transform: scale(.92); }
   .fsico svg { width: 20px; height: 20px; display: block; }
+  @media (pointer: coarse) { .fsico { width: 44px; height: 44px; } .fsico svg { width: 22px; height: 22px; } }
   .fsbtns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
   .fsbar .btn { background: rgba(18, 17, 26, 0.78); padding: 6px 12px; font-size: 13px; }
   @media (max-width: 860px) { .fsbar .btn { padding: 5px 10px; font-size: 12px; } }
@@ -1334,8 +1335,7 @@
           <button class="fstab" id="fs-tab" type="button" aria-label="Menu" aria-expanded="true" aria-controls="fsmenu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
           <div class="fsmenu" id="fsmenu">
             <div class="fsbtns">
-              <button class="fsico" id="fs-size" type="button" data-i18n-title="r_size" data-i18n-aria="r_size" title="Taille" aria-label="Taille"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
-              <button class="fsico" id="fs-exit" type="button" data-i18n-title="r_leave" data-i18n-aria="r_leave" title="Quitter" aria-label="Quitter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg></button>
+              <button class="fsico" id="fs-size" type="button" data-i18n-title="r_size" data-i18n-aria="r_size" title="Taille" aria-label="Taille"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
             </div>
           </div>
         </div>
