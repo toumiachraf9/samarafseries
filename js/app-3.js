@@ -872,7 +872,8 @@
     if (now - (st.shownAt || 0) < 250 && st.got < st.meta.size) return;
     st.shownAt = now;
     var pct = Math.min(100, 100 * st.got / st.meta.size);
-    if (hasVideo && video.readyState >= 2) {         // la vidéo est déjà lisible : pas d'overlay par-dessus la lecture, seulement la progression
+    if (video.readyState >= 2) st.cardDone = true;   // la vidéo a joué une fois : la carte ne revient plus pour ce fichier
+    if (st.cardDone || (hasVideo && video.readyState >= 2)) {   // ensuite : seulement la progression dans la barre (le spinner du lecteur gère les chargements)
       $('drop').hidden = true;
       setXfer('Réception ' + Math.floor(pct) + ' %');   // seulement l'état et le pourcentage
       return;
@@ -902,7 +903,7 @@
           st.meta = m; st.id = m.id; st.total = Math.ceil(m.size / 65536); st.lastAt = Date.now();
           if (swOK && roomMode === 'file' && !localFile) rgBegin(st, m); else pvStart(m);
           st.from = m.from || 0; st.got = st.from; st.wbytes = st.from; st.ck = st.from; st.written = st.from / 65536;
-          if (video.readyState >= 2) $('drop').hidden = true; else setTransfer('Réception de la vidéo', m.name, st.from || 0, m.size);   // carte visible au début ; masquée seulement si la vidéo joue déjà
+          if (video.readyState >= 2 || st.from > 0) $('drop').hidden = true; else setTransfer('Réception de la vidéo', m.name, st.from || 0, m.size);   // carte visible au début ; masquée seulement si la vidéo joue déjà
           st.chain = st.chain.then(function () { return openDiskFor(st); });
         } else if (m.k === 'end' && m.id === st.id && st.meta) {
           st.done = true;
@@ -1712,8 +1713,6 @@
     $('gchat-log').addEventListener('click', onPhotoClick);
     $('lb-close').addEventListener('click', close);
     $('lb-dl').addEventListener('click', download);
-    $('lb-in').addEventListener('click', function () { var r = stage.getBoundingClientRect(); setZoom(sc * 1.5, r.left + r.width / 2, r.top + r.height / 2); });
-    $('lb-out').addEventListener('click', function () { var r = stage.getBoundingClientRect(); setZoom(sc / 1.5, r.left + r.width / 2, r.top + r.height / 2); });
     document.addEventListener('keydown', function (e) {
       if (lb.hidden) return;
       if (e.key === 'Escape') close();
