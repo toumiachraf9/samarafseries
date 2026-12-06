@@ -2,6 +2,17 @@
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var KEY = "samaraf-theme", WPKEY = "samaraf-wp";
+// textes du module (la langue suit celle choisie dans le site : <html lang>)
+var TT = {
+  fr: { lock: "Le thème est choisi par l'hôte de la salle.", prep: "Préparation de l'image…", wpok: "Fond d'écran enregistré sur cet appareil.", wpbig: "Image trop lourde pour être enregistrée : elle ne sera gardée que jusqu'à la fermeture de la page.", wpbad: "Image illisible. Essaie un fichier JPG ou PNG.", wpoff: "Image retirée.", reset: "Thème d'origine rétabli.", host: "Le thème de l'hôte est appliqué.",
+        names: ["Nuit", "Coucher de soleil", "Océan", "Aurore", "Forêt", "Rose néon", "Braise", "Minuit"] },
+  en: { lock: "The theme is chosen by the room host.", prep: "Preparing the image…", wpok: "Wallpaper saved on this device.", wpbig: "Image too large to be saved: it will only be kept until the page is closed.", wpbad: "Unreadable image. Try a JPG or PNG file.", wpoff: "Image removed.", reset: "Original theme restored.", host: "The host's theme is applied.",
+        names: ["Night", "Sunset", "Ocean", "Aurora", "Forest", "Neon pink", "Ember", "Midnight"] },
+  ar: { lock: "المظهر يختاره مضيف الغرفة.", prep: "جارٍ تجهيز الصورة…", wpok: "تم حفظ الخلفية على هذا الجهاز.", wpbig: "الصورة كبيرة جداً للحفظ: ستبقى فقط حتى إغلاق الصفحة.", wpbad: "الصورة غير قابلة للقراءة. جرّب ملف JPG أو PNG.", wpoff: "تمت إزالة الصورة.", reset: "تمت استعادة المظهر الأصلي.", host: "تم تطبيق مظهر المضيف.",
+        names: ["ليل", "غروب الشمس", "محيط", "فجر", "غابة", "وردي نيون", "جمر", "منتصف الليل"] }
+};
+function tt(k) { var l = (document.documentElement.lang || "fr").slice(0, 2); return (TT[l] || TT.fr)[k]; }
+function pname(i) { var l = (document.documentElement.lang || "fr").slice(0, 2); return ((TT[l] || TT.fr).names || [])[i] || PRESETS[i].n; }
   var PRESETS = [
     { n: "Nuit", c: ["#12111a", "#1f1a33", "#33203a"], a: 160, ac: "#ffb347", d: 0 },
     { n: "Coucher de soleil", c: ["#2b1055", "#c0392b", "#ff9a3c"], a: 160, ac: "#ffd166", d: 25 },
@@ -80,7 +91,7 @@
     var lk = locked();
     Array.prototype.forEach.call($("tmodal").querySelectorAll("input,select,button"), function (el) { if (el.id !== "t-close") el.disabled = lk; });
     $("t-nowp").disabled = lk || !wp;
-    if (lk) say("Le thème est choisi par l'hôte de la salle.");
+    if (lk) say(tt("lock"));
   }
   // changement fait par moi : date mise à jour, puis envoyé à l'ami (regroupé pour ne pas inonder le canal pendant un glissement de curseur)
   function commit() { if (locked()) return; theme.ts = Date.now(); apply(); save(); syncUI(); pushTheme(); }
@@ -106,7 +117,7 @@
   }
   function setWallpaper(file) {
     if (!file || locked()) return;
-    say("Préparation de l'image…");
+    say(tt("prep"));
     loadImage(file).then(function (im) {
       var tries = [[1440, 0.75], [1080, 0.65], [800, 0.55]], data = null, stored = false;
       for (var i = 0; i < tries.length && !stored; i++) {
@@ -117,14 +128,15 @@
       wp = data; theme.wpId = newId(); wpHave = theme.wpId;
       if (theme.d < 25) theme.d = 35;
       commit();
-      say(stored ? "Fond d'écran enregistré sur cet appareil." : "Image trop lourde pour être enregistrée : elle ne sera gardée que jusqu'à la fermeture de la page.");
-    }, function () { say("Image illisible. Essaie un fichier JPG ou PNG."); });
+      say(tt(stored ? "wpok" : "wpbig"));
+    }, function () { say(tt("wpbad")); });
   }
 
   /* ---------- interface ---------- */
-  PRESETS.forEach(function (p) {
+  var presetBtns = [];
+  PRESETS.forEach(function (p, pi) {
     var b = document.createElement("button");
-    b.type = "button"; b.className = "tpreset"; b.textContent = p.n;
+    b.type = "button"; b.className = "tpreset"; b.textContent = pname(pi); presetBtns.push(b);
     b.style.background = "linear-gradient(" + p.a + "deg," + p.c.join(",") + ")";
     b.addEventListener("click", function () {
       theme.c = p.c.slice(); theme.a = p.a; theme.ac = p.ac;
@@ -133,6 +145,7 @@
     });
     $("t-presets").appendChild(b);
   });
+  window.addEventListener("a2g-lang", function () { presetBtns.forEach(function (b, i) { b.textContent = pname(i); }); });
   ["t-c0", "t-c1", "t-c2"].forEach(function (id, i) {
     $(id).addEventListener("input", function () { theme.c[i] = this.value; commit(); });
   });
@@ -147,13 +160,13 @@
     if (locked()) return;
     wp = null;
     try { localStorage.removeItem(WPKEY); } catch (e) {}
-    theme.wpId = ""; wpHave = ""; commit(); say("Image retirée.");
+    theme.wpId = ""; wpHave = ""; commit(); say(tt("wpoff"));
   });
   $("t-reset").addEventListener("click", function () {
     if (locked()) return;
     var keep = theme.sync; theme = JSON.parse(JSON.stringify(DEF)); theme.sync = keep; wp = null; wpHave = "";
     try { localStorage.removeItem(WPKEY); } catch (e) {}
-    commit(); say("Thème d'origine rétabli.");
+    commit(); say(tt("reset"));
   });
   function openTheme(from) {
     opener = from; syncUI();
@@ -228,7 +241,7 @@
       apply(); save(); syncUI();
       if (wid && wpHave !== wid) ask(wid);                                              // l'ancien fond reste affiché jusqu'à l'arrivée du nouveau
       var now = Date.now();
-      if (notifyFn && now - lastNote > 4000) { lastNote = now; notifyFn("Le thème de l'hôte est appliqué."); }
+      if (notifyFn && now - lastNote > 4000) { lastNote = now; notifyFn(tt("host")); }
     } else if (d.t === "wpneed") {
       if (!amHost()) return;
       if (typeof d.id !== "string" || d.id !== wpHave || !wp) return;

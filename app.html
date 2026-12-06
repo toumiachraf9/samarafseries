@@ -29,7 +29,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;500;700&display=swap" rel="stylesheet">
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous" defer></script>
 <script src="js/img-fallback.js"></script>
 <style>
   /* Disposition : l'écran entier est utilisé sans défilement (vidéo + chat). Le fichier est transféré en P2P et lisible pendant la réception. */
@@ -969,6 +969,33 @@
   .send .btn.primary.send-ico { position: absolute; right: 22px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; min-width: 30px; min-height: 30px; margin: 0; }
   .send .btn.primary.send-ico svg { width: 30px; height: 30px; }
   .send .btn.primary.send-ico:active { transform: translateY(-50%) scale(.9); }
+  /* bouton d'envoi réactif : atténué tant que le champ est vide, allumé dès qu'il y a du texte, retour au toucher, avion qui part à l'envoi */
+  .send .send-ico { opacity: .5; transition: opacity .18s ease; -webkit-tap-highlight-color: transparent; }
+  .send .send-ico svg { transition: transform .18s cubic-bezier(.2,.8,.2,1), filter .18s ease; transform-origin: 50% 50%; }
+  .send.has-text .send-ico { opacity: 1; cursor: pointer; }
+  .send.has-text .send-ico svg { filter: drop-shadow(0 0 5px var(--accent)); }
+  .send .send-ico:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 9px; }
+  @media (hover: hover) {
+    .send.has-text .send-ico:hover svg { transform: scale(1.12) rotate(-8deg); }
+  }
+  .send .send-ico:active svg { transform: scale(.86); }
+  .send .send-ico.fly svg { animation: sendFly .5s cubic-bezier(.4, 0, .2, 1); }
+  .send .send-ico.shake svg { animation: sendShake .38s ease; }
+  @keyframes sendFly {
+    0% { transform: none; opacity: 1; }
+    45% { transform: translate(11px, -11px) scale(.7); opacity: 0; }
+    46% { transform: translate(-11px, 11px) scale(.7); opacity: 0; }
+    100% { transform: none; opacity: 1; }
+  }
+  @keyframes sendShake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-4px); } 40% { transform: translateX(4px); }
+    60% { transform: translateX(-3px); } 80% { transform: translateX(3px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .send .send-ico svg, .send .send-ico { transition: none; }
+    .send .send-ico.fly svg, .send .send-ico.shake svg { animation: none; }
+  }
   /* pseudo : petit volet lisible, même opacité que les autres volets */
   #name-label { display: inline-block; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 2px 10px; color: var(--fg); }
   /* bouton playlist dans le lecteur : couleur du thème, visible au passage de la souris */
@@ -1211,8 +1238,8 @@
 <main id="home">
   <button class="btn small home-theme" id="home-theme" type="button" data-i18n="theme">🎨 Thème</button>
   <div class="home-acct">
-    <select class="lang-sel" id="lang-sel" aria-label="Langue"></select>
-    <button class="btn acct-btn" id="acct-btn" type="button" aria-label="Se connecter" title="Se connecter"></button>
+    <select class="lang-sel" id="lang-sel" data-i18n-aria="aria_lang" aria-label="Langue"></select>
+    <button class="btn acct-btn" id="acct-btn" type="button" data-i18n-aria="login" aria-label="Se connecter" data-i18n-title="login" title="Se connecter"></button>
     <div class="acct-menu" id="acct-menu" hidden>
       <div class="acct-sec" id="acct-guest">
         <button class="btn small" id="acct-go-login" type="button" data-i18n="login">Se connecter</button>
@@ -1220,14 +1247,14 @@
       </div>
       <div class="acct-sec" id="acct-user" hidden>
         <span id="acct-text"></span>
-        <button class="btn small" id="acct-profile" type="button">Mon profil</button>
+        <button class="btn small" id="acct-profile" type="button" data-i18n="acct_profile">Mon profil</button>
         <button class="btn small" id="acct-out" type="button" data-i18n="logout">Se déconnecter</button>
       </div>
     </div>
   </div>
   <div class="home-wrap">
     <div>
-      <img class="app-icon" alt="" width="72" height="72">
+      <img class="app-icon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAAAACQCAMAAADQmBKKAAADAFBMVEX69/7x7vnw7Pbv7Pbv7PXt7Pbv5uXI2c541cRm381j4c9j3Mti3cxi1sZh2spg18dg1cZh08Rh0cFf1MVf08Vf08Rf08Nf0sRf0sNf0sJf0cJY1Mpb0sNe0cJe0MJe0MFez8Fcy77/v0r/vkn/vUn/ukn/uUj/tUf/s0j/s0f/s0b9t0v9s0jluFlYu7H+skf9skf9sUf8sUf+sUT8sEb+sD/9r0L7sEbxr0beokPJk0COn4ZQpZ9Jj42qfDyRbUF5WjhqTTJEeno8Y2k7UlxHRURNOTE5KSwsNUIrKDcwHzgvIDIrIDEnIDIvHjYuHjYuHjUuHTYuHTUuHTQtHjUtHTUtHTQtHDQsHjQsHTQsHTMsHTIsHDUsHDMrHTIrHDMrHDIrHDEqHTIoHjEqHDMqHDIqHDEpHDEpHS4oHDAoHC0qGzEpGzEpGzAoGzAnGzAoGy8nGy8nGy0pGi8nGi8nGi4nGi0nGS4mHC0mGi8mGi4mGi0mGiokHC0jGyslGi4lGi0lGiskGi0kGiohGikmGS0lGS4lGS0lGSwkGS4kGSwlGSskGSskGSojGSwjGSsjGSkiGSogGSkgGScmGCwjGCwjGCsjGCojGCkjFyoiGCsiGCoiGCkiFyoiGCchGCohGCkhGCghFyohFyghFycfGCkgGCgfGCgfGCcgFykgFygfFykgFycfFycgGCUgFyYfFyYfFyQeGCkeGCgeFygeGCceFyQdFycdFyQjFSkfFikfFiYfFiUfFSceFiYeFiUeFiQeFScdFicdFiUdFiQdFiIdFSYcFiUcFSUcFSQcFSMcFSIcFCgbFiUbFSQbFSMaFSQbFiIbFSIbFSEaFSIaFSEbFCQbFCIaFCIbFCEaFCEaFCAZFSIZFCIZFCEZFCAZFB8YFCIYFCAXFCAXFB8cEyYYEyEYEyAYEx8XEyAXEx8XEx4XEx0WEx8WEx4WEx0VEx4jESYaEScWEh4WEh0WECckDSQbDSIfCh8aCRsVEh4UDiURDCUOCiEMCB8AAADZHzorAAABAHRSTlP///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////8AU/cHJQAAFc9JREFUeNrtnAtUk2eagLWtUyfQoCKahXInIBVBEIeLXE0GAg7IstZiu1VLVknipYBaGEiQWweGIkmU1rYqBa1iLaRk5sgWxUqPMD0qp+5Yq44turZaL926GzQhIQmz339L/u/7/wR0lO4529dzNIdzgk/e93vf7739mfL3/2My5RegX4D+vwEN3bhx47vvblz/jpArVy5fvnzhwoVvvzp/jpAzZ04D+eJTm3R3d3dRchjIUeyv9vb2Q+1tHZ+AH/0DQEPXf/rhuxv3gPx490dCbmMCGG9cI+WbK7h8/fVX50k5e4aQgYF+Qvr6T2Fy8mRvb2fnoVb1wQ/aHwnozr3bd+8/+G8M58e7hNy+fevWLUxR165dxeUKrjGgMgBCKQzX2OnTgOQUCXLyM0yOH+/q6uzs7OrqaFOrP3pooLt37z14cP/ePQbPLRrPVYrnwoR5Ojs7gOGOfOAQiR3ohxv3Rh/cJ3nuUjy3KP1AOJcngoPxdJI8HUeAdB5UqiYM9Nef7o7aeVB7XXske3XZ9EMAHejoUL2/f2JA1++MOuJxbq9zE7EXwXPkwIEDh1ub1BMB+h6oZ/S+I3tdeyR7dcH2wnAOtLW2HlY3jQ90/6dRJ/b6R/wL1g/gaW1tUzWOBzR67xHt9Sg8e/e2qJTOge7ec2Yvx/51buL+hfO0EjxAlI3OgH6cTHvhPHv2IO4PAV27++TtdQDh2dNarXYE9O2NR7PXmUe11x5Mdu+trHUA9GD0ycdDVD97du/e/W41O9D3dx9MRjxk8OzeV61kBaLzPLl4iNgLiEqpLmID+p9J9y+CZ7dSqWyoYQG6O4nxkM7zDgDaUaZmAN396cEkxkObvTAcZWNjVRMD6P7PZq9GTMpQoKt3Jjke2nhwoN1lTQjQnTsPJjkekvbC9dPQVP1HBOhniId2ezU2NDSVIUC37k/YXhconnNfsvOceAj/InkalIVNENDV7ycUD8//dWBAq/104NzloYtn+rUarbavj+I5ifMcPdy+q3bX4c7jx493ttVictCBvZQ0nIb6+uJqCOjOjXH9a+jygHZgaNQKxDz0qbbvstmCvTytadGc+gID6jvZvrP98xGTyTRyqe9Q7cHeS0bwcqRDXaEmgNjPcyPOU/8mrKH749rrknZgdMx6Nj0tJTkpPj4uLi4+Pik5JS39tNV6XbMLU9DO9ksm080MkWBpYkJCeHh4QkLiUoEw4wD4obrCqb0woPp6COiGc/+6cnZgyGqVpCbHx/IDAgKD+MHBfH5QYEAAPzY+OVVmtZza1X7SZMoSLk3w53I4HFdXLpfr4oq98k9IFGYYjQcq1CzxkIZDRSIbkBN7XR3o/mmsOzUpjh/AD4mMiY6OJCQ6JnphcFAAPy4pbdBq+oswMdyF4+rG8/Xz8/Xx9vb2AS/8/snNFUAlCiuMvRUV+9j8i+CpbyiCgL6758Re2tExWUocPygkKiY6MhSSCEC1MAQwpQoAjRvPz8+b5+Hu7kEIeDHX28+P5+bqGi7IMJ5QsJ0fAqgOAfrP/3Jkr6sDZ8daUuICgiOiFkaEsklY1OKYBdM5Lt6+AIZNeJ4+3lyO/9Iso7qJ/fjU1VVWw0DXHcXDr7VWcyrAiYkMdSBhixYvmO7l5evj4Uy8/biccIFOp1Cy2auusrJKCpvsR1Z7Xf9qYCw9PtAJTkTY4gVLvLxmzfIYT3z83DgJImNNtZJNQexAjOMzcMeaGhsUvTDUoXpCFy+Y5TVrpsdExNuP4yMwvqdgwSkvZwNC/ev6wOjlpICQaIZWgINhrhYRGvbCbzD1MA4N8DBf4GngfEM/d/ebwUlU6hSIveoADxsQw78GrPL4gJjIEMStoiNCgvngT0hE1KLY6V48RD0zZ3nOceNi4gbM5MujM7n7+HESMgwKSEGVlexADP/SWtPjAiD1RERFhgQFBAbHxmESyw8GPLPm0P7DOTNnzvbycnXx8weROtzfDQTGGT4+kO/5ccJFhtJGu71w/QCgAgSIaS/AExRDU09kTEhQIBaZ09IlcrlcAm6R6ZC55swCNLOmLxGIRFlZCkVWhgiL3BxXd19vd5rZXP1Fhtdp/oXzlFeiGkL9C+Phx9DUEx0SEBufmm4GF+oP1y9evPgfVn0Cl84zy91r9vQlCxYtjteNfNjbe6L35ojR2JshSOBx3PzoB8k1PEOngOxVXl6GAH1zG7HXwGhLPF0/kREBscnpFqu5X6MBWYdWu6uvL4FD45k5x2sORrNoXlRA/EfHamrVQCoq1DqjQbTUj8Pzhoiyekpt/oXhlKFAV27D8fCrv5mTAuz6iYjmz09Kt1q6NX1kPvbvR02JHNrn9vPyWrJg8eKwsLDQ0JiAJHONmrzf1YqKEaMokevix6OdowRdfSXNXgCoHAa6fBsJQGPJEE9gfJrVrNH0XyR5+v9kEtB4eN6u0xcsXoTRYBITkGKRU/nGvj0Khc4oDOd404mWGkshBW1jANFxrmrH0viRtpsLuFZytxUox5au9v/ZJHJ3t1nBm8dJTAoMi7KH79g0fVUrlW/s2V2jMFYncuxv4Hm6CI2v19lxtjkHAgcoLjjSfprnp45d1nxJy5+7wAFy9aNcx9vDdenISHJQqO0tUfz4jz9S0fKx9xT7jAK3Gfa3cLFj5ATowg16vgEZLCIkNnVMq71Iz+f/bFpqM5i79wyuwNS205oyP8Sm1JiAZIucnh/uViiMwpnP+diNlmiQ0ni2lRegQPb8cMCaNj8swmav2LQxTT9UXhweyfCb4Qk8C1e/h6vQVHuoRWVN5dvfFRabPlwD54dio3DGDMpqvDlcka7IhsMCRMvnz5vjg6gIHbGQnzqmQeqvXZiHAe0/P3OmB8+XIzBVYPWO3JoSGEMRRQck6auQ/BAQufKok+3nmtBTRgMqYwBRCrraPZYaZNN9dEAKg6fdJHLDfudzzz3Pew7oHugHq7/aVJakQNtVExaWpq+B88MGsdFuaQ9vV6FBbOPZigB9RdPPeUt8EOUw0YFJ1gHYXqdOYgry9Zj5/PRp02f7/zr8REcbXg5+3HLkRDw/2v5OsxzJD6srDQk2Ih+got8XETxbt24ty4eAzl+z1V9a2gmKDo6TmLVfwvXpzhGR7wweBjR16rTp/hkjWZ8Q9fIRuT4tNiTS5gvpw3Ikn9+uy/B3Iw82z50LVLSNAiqGgc5ds9VfA1Z7jI4KpAxGq5d3Ei6GaWjaU1OeFd43VVR0EvWy3JJsyw9wR0MTaLFR8GtfUkW+nESdlOIpZAPC6+Wzo5JYKgaBcPLD6X6kfO+6WRvO9cWBnn5q2rQpU5797diIQo33D2s+l9kCWDQ/Tra/EUlXK+t7ElxJT/N088/oKSJwCtmAiP7Gp2Optg8ZwU+14gGRDtRuAr7iQQIBpGemPLVENHaptKajrfWg3JISRIXHSH6qvgqul+vrXzcIKSAQiwSYzZwAAZ4hYDHK5yP58df7Gf2Ndsxi7hTQ0089M+3pKc8syRi7WVrb2qr+SBZHhcfogGQMCEmgt7+X4OpJ3vrgjpWSPEwgqr9xRxZr/424gpB2y8mj4VxPm4YweQYcpV8tyRprrVC3ys22UxQRHCd/H83n68QGAYc8RXOBzZpfx3EcAg11W9P4JE8kcDF9H9r/aR8RzSASIBsQhjR1yrNLO6zqUvlwmu0DhYalDcvR+qusx+5o3i7Az0igIgToG6If9a12LJkKbiCtsfT1Izyf7zSRn5AORJ5uwSVTVdXntjAfGZRilimRfL6sVGdLpHw4Sw1igmczAnSG6tdhRyiKzOiDsEsDbY/txKMiCgQERxKa/qa3XcxYbJSh9Vc58HyO9xwyWINDhONs3ly0mgl04cKFgR+0ccELbZHNokH7dUePj5B+iwLZYoAtroKoMdhY1YDk81KdyHsGcaN5csPFzQU40KZCGOj0FaJ/2G1Op47AwuA4zZAWVVD7GUU4lx0I09IzU6Yu+W1cSNg88jdI9pciCiovas4ivAIEazd/UY8YVxALEN5f1VjTYkPJzxeUZNEy+r07RzL8ic/HBkQ43LPzF78wbx6h48FiGAdc71IdFRt5s2cIdWJMP5uYQES/VwOSGrLrEh2YbNUw+uG1wMncHQNhWpo69VcLwhaHzJsXEQoyWVkDrV7GgcQG8hR68HiYm212DHTunBakHlH2e6zlC4TneK1JyPVwCgRiN4a0aPG8sIjgVL0Mqb8woKUcyu9dBYYsnAcF+uJroh2uGUuhgKIDU6w4EL0/31VropIsR0CY4XAkUBSBy0NCr5ex9KeEFho9weWRvwmXwlUQ0KckkHYsJZACCkqFgfD5BQbkPXccIArpN0GEhuj1Fw7k6mMPRCTQZgSI3JjSMIHgecqjANHttc0B0EYUiJxfMEyGzlMewWT0cnDbNlaTbdy4cRMr0BngZbRDbW1hzFMmfKhfoA41ZC9MkENNAG3YlOcIiB9hd/sWxvyr1jght8cjEeb2wxJEQRgQ5Pb5OA8bELbJBgJjjD0wmjV2/ZDzr9rxAuPTU6ZBgVGC4GzbutkeGD1AYMzHeNavl7ICndZCV0fLRQ06H6ztdXx1PGW7OuZTV8ey/TIEaGtBsxi6OvIx/bAB4fO47iEN/XI1t6DzykNHbj7M5XqsshTh2SrWiTzJyxVU+Hkl+TgPE4gYD/b3Wejph7WFMa9UO08/RuD0Qy9BcLZuwZzMnn70kDyOgL7UQAma+ZMudJ5b4ShBAzmj4IRJJjtGT9D0+BGiA0mlcIKWh+OsX18AA3WfJeanX2qgFHbZ8CfofLnWYQq7pMbUKCkeTIsNs6ewgzKEp1DaTEthuUIdCbSuIAcGOkOWg91DEijJb/kMnS9/WMue5C8bU8qqGmV6epJfXIfgFBbSwiI40xkla3GcdevWOwD6QmO2l0FB8Tc/YcyX1cZEtjLIdEJc39hYtU8ClUEyBpC0GSqDVhP6Wbd2/QoIqOsMVX+B0BhIKxQtqqPIfFltFLp40wrFaZinm/4iLd3d2KiUwYXisAzlyTIQ76YKxTyShw2ISJ+119NtDQPgtxc7DyH7NuoORbgLXEqbbkor8QLsjf0SeiktebsYximUFjYnuHjaS+mSfNxea50AndJYkgJjQu0XbA06f69Amg0jI6Wle4iCkHaCsGaDXoLoByhIQN1jeLNhNakfNiCqvmix2NsxuKO1IPsAFSMiP7IdMwVrx+iy3iHq5beLh6F2TNqgBOER01yMNxfzMYoHBfrsjK280Gr1UMPK3NaG7G9UGKGG1Xt7qon9jfJ33rc3rMBVqJfCOIUgBkENq+Z1+etInrXrl8MaGrABARXBLT1rDbIvUUGGIqqlZ1TUYEBVxWa4pQcUBANlGeCWHlAQxbN2HQPIXl906eGmp1WO7JNUGOGmp1GB1csS4GH0pucwk0fIpTc9m/PtPGvWZcNA/bTyosWMtIUtNfD+RoVORG8LuwiMpdVvyiyp86G28DEJhIPx0NrCHlxhTx7Fs2bNq685AfqsxZIEN86tNaoj9P0WhRFpnBtLFZYUOw/hYnT9bCsQG4Sz3eiNc12eXT+vokCH++n1V8tNGW20EBkyP8VyQn6Itk/StK8nwdWHPlowDCfz7aOFSH58XZ2MziMuMdBHC6CqzyjJs/GwA9HyeZUFFLChtOFL0l5zjYoAwtrz+ypAJjubBw1fguHhC3GiqXgo1hXAwxfsRNvtBWS1YyDsfldZoPFUVGB8mmW4Rv7ufmp+oTBC4ylPdDylJ040lgAVisXNBsZ4ygDp59WXmUBQPn+4cxgZ4AUnpZv1NfId5PxCWW10NsAblhTiPCVbpVkFOoMokcuFB3gl+fn28wN4UKCj/Uj91TYsj2OMONOGLYOqmqqqHTt2vKXY8S77iDMkKiB++x8kRUVF0oICsaTH0CNKZIw4bQdoDaEfAJQJa6gPrXdUerYhcEr6oNk8PPj5sY+PfTDyJ0dDYLmuGZMencHQLBIkzGUMgUXNebB+Xn45HwHqR/cPO1Xm9LigaGhMPi8oiBiTL5NIfrfM2Zg843firAyRSOBgTN7D4FmFaugUY/+wQw6IAqORHYsJLRJwoUUCb8Yigc5mL5Jn1aqVr7ABIfuHcvOy+IAoxqpFFLZqwXe2auHxnNNVCxb9rESB2k+x7It+XDN8wMEySiS29uVsGcXH18fBMsqGkjzI3wkeNiDGPvaRI6pj5pTHt67j6cfxFOi2sNiLFYhtv/eISmV5vAtNhrzVbPphAB066WDfWC0fHkx5bCtfzc12nlchHoaGTjrc75WrLJLkiS3FeTpYiuMRS3EZhnz7/bWGbi8giNu39TrZp5UPWtKdrw0Gx6XY1gbnsq8NApwSKN+A9LNy5SoYqKPXyb5xa5V80CzHFyuDQhbSFisBTDAfW6xM/eOw4Q/CxHCufbHS09PHB7zAFitd/BOFeQBn9QbHPC+uROLQOPvYO+T79fr01CT76mkwvnoajEXuZfrhN6WvlxsMGbbVUxdq9dTFPzxRmKHTbciz5/OIf2E4L+auhC/X3o/H3ceWywf1+sb0VGQ5t06v3y/B6y+xtBm7u4TUcm54QmKiQCjaqDM0r86z1V/s+snNzX0RTmEPjf98irJKVvU+gNIPH3u/vPiNt48NYy/rZBJZ+Xa837tNKhaXYDeqrqekQFywpRl72bwlPy9v/QY6zxo2nux/hU3WOt7zKdh6gvKtKrm8WFZahc/A3igGLMXFeL+F6h9ulQIocUHB5i1btmxan4/JOrKd4MxeGBA8Wvi7umv85x1YFyLLGf0NYiBH9Oc3kv2x8fST+1ImvK7z90OdE9+fb2DMUx6Ch/X85OZSTmYHausa//kUeL48ARySh2avNaz2yn1x+XIEqF3dOYHnUxobGPuHzvWzfmL6yVmRuRp9FKd1As+nTNBemx7WXrk5OZmMZ4MOqsd/PuXhjvPGDRPzL4CTk5nLfJxL3XHgsdhr00PbKwdYrJAJdKR1wv71OP0dA1qenc32SKDyw/GfT3kS9lqenWNXEB1ov/rwuM+nwPPlx6AfYK/s3Mzl7I+VqtsmPR6SCnLwnOvOpkOTHA8BzvLs5Zn/5ujR5NqKtsmNh4R+/tnxw9tq1STHQ+BfNA9jeby9UbV3EuPhcown0/kXAKhUkxgPs7NzUB7mVyQ0qFsnLx7mZGaO/yUSyooW7PnlJ39/ZWevYPKwfc1GU+W7eycjHoIrNXtiX0Sirq7e88TjYc6/ZGaunfBXtVRur1Y90XiYsyI7M+ehvsymoqyyUdX4ZOLhypUAJ7vgIb/uR121vai6UfnW446HL720MjszM1v6KF+IpN5eVlT8Zn19Q0N1FS6VNEUV41JUVEgDkwIpKFhPKeq1115bDSR/9Su4vLzqpZW5ACZzxapH/8oodZOy4fdFRVJcCqTkv0DyKXkZ+z9XrwKSR0jOClzwKIxJJk2yc1e9Iv3lW75+AfoF6OeV/wWxKp/6goHsfQAAAABJRU5ErkJggg==" alt="" width="72" height="72" decoding="sync">
       <h1 class="brand" id="brand">anything<span>2</span>gether</h1>
       
       <p class="invite" id="invite" hidden><span data-i18n="inv_pre">Tu es invité dans la salle</span> <b id="invite-code"></b> · <button class="linkbtn" id="invite-own" type="button" data-i18n="inv_own">Créer ma propre salle</button></p>
@@ -1239,13 +1266,13 @@
     </div>
 
     <div class="chooser" id="chooser">
-      <button class="btn primary" id="choose-create" type="button">Créer une salle</button>
-      <button class="btn primary" id="choose-join" type="button">Rejoindre une salle</button>
+      <button class="btn primary" id="choose-create" type="button" data-i18n="create_h">Créer une salle</button>
+      <button class="btn primary" id="choose-join" type="button" data-i18n="join_h">Rejoindre une salle</button>
     </div>
-    <div class="choose-load" id="choose-load" hidden><span class="spin" aria-label="Chargement"></span></div>
+    <div class="choose-load" id="choose-load" hidden><span class="spin" data-i18n-aria="aria_loading" aria-label="Chargement"></span></div>
     <div class="cards" id="cards" hidden>
       <section class="card" id="card-create">
-        <button class="choose-back" type="button" hidden aria-label="Retour" title="Retour"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <button class="choose-back" type="button" hidden data-i18n-aria="aria_back" aria-label="Retour" data-i18n-title="aria_back" title="Retour"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
         <h2 data-i18n="create_h">Créer une salle</h2>
         <div class="devid">
           <span data-i18n="id_label">Ton ID de salle</span>
@@ -1263,7 +1290,7 @@
         <button class="btn primary" id="btn-create" type="button" data-i18n="create_btn">Créer la salle</button>
       </section>
       <section class="card" id="card-join">
-        <button class="choose-back" type="button" hidden aria-label="Retour" title="Retour"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <button class="choose-back" type="button" hidden data-i18n-aria="aria_back" aria-label="Retour" data-i18n-title="aria_back" title="Retour"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
         <h2 id="join-title" data-i18n="join_h">Rejoindre une salle</h2>
         <div class="field" id="field-id">
           <label for="room-id" data-i18n="join_id_lbl">ID de la salle (9 chiffres)</label>
@@ -1281,8 +1308,8 @@
     <p class="note" id="note" data-i18n="note">Dans la salle, celui qui possède la vidéo la choisit. Pour un MP4, l'autre peut lancer la lecture après quelques secondes. Pour les autres formats, il faut attendre la fin du transfert. Gardez l'onglet ouvert.</p>
   </div>
   <div class="intro-box">
-      <ul class="features" aria-label="Fonctionnalités"><li data-i18n="f1">Regarder ensemble des vidéos Dailymotion, YouTube, Twitch, Kick et Facebook</li><li data-i18n="f2">Partage de fichier vidéo en direct</li><li data-i18n="f3">Lecture, pause et avance synchronisées</li><li data-i18n="f4">Chat, émojis et photos pendant le film</li><li data-i18n="f5">Thème et fond d'écran partagés</li><li data-i18n="f6">Sans serveur : le fichier passe directement entre vous</li></ul>
-      <section class="how" aria-labelledby="how-h"><h2 id="how-h" data-i18n="how_h">Comment ça marche</h2><ul class="features" aria-label="Comment ça marche"><li data-i18n="how_1">Crée une salle, ou rejoins celle de ton ami avec son ID et son code.</li><li data-i18n="how_2">Choisis une vidéo : un lien YouTube, Dailymotion, Twitch, Kick ou Facebook, ou un fichier de ton appareil.</li><li data-i18n="how_3">Regardez ensemble : lecture, pause et position restent synchronisées, et vous pouvez discuter dans le chat.</li><li data-i18n="how_4">Un compte n'est pas obligatoire.</li></ul></section>
+      <ul class="features" data-i18n-aria="aria_features" aria-label="Fonctionnalités"><li data-i18n="f1">Regarder ensemble des vidéos Dailymotion, YouTube, Twitch, Kick et Facebook</li><li data-i18n="f2">Partage de fichier vidéo en direct</li><li data-i18n="f3">Lecture, pause et avance synchronisées</li><li data-i18n="f4">Chat, émojis et photos pendant le film</li><li data-i18n="f5">Thème et fond d'écran partagés</li><li data-i18n="f6">Sans serveur : le fichier passe directement entre vous</li></ul>
+      <section class="how" aria-labelledby="how-h"><h2 id="how-h" data-i18n="how_h">Comment ça marche</h2><ul class="features" data-i18n-aria="how_h" aria-label="Comment ça marche"><li data-i18n="how_1">Crée une salle, ou rejoins celle de ton ami avec son ID et son code.</li><li data-i18n="how_2">Choisis une vidéo : un lien YouTube, Dailymotion, Twitch, Kick ou Facebook, ou un fichier de ton appareil.</li><li data-i18n="how_3">Regardez ensemble : lecture, pause et position restent synchronisées, et vous pouvez discuter dans le chat.</li><li data-i18n="how_4">Un compte n'est pas obligatoire.</li></ul></section>
       </div>
   <footer class="site-foot">
     <button class="linkbtn" type="button" data-legal="about" data-i18n="f_about">À propos</button>
@@ -1320,23 +1347,23 @@
 
 <div class="mmodal" id="mode-modal" hidden>
   <div class="mmodal-box" role="dialog" aria-modal="true" aria-labelledby="mode-title">
-    <h2 id="mode-title">Comment envoyer cette vidéo ?</h2>
+    <h2 id="mode-title" data-i18n="mode_title">Comment envoyer cette vidéo ?</h2>
     <fieldset class="modepick">
-      <label class="tchk"><input type="radio" name="mode-send" value="stream"> Diffusion en direct : rapide, qualité et son réglables</label>
-      <label class="tchk"><input type="radio" name="mode-send" value="file"> Fichier complet : ton ami reçoit toute la vidéo, lecture synchronisée</label>
+      <label class="tchk"><input type="radio" name="mode-send" value="stream"> <span data-i18n="mode_stream">Diffusion en direct : rapide, qualité et son réglables</span></label>
+      <label class="tchk"><input type="radio" name="mode-send" value="file"> <span data-i18n="mode_file">Fichier complet : ton ami reçoit toute la vidéo, lecture synchronisée</span></label>
     </fieldset>
-    <p class="note">Ton choix est mémorisé pour la prochaine fois.</p>
+    <p class="note" data-i18n="mode_note">Ton choix est mémorisé pour la prochaine fois.</p>
     <div class="mmodal-btns">
-      <button class="btn" id="mode-cancel" type="button">Annuler</button>
-      <button class="btn primary" id="mode-ok" type="button">Valider</button>
+      <button class="btn" id="mode-cancel" type="button" data-i18n="cancel">Annuler</button>
+      <button class="btn primary" id="mode-ok" type="button" data-i18n="confirm">Valider</button>
     </div>
   </div>
 </div>
 
 <div id="room" hidden>
   <header class="topbar">
-    <div class="logo" hidden><img class="app-icon" alt="" width="22" height="22">anything<span>2</span>gether</div>
-    <div class="roomcode" hidden>Salle <b id="room-id-show">--- --- ---</b> · code <b id="room-code">------</b>
+    <div class="logo" hidden><img class="app-icon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADwAAAA8CAMAAAANIilAAAADAFBMVEX69/7z7vnw7Pfv7Pfv7Pbu7Pbu6/T4zo7/vkr/vUn/vEv/vEn+vEv/vEXq6/Ts6fPHzbx12MyAza1j4c9j4M5k385l28pi3s1i3cxi28ti1cZh2sph2clh2Mhc2ctg1sdf1MVZ1clh08Nf08Rf0sNc0sRg0cJe0cNe0cJe0MJe0MFb0cJdzb9aw7b/u0j/uUj/uEj/t0j/uDz+tUn/tUb/s0f+skf9skf/s0D+sUf9sUf9sUb/sED7tUj8sUf8sEb7sEf7sEb8sET6s0fktFtvtqNSs6vtqUTUoVDNlUG/ij62gjxnoptLlJCQcEE/bXF3VDJiSzxYQTNOOS42WGE1TlcyQ04xOUdCMC0uMD0yJi0oJTIxHzkvHzcsHzMoIDAvHjYtHjUsHjMpHjEuHTUtHTUtHTQtHTMsHTQsHTMrHTMqHTIqHTAoHTAmHS40HCYsHDMsHDIrHDMrHDIrHDEqHDIqHDEqHDApHDEoHDEoHC0lHC4qGzEpGzEpGzApGy8oGzEoGzAoGy8oGy4nGy8mGy8nGywlGy0jGysqGiwnGi8nGi4nGi0nGS4mGi8mGi4mGi0mGiwmGS4lGiwlGS0lGSwlGSokGiwkGS0kGSwkGigkGSskGSkjGiwjGSwjGSsiGSsiGSghGSohGSYfGSgpFywjGCsjGCoiGCsiGCoiGCkiGCgiFykhGCohGCkhFyohGCchFyggGCkfGCkgGCgfGCggFykgFyggFycfFygfFycgGCUgFyYfFyYfFyUeGCkeGCgeGCceFyceFyUdFyYdFyIlFSkfFiYeFiYeFiUeFiQeFSYdFiYdFiUdFCsdFiQdFiMdFSQcFiYcFiQcFSQcFCkcFiIcFSMaFiUbFSMaFSMbFiIbFSIaFSIZFSEaFCUaFCIaFCEZFCEYFCEZFCAYFCAXFB8nEikkEicdEicYEigYEyAYEx8XEiMXEx8XEx4WEyAWEx4WEx0WEh4kDyUgDiIcDiAYDycVECQUDSgRDiMbDCEaCR0OCyEMBh4AAAD+kJnwAAABAHRSTlP///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////8AU/cHJQAAB+xJREFUeNq113tUk+cZAHB01gbZigqWOEBAKIaMixRBzRRk2ESggRByAQQEpVTCRWsKS6B1FSJyQJrYiGhAkAhSmAfRoyODwTleh7qAVgrVIVIoCwObak1CiAnb+36XBBR77Nn6/P/73tvzPs/7Wf3nfwir/yMegvEAxH0QA33ffAVCqVReA3EFRPsr8QO1emxsbHR0ZHh46CFi793rVSpvdndf7WxvVyja2lpb5K1tF+bDTybVT3/8Qa1WP54cG/tuZOTb4eGHg8g3+np7lb3gG3/vvNKpaDnV/BIe/dezZ0+fAqqenIQUsSjtg8ND2w7Gb2tTtJ6Uz8WP1dD+MNcOmq0SGRex58+3XKyUz8ajakBfy7adb2lp/jOmUfwEWmS5uMWXi8+5sx0ft6W5ualZIjfjZy+v9ydtU+OZEzgeUr/mXpltbaNYjmG1+oX1DvZfv37nDrbe7iuXLtZfujjbNtZWVdTgeI7tvzU4qTcY9N/3dXQolZfru+/qQNy6IJe3WmxVlRjDYz9a9qp/0DTzRBYXGxuX8Mhk+Oam0Xh3ezyHG7/930advATYxsYzwJ6oKkTx0Jh53MFBkz42KpwW5u+/mRYexdRcY9Op3q7Ozu4+1GjObd3JU02oPXFMVIth3F43mJjhawm+/oFBQYHrfH/j+z6VaO/o4u7h4e6y0s6JytaOVzYitqICx6O4NSVEWvsGhYKg/H5L2Katy1c5ksienmSSFxmEx0oHery2ALXHLRi1M7E065Dg4CA/AsHGhrBhq5ubp8dqdzc3O6KDvb2jB4nktcKbrS2A9qi0EMMjj1HL3OwfGkSx8QuPYjCZjPdWrVntscbtneXvsdjsaDrVkUjyILs4sbQFFRVSyRFhDYIfDKNzjt0cSNkYYBMZ+8BkMsywVnm6ezk5L9+6YQNjRmvUneXQHVxIJFcnjvbgUYlEIjyOYWAfPttD86dQ1tJiTIbe03U6ztu/dfdaQd327qbAgF8zJ4pLmrRalrcTieTsvf2GWCIRCzA8NAbO1xRJCNm4lhZn6urqVd69THUkeTpQS/aEL6FQ/LbJzjU1Vh56zvVxWkO2p2tyJOLDOH74HbCxvsHrA4A9DXKy3hht57najbpDO1G8zW9jCIExXQzyKkfLJbt6eBHZGlEZju/fHxkZMEXYBFOsGTPQ/uNuiY/bsreWcWcKivWxYevX+9Pyz1WD883RshxIXkT6uKhMLDiE4wFDXFhgsG+EoQuUKzAwa8Xvlr2xYGn0c2P+dBQBfDVmuhier2ScSiS5u3LHRaVZOP721gyDEErxZZo64B2sN9IBfusNK6ulbCP87BbryKlimBsFGjaRRLaL1giLMjE8MHzHFGkT6k87/egWLDm35T7OAC9cbGu1YCl3JpKwxZ9W/CXMDWnFDh9nMpj3LhwP9A0PX922NtQ60tQB69VlXfwa13cAXrTIdrHVwvej3v1DQFhczxGYVzka+gqyk8+u8gM8FPfd++f3CbR1oYQo02lYNy7pOI4eKAZ8oZXtmwGb/MBRV4DcyNZG25FdvOMbBBj+6l6/PiE0MJTAMHXAmlNvZBM9cbxose2vFti+uSRmogjmVbYm2p7s6hV/Q8A7iOLeWRjUq/rn82NgxRjmWrCy3zxtWOsuzDvtnnxgywBGp/3pbhwP3O9ANszQCmt7vXb2hi3AN6wIWICRDcvc/8lODN8c6DJEwKOS3UbaoaJk1lFxZiKXgKPKOgptaXkyclQq3h8xrOzu6zAxCCEgSQx1sD7LdZYk0enRJJnIhzZbw0KTJFmQKsJxlx5Jz3B9HWzD8ucwPReB9NTpstD0ZEzkA1uaraKuhOnZkJmH46u9yi49vBg2DJMMtrK2HOxiZGdNxG6GFyPreBHAuzToxVDxcj/GcadS2WFggiu5jhY3LQN9oQS7ktvHe7KQKxk1lYVYLtkFXkkVj5+X+hmCr7WDvLpoAMUgCBYDmay5+exJWAyI1B1YMcj/AqwXWLQYAMvPTcExeDP87VECVob0U83HcrSct1e7exHxMtSTlV06Po6VofjyDP4+Po4VMK/qDExYANfZRDBbpqcn5hRA47hGU8imO7jCAshWJfP37f0oCcVXFEjflxliLKU3JmZ26WWxzKXXkaVK5fP37uXhuA1ahaLawARFn/JS0V9lTyRiRd/BGx13b0aGGWO9u3o6IcLGNygEthtK8Pp52w1md3+I41b8nSP7eiLmlY3O3onKUjVgNh0fub3lKv5mqK6e+np2i93zOdpiXZAW26Di7cRsekaiEG3u8k7Lm+FY9cR0TwLS3Gumej4v02jK47kcDjepQaPKTObDvYI2PT0Rexm04O8rpO9Li6XnekB8KckH+SzMLmy4oVLdKM9NBqnB37cPtWlpSRhW/AUfF3szSA8Xg0DuYGlhoXBXZmZubl5eLh+fM7ApaRj+6ymF+X2F9X1YrzB7YP/+/Z/mzbEfpKUnCvBH3NmXrHSu/eQFC0a2PB8rW81vpFm2DNoDZsu32NREkQVfqGz9eZY3+8ksr2xurMWs9CfXmwbtB3Mf63WSM/LX3Ku0xN0v/ibIK8XSqqpjFSekRyRiyWFxaVGRqPBPgAsEeR/n8fkf8TI+zMhIT0tJTBHO84NSWyMuFIlEhUKhAERWZiYPxO6dO1NBpKQkwUhMTEoVvPLXqKa2trbmOIhDSByEAT74GRbCX+6n7OfFfwEfhoL8UuR99gAAAABJRU5ErkJggg==" alt="" width="22" height="22" decoding="sync">anything<span>2</span>gether</div>
+    <div class="roomcode" hidden><span data-i18n="rc_room">Salle</span> <b id="room-id-show">--- --- ---</b> · <span data-i18n="rc_code">code</span> <b id="room-code">------</b>
       <button class="btn small" id="btn-copy" type="button" data-i18n="r_copy">Copier le lien</button>
     </div>
     <div class="status"><span class="dot wait" id="dot"></span><span id="status-text" data-i18n="r_wait">En attente d'un ami…</span></div>
@@ -1353,14 +1380,14 @@
           <div class="vp-spin" id="vp-spin" aria-hidden="true"></div>
           <button class="vp-big" id="vp-big" type="button" data-i18n-aria="pb_play" aria-label="Lecture / pause"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></button>
           <div class="vp-bar" id="vp-bar">
-            <div class="vp-seek" id="vp-seek" role="slider" tabindex="0" aria-label="Position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="vp-track"><div class="vp-buf"></div><div class="vp-fill"></div></div><div class="vp-thumb"></div></div>
+            <div class="vp-seek" id="vp-seek" role="slider" tabindex="0" data-i18n-aria="aria_pos" aria-label="Position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="vp-track"><div class="vp-buf"></div><div class="vp-fill"></div></div><div class="vp-thumb"></div></div>
             <div class="vp-row" id="vp-row">
               <button class="vp-btn vp-play" id="vp-play" type="button" data-i18n-aria="pb_play" aria-label="Lecture / pause"><svg class="i-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg><svg class="i-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
-              <button class="vp-btn vp-mute" id="vp-mute" type="button" aria-label="Son"><svg class="i-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg><svg class="i-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
-              <input class="vp-vol" id="vp-vol" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume">
+              <button class="vp-btn vp-mute" id="vp-mute" type="button" data-i18n-aria="aria_sound" aria-label="Son"><svg class="i-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg><svg class="i-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+              <input class="vp-vol" id="vp-vol" type="range" min="0" max="1" step="0.05" value="1" data-i18n-aria="aria_volume" aria-label="Volume">
               <span class="vp-time"><span id="vp-cur">00:00</span><span class="vp-sep">/</span><span id="vp-dur">00:00</span></span>
-              <button class="vp-btn vp-pl" id="vp-pl" type="button" data-i18n-title="pl_title" title="Playlist" aria-label="Playlist" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="5.5" cy="7" r="1.2" fill="currentColor"/><path d="M10 7h9M5 12h14M5 17h14"/></svg></button>
-              <button class="vp-btn vp-clr" id="vp-clr" type="button" data-i18n-title="pl_clear" title="Clear" aria-label="Clear" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+              <button class="vp-btn vp-pl" id="vp-pl" type="button" data-i18n-title="pl_title" title="Playlist" data-i18n-aria="pl_title" aria-label="Playlist" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="5.5" cy="7" r="1.2" fill="currentColor"/><path d="M10 7h9M5 12h14M5 17h14"/></svg></button>
+              <button class="vp-btn vp-clr" id="vp-clr" type="button" data-i18n-title="pl_clear" title="Vider" data-i18n-aria="pl_clear" aria-label="Vider" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
               <button class="vp-sync" id="vp-sync" type="button"><i></i><span id="vp-sync-t" data-i18n="pb_sync">Sync</span></button>
               <button class="vp-btn vp-cin" id="vp-cin" type="button" data-i18n-aria="pb_cinema" data-i18n-title="pb_cinema" aria-label="Mode cinéma" title="Mode cinéma" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg></button>
               <button class="vp-btn vp-fs" id="vp-fs" type="button" data-i18n-aria="pb_fs" data-i18n-title="pb_fs" aria-label="Plein écran" title="Plein écran"><svg class="i-enter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><svg class="i-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
@@ -1370,9 +1397,9 @@
 
         <div id="yt" hidden></div>
         <div class="shbar" id="shbar" hidden><button class="btn small" id="sh-prev" type="button">▲</button><span id="sh-label"></span><button class="btn small" id="sh-next" type="button">▼</button></div>
-        <div class="pctl pctl-cin" id="pctl-cin" hidden><button class="btn small" id="p-cinema" type="button">🎬 Cinéma</button></div>
-        <div class="plstack" id="plstack" hidden><button class="plbtn" id="plbtn" type="button" data-i18n-title="pl_title" title="Playlist" aria-label="Playlist"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="7" cy="8" r="1.4" fill="currentColor"/><path d="M10 8h7M7 12h10M7 16h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><button class="plbtn" id="plclear" type="button" data-i18n-title="pl_clear" title="Clear" aria-label="Clear" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
-        <div class="pctl" id="pctl" hidden><button class="btn small" id="p-stop" type="button">■ Stop</button><button class="btn small" id="p-clear" type="button">✕ Clear</button></div>
+        <div class="pctl pctl-cin" id="pctl-cin" hidden><button class="btn small" id="p-cinema" type="button" data-i18n="p_cinema">🎬 Cinéma</button></div>
+        <div class="plstack" id="plstack" hidden><button class="plbtn" id="plbtn" type="button" data-i18n-title="pl_title" title="Playlist" data-i18n-aria="pl_title" aria-label="Playlist"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="7" cy="8" r="1.4" fill="currentColor"/><path d="M10 8h7M7 12h10M7 16h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><button class="plbtn" id="plclear" type="button" data-i18n-title="pl_clear" title="Vider" data-i18n-aria="pl_clear" aria-label="Vider" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+        <div class="pctl" id="pctl" hidden><button class="btn small" id="p-stop" type="button" data-i18n="p_stop">■ Stop</button><button class="btn small" id="p-clear" type="button" data-i18n="p_clear">✕ Vider</button></div>
 
         <div class="drop" id="drop">
           <div class="drop-inner">
@@ -1421,7 +1448,7 @@
           <button class="btn primary" id="btn-tap" type="button" data-i18n="r_tap">Appuie pour lancer la lecture</button>
         </div>
         <div class="fsbar" id="fsbar">
-          <button class="fstab" id="fs-tab" type="button" aria-label="Menu" aria-expanded="true" aria-controls="fsmenu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+          <button class="fstab" id="fs-tab" type="button" data-i18n-aria="aria_menu" aria-label="Menu" aria-expanded="true" aria-controls="fsmenu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
           <div class="fsmenu" id="fsmenu">
             <div class="fsbtns">
               <button class="fsico" id="fs-size" type="button" data-i18n-title="r_size" data-i18n-aria="r_size" title="Taille" aria-label="Taille"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
@@ -1429,7 +1456,7 @@
           </div>
         </div>
       </div>
-      <button class="bar-toggle" id="bar-toggle" type="button" title="Afficher les commandes" hidden>▾</button>
+      <button class="bar-toggle" id="bar-toggle" type="button" data-i18n-title="bar_show" title="Afficher les commandes" hidden>▾</button>
       <div class="filebar">
         <span class="fname" id="fname" data-i18n="r_nov">Aucune vidéo pour l'instant</span>
         <span class="xfer" id="xfer" hidden></span>
@@ -1438,7 +1465,7 @@
         <button class="btn small" id="btn-yt" type="button" data-i18n="r_yt">▶ Lecture depuis plateformes</button>
         <button class="btn small" id="btn-queue" type="button" data-i18n="r_qtitle" hidden>File d'attente</button>
         <button class="btn small" id="btn-sync" type="button" data-i18n="r_sync" data-i18n-title="r_sync_tt" title="Envoie ta position à tout le monde">Synchroniser</button>
-        <button class="btn small" id="btn-games" type="button">Jeux</button>
+        <button class="btn small" id="btn-games" type="button" data-i18n="btn_games">Jeux</button>
         <button class="btn small only-mobile" id="btn-opts" type="button" data-i18n="r_size">Taille</button>
         <button class="btn small" id="btn-theme" type="button" data-i18n="r_theme">🎨 Thème</button>
         <input type="file" id="file" hidden>
@@ -1484,12 +1511,12 @@
           <div class="pgrid" id="pgrid"></div>
         </div>
         <div class="tools">
-        <button class="btn tool-btn" id="btn-emoji" type="button" aria-label="Emotes">😊</button>
-        <button class="btn tool-btn" id="btn-photo" type="button" aria-label="Envoyer une photo" title="Envoyer une photo">📷</button>
+        <button class="btn tool-btn" id="btn-emoji" type="button" data-i18n-aria="aria_emotes" aria-label="Emotes">😊</button>
+        <button class="btn tool-btn" id="btn-photo" type="button" data-i18n-aria="aria_photo" aria-label="Envoyer une photo" data-i18n-title="aria_photo" title="Envoyer une photo">📷</button>
         <input type="file" id="photo" accept="image/*" hidden>
         </div>
         <input type="text" id="msg" maxlength="500" placeholder="Écrire un message…" data-i18n-ph="r_msg_ph">
-        <button class="btn primary send-ico" type="submit" data-i18n-title="r_send" aria-label="Envoyer" title="Envoyer"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M19.6 5.1 4.1 11.2c-.4.2-.4.7.1.9l4 1.2 1.5 4.4c.2.5.7.6 1 .2l2.2-2.6 3.5 2.6c.4.3.9.1 1-.3l2.2-12.9c.1-.5-.4-.9-.9-.6z" fill="currentColor"/></svg></button>
+        <button class="btn primary send-ico" type="submit" data-i18n-title="r_send" data-i18n-aria="r_send" aria-label="Envoyer" title="Envoyer"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M19.6 5.1 4.1 11.2c-.4.2-.4.7.1.9l4 1.2 1.5 4.4c.2.5.7.6 1 .2l2.2-2.6 3.5 2.6c.4.3.9.1 1-.3l2.2-12.9c.1-.5-.4-.9-.9-.6z" fill="currentColor"/></svg></button>
       </form>
       </div>
     </aside>
@@ -1499,19 +1526,19 @@
 <div class="authpage" id="authpage" hidden>
   <div class="ap-wrap">
     <section id="au-profile" hidden>
-      <nav class="ap-crumb"><button class="prof-back" id="au-prof-back" type="button" aria-label="Retour">‹ Retour</button><span>/</span><span>Mon profil</span></nav>
-      <div class="ap-title"><h1>Mon profil</h1></div>
+      <nav class="ap-crumb"><button class="prof-back" id="au-prof-back" type="button" data-i18n-aria="aria_back" aria-label="Retour" data-i18n="prof_back">‹ Retour</button><span>/</span><span data-i18n="acct_profile">Mon profil</span></nav>
+      <div class="ap-title"><h1 data-i18n="acct_profile">Mon profil</h1></div>
       <div class="ap-card">
         <div class="prof-av"><img id="prof-img" alt=""></div>
-        <p class="prof-row"><label class="btn small" for="prof-file">Changer la photo</label><input type="file" id="prof-file" accept="image/*" hidden></p>
-        <div class="field"><label for="prof-name">Pseudo</label><input type="text" id="prof-name" maxlength="20" autocomplete="nickname"></div>
+        <p class="prof-row"><label class="btn small" for="prof-file" data-i18n="prof_chphoto">Changer la photo</label><input type="file" id="prof-file" accept="image/*" hidden></p>
+        <div class="field"><label for="prof-name" data-i18n="prof_pseudo">Pseudo</label><input type="text" id="prof-name" maxlength="20" autocomplete="nickname"></div>
         <div class="prof-theme"><p class="prof-h" data-i18n="prof_theme_h">Thème</p>
           <p class="prof-row"><button class="btn small" id="prof-theme-open" type="button" data-i18n="prof_theme_open">Choisir un thème</button>&nbsp;<button class="btn small primary" id="prof-theme-save" type="button" data-i18n="prof_theme_save">Enregistrer mon thème</button></p>
           <p class="prof-msg" id="prof-theme-msg"></p></div>
         <div class="prof-info" id="prof-info"></div>
-        <p class="prof-row"><button class="btn small" id="prof-reset" type="button">Changer le mot de passe</button></p>
+        <p class="prof-row"><button class="btn small" id="prof-reset" type="button" data-i18n="prof_chpass">Changer le mot de passe</button></p>
         <p class="prof-msg" id="prof-reset-msg"></p>
-        <p class="prof-row"><button class="btn primary" id="prof-save" type="button">Enregistrer</button></p>
+        <p class="prof-row"><button class="btn primary" id="prof-save" type="button" data-i18n="save">Enregistrer</button></p>
         <p class="prof-msg" id="prof-msg"></p>
       </div>
     </section>
@@ -1588,47 +1615,47 @@
 
 <div class="tmodal" id="tmodal" hidden>
   <div class="tsheet" role="dialog" aria-modal="true" aria-labelledby="t-title">
-    <div class="thead"><b id="t-title">Thème</b><button class="btn small primary" id="t-close" type="button">Terminé</button></div>
+    <div class="thead"><b id="t-title" data-i18n="prof_theme_h">Thème</b><button class="btn small primary" id="t-close" type="button" data-i18n="t_done">Terminé</button></div>
     <div class="tbody">
       <div class="tsec">
         <div class="tprev" id="t-prev"></div>
-        <h4>Modèles</h4>
+        <h4 data-i18n="t_models">Modèles</h4>
         <div class="tpresets" id="t-presets"></div>
       </div>
       <div class="tsec">
-        <h4>Mes couleurs (dégradé)</h4>
+        <h4 data-i18n="t_colors">Mes couleurs (dégradé)</h4>
         <div class="tcolors">
-          <label>Couleur 1<input type="color" id="t-c0"></label>
-          <label>Couleur 2<input type="color" id="t-c1"></label>
-          <label>Couleur 3<input type="color" id="t-c2"></label>
-          <label>Accent<input type="color" id="t-ac"></label>
+          <label><span data-i18n="t_color">Couleur</span> 1<input type="color" id="t-c0"></label>
+          <label><span data-i18n="t_color">Couleur</span> 2<input type="color" id="t-c1"></label>
+          <label><span data-i18n="t_color">Couleur</span> 3<input type="color" id="t-c2"></label>
+          <label><span data-i18n="t_accent">Accent</span><input type="color" id="t-ac"></label>
         </div>
-        <div class="trange"><label for="t-ang">Angle du dégradé</label><span id="t-ang-v"></span><input type="range" id="t-ang" min="0" max="360" step="5"></div>
+        <div class="trange"><label for="t-ang" data-i18n="t_angle">Angle du dégradé</label><span id="t-ang-v"></span><input type="range" id="t-ang" min="0" max="360" step="5"></div>
       </div>
       <div class="tsec">
-        <h4>Fond d'écran</h4>
+        <h4 data-i18n="t_wall">Fond d'écran</h4>
         <div class="trow">
-          <button class="btn small primary" id="t-pick" type="button">Choisir une image</button>
-          <button class="btn small" id="t-nowp" type="button">Retirer l'image</button>
-          <select class="tsel" id="t-fit" aria-label="Affichage de l'image"><option value="cover">Remplir l'écran</option><option value="stretch">Étirer</option></select>
+          <button class="btn small primary" id="t-pick" type="button" data-i18n="t_pick">Choisir une image</button>
+          <button class="btn small" id="t-nowp" type="button" data-i18n="t_nowp">Retirer l'image</button>
+          <select class="tsel" id="t-fit" data-i18n-aria="aria_fit" aria-label="Affichage de l'image"><option value="cover" data-i18n="multi_fit_fill">Remplir l'écran</option><option value="stretch" data-i18n="r_fit_fill">Étirer</option></select>
         </div>
-        <div class="trange"><label for="t-dim">Assombrir le fond</label><span id="t-dim-v"></span><input type="range" id="t-dim" min="0" max="85" step="5"></div>
-        <div class="trange"><label for="t-pa">Opacité des panneaux</label><span id="t-pa-v"></span><input type="range" id="t-pa" min="40" max="100" step="5"></div>
+        <div class="trange"><label for="t-dim" data-i18n="t_dim">Assombrir le fond</label><span id="t-dim-v"></span><input type="range" id="t-dim" min="0" max="85" step="5"></div>
+        <div class="trange"><label for="t-pa" data-i18n="t_opacity">Opacité des panneaux</label><span id="t-pa-v"></span><input type="range" id="t-pa" min="40" max="100" step="5"></div>
         <input type="file" id="t-file" accept="image/*" hidden>
       </div>
       <div class="tsec">
-        <p class="tmsg" id="t-msg">Le thème de la salle est celui de l'hôte : ses couleurs et son fond d'écran sont appliqués chez tous les amis et enregistrés sur leur appareil. Les amis ne peuvent pas le modifier pendant la session.</p>
-        <div class="trow"><button class="btn small" id="t-reset" type="button">Tout réinitialiser</button></div>
+        <p class="tmsg" id="t-msg" data-i18n="t_msg">Le thème de la salle est celui de l'hôte : ses couleurs et son fond d'écran sont appliqués chez tous les amis et enregistrés sur leur appareil. Les amis ne peuvent pas le modifier pendant la session.</p>
+        <div class="trow"><button class="btn small" id="t-reset" type="button" data-i18n="t_resetall">Tout réinitialiser</button></div>
       </div>
     </div>
   </div>
 </div>
 
-<div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Photo">
+<div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" data-i18n-aria="prof_photo" aria-label="Photo">
   <div class="lb-stage" id="lb-stage"><img id="lb-img" alt="" draggable="false"></div>
   <div class="lb-bar">
-    <button class="lb-btn" id="lb-dl" type="button" aria-label="Télécharger" title="Télécharger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button>
-    <button class="lb-btn" id="lb-close" type="button" aria-label="Fermer" title="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <button class="lb-btn" id="lb-dl" type="button" data-i18n-aria="aria_dl" aria-label="Télécharger" data-i18n-title="aria_dl" title="Télécharger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button>
+    <button class="lb-btn" id="lb-close" type="button" data-i18n-aria="r_close" aria-label="Fermer" data-i18n-title="r_close" title="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
 </div>
 <script src="js/app-1.js"></script>
