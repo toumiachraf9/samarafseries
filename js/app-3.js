@@ -1669,8 +1669,8 @@
   // ---------- visionneuse de photo : clic pour agrandir, zoom, télécharger, fermer ----------
   (function () {
     var lb = $('lightbox'), stage = $('lb-stage'), pic = $('lb-img');
-    var sc = 1, tx = 0, ty = 0, curSrc = '', pts = {}, startDist = 0, startSc = 1, drag = null, lastTap = 0;
-    function apply() { pic.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + sc + ')'; stage.classList.toggle('zoomed', sc > 1); }
+    var sc = 1, tx = 0, ty = 0, curSrc = '', pts = {}, startDist = 0, startSc = 1, drag = null, lastTap = 0, lastPtype = '';
+    function apply() { pic.style.animation = 'none'; pic.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + sc + ')'; stage.classList.toggle('zoomed', sc > 1); }   // animation coupée : son transform final ne doit jamais écraser le zoom
     function clampPan() {
       var r = stage.getBoundingClientRect(), w = pic.offsetWidth * sc, h = pic.offsetHeight * sc;
       var mx = Math.max(0, (w - r.width) / 2), my = Math.max(0, (h - r.height) / 2);
@@ -1687,7 +1687,7 @@
     var closeT = null;
     function open(src) {
       clearTimeout(closeT); lb.classList.remove('closing');
-      curSrc = src; pic.src = src; sc = 1; tx = 0; ty = 0; apply();
+      curSrc = src; pic.src = src; sc = 1; tx = 0; ty = 0; apply(); pic.style.animation = '';   // on rejoue l'animation d'ouverture
       lb.hidden = false; document.body.classList.add('lb-open');
       $('lb-close').focus();
     }
@@ -1721,10 +1721,12 @@
     });
     stage.addEventListener('click', function (e) { if (e.target === stage && !drag) close(); });   // clic hors de l'image = fermer
     stage.addEventListener('wheel', function (e) { e.preventDefault(); setZoom(sc * (e.deltaY < 0 ? 1.2 : 1 / 1.2), e.clientX, e.clientY); }, { passive: false });
-    stage.addEventListener('dblclick', function (e) { if (e.target === pic) setZoom(sc > 1 ? 1 : 2.5, e.clientX, e.clientY); });
+    stage.addEventListener('dblclick', function (e) { if (lastPtype === 'touch') return;   // au doigt, le double-tap est déjà géré (sinon il zoome puis dézoome aussitôt)
+      if (e.target === pic) setZoom(sc > 1 ? 1 : 2.5, e.clientX, e.clientY); });
     // doigts / souris : glisser pour déplacer, pincer pour zoomer
     stage.addEventListener('pointerdown', function (e) {
       if (e.target.closest && e.target.closest('.lb-bar')) return;
+      lastPtype = e.pointerType;
       try { stage.setPointerCapture(e.pointerId); } catch (x) {}
       pts[e.pointerId] = { x: e.clientX, y: e.clientY };
       var ids = Object.keys(pts);
@@ -2032,9 +2034,32 @@
     c.on('close', function () { dropConn(c); });
     c.on('error', updateStatus);
   }
-  function pushHistory(mid, name, text, cid, ts) {
-    history.push({ mid: mid, name: String(name || '').slice(0, 20), text: String(text).slice(0, 500), cid: cid, ts: ts });
+  function pushHistory(mid, name, text, cid, ts, img) {
+    var e = { mid: mid, name: String(name || '').slice(0, 20), text: String(text).slice(0, 500), cid: cid, ts: ts };
+    if (img) e.img = img;                      // photo (base64) : gardée pour l'invité qui revient
+    history.push(e);
     if (history.length > 200) history.shift();
+    if (img) trimHistoryImgs();
+  }
+  // on garde les 10 dernières photos (3 Mo max au total) ; les plus anciennes sortent de l'historique
+  function trimHistoryImgs() {
+    var n = 0, total = 0;
+    for (var i = history.length - 1; i >= 0; i--) {
+      var h = history[i]; if (!h.img) continue;
+      n++; total += h.img.length;
+      if (n > 10 || total > 3000000) { if (h.text) delete h.img; else history.splice(i, 1); }
+    }
+  }
+  // historique envoyé par paquets (~900 Ko) pour que les photos passent bien dans la connexion
+  function sendHistory(c) {
+    var msgs = history.slice(-200), batch = [], size = 0, first = true;
+    function flush() { if (!batch.length) return; c.send({ t: 'history', msgs: batch, cont: !first }); first = false; batch = []; size = 0; }
+    msgs.forEach(function (m) {
+      var n = m.img ? m.img.length : 200 + String(m.text || '').length;
+      if (batch.length && size + n > 900000) flush();
+      batch.push(m); size += n;
+    });
+    flush();
   }
   // envoyé à l'autre dès que son 'hello' est reçu (on connaît alors son identifiant et ce qu'il possède déjà)
   function welcome(c, d) {
@@ -2054,7 +2079,7 @@
     if (embedSrc) c.send({ t: 'embed', src: embedSrc, label: embedLabel, name: myName });
     if (spot.active && isHost) c.send({ t: 'spot', uri: spot.uri, name: myName });
     var thm = window.__theme && window.__theme.snapshot(); if (thm) c.send(thm);
-    if (isHost && history.length) c.send({ t: 'history', msgs: history.slice(-200) });
+    if (isHost && history.length) sendHistory(c);
   }
   function handle(d, c) {
     if (!d || !d.t) return;
@@ -2121,6 +2146,7 @@
         if (typeof d.data !== 'string' || !/^data:image\/(jpeg|png|webp|gif);base64,/.test(d.data) || d.data.length > 600000) break;
         if (d.mid) { if (seenMids[d.mid]) break; seenMids[d.mid] = 1; }
         var imName = String(d.name || '').slice(0, 20);
+        if (isHost) pushHistory(d.mid, d.name, '', d.cid, d.ts || Date.now(), d.data);
         if (!gcOpen) { gcUnread++; gcBadge(); }
         addImgMsg(imName, d.data, ''); showToast(imName, 'a envoyé une photo'); notifyNew(imName || 'Ami', '📷 Photo'); break;
       case 'history':
@@ -2128,10 +2154,14 @@
         var firstTime = !Object.keys(seenMids).length, shown = 0;
         d.msgs.slice(-200).forEach(function (m) {
           if (!m || typeof m.text !== 'string' || (m.mid && seenMids[m.mid])) return;
+          var isImg = typeof m.img === 'string';
+          if (isImg && (!/^data:image\/(jpeg|png|webp|gif);base64,/.test(m.img) || m.img.length > 600000)) return;
           if (m.mid) seenMids[m.mid] = 1;
-          if (!shown) addMsg('', firstTime ? 'Messages du salon :' : 'Messages reçus pendant ton absence :', 'sys');
+          if (!shown && !d.cont) addMsg('', firstTime ? 'Messages du salon :' : 'Messages reçus pendant ton absence :', 'sys');
           shown++;
-          addMsg(String(m.name || '').slice(0, 20), m.text.slice(0, 500), (m.cid && m.cid === myCid) ? 'me' : '', m.ts);
+          var hMine = (m.cid && m.cid === myCid) ? 'me' : '';
+          if (isImg) addImgMsg(String(m.name || '').slice(0, 20), m.img, hMine);
+          else addMsg(String(m.name || '').slice(0, 20), m.text.slice(0, 500), hMine, m.ts);
         });
         break;
       case 'source':
@@ -3501,8 +3531,25 @@
     document.body.classList.add('in-room');
     $('room-code').textContent = roomCode;
     $('room-id-show').textContent = fmtId(roomId);
+    if (!isHost) guestWelcome();
     warmYt();
     updateStatus();
+  }
+  /* invité : ID et code aussi dans le chat, avec les mêmes boutons de copie que pour l'hôte */
+  function guestWelcome() {
+    addMsg('', 'Tu as rejoint la salle. Voici l\'ID et le code :', 'sys');
+    var m = $('msgs').lastChild; if (!m) return;
+    var info = document.createElement('div'); info.className = 'rm-info';
+    [['ID', fmtId(roomId), "Copier l'ID"], ['Code', roomCode, 'Copier le code']].forEach(function (x) {
+      var r = document.createElement('div'); r.className = 'rm-info-row';
+      var l = document.createElement('span'); l.textContent = x[0];
+      var v = document.createElement('b'); v.textContent = x[1];
+      var cb = document.createElement('button'); cb.type = 'button'; cb.className = 'pincp'; cb.title = x[2]; cb.setAttribute('aria-label', x[2]);
+      cb.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+      cb.addEventListener('click', function () { copyText(x[1], cb); });
+      r.appendChild(l); r.appendChild(v); r.appendChild(cb); info.appendChild(r);
+    });
+    m.appendChild(info);
   }
   /* code de salle inchangé : option « Garder toujours le même code », mémorisée sur cet appareil */
   var roomFixed = false, fixedTries = 0;
@@ -4103,8 +4150,10 @@
       if (!data) { addMsg('', 'Photo non envoyée : format non pris en charge ou image trop lourde.', 'sys'); return; }
       var mid = myCid + '-' + (++msgSeq) + '-' + Date.now().toString(36);
       seenMids[mid] = 1;
+      var imgTs = Date.now();
+      if (isHost) pushHistory(mid, myName, '', myCid, imgTs, data);
       addImgMsg(myName, data, 'me');
-      broadcast({ t: 'img', name: myName, data: data, cid: myCid, mid: mid });
+      broadcast({ t: 'img', name: myName, data: data, cid: myCid, mid: mid, ts: imgTs });
     });
   });
   $('send').addEventListener('submit', function (e) {
@@ -4908,8 +4957,8 @@
     var sig = [curLang, isHost ? 1 : 0, roomId, roomCode, myName, names.join('\u0001')].join('|');
     if (sig === rmSig && !force) return;
     rmSig = sig; box.textContent = '';
-    // ID et code de la salle : visibles par l'hôte seulement, en haut de l'onglet Personnes
-    if (isHost && roomId) {
+    // ID et code de la salle : visibles par l'hôte ET par les invités, en haut de l'onglet Personnes
+    if (roomId) {
       var info = document.createElement('div'); info.className = 'rm-info';
       [['ID', fmtId(roomId), T.pin_copy_id || "Copier l'ID"], ['Code', roomCode, T.pin_copy_code || 'Copier le code']].forEach(function (x) {
         var r = document.createElement('div'); r.className = 'rm-info-row';

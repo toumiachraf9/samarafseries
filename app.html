@@ -428,7 +428,7 @@
   .send { position: relative; display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
   .send input { flex: 1; min-width: 0; }
   .emoji-btn { padding: 8px 12px; font-size: 18px; line-height: 1; }
-  .msg img.photo { cursor: zoom-in; }
+  .msg img.photo { cursor: pointer; }
   /* ---------- visionneuse de photo ---------- */
   .lightbox { position: fixed; inset: 0; z-index: 500; background: rgba(8,7,14,.94); display: flex; }
   .lightbox[hidden] { display: none; }
@@ -1157,7 +1157,7 @@
   .msg img.photo { animation: photoIn .38s cubic-bezier(.2,.8,.2,1) both; transform-origin: bottom left; }
   .msg.me img.photo { transform-origin: bottom right; }
   .lightbox:not([hidden]) { animation: lbIn .22s ease both; }
-  .lightbox:not([hidden]) .lb-stage img { animation: lbPicIn .28s cubic-bezier(.2,.8,.2,1) both; }
+  .lightbox:not([hidden]) .lb-stage img { animation: lbPicIn .28s cubic-bezier(.2,.8,.2,1) backwards; }   /* backwards : sinon le transform final de l'animation bloque le zoom */
   .lightbox.closing { animation: lbOut .22s ease forwards !important; pointer-events: none; }
   .lightbox.closing .lb-stage img { animation: lbPicOut .22s ease forwards !important; }
   .msg.msg-out { animation: msgOut .22s ease forwards; overflow: hidden; }
@@ -1472,7 +1472,7 @@
     <aside class="chat">
       <div class="rm-tabs" role="tablist">
         <button class="rm-tab" id="tab-people" type="button" role="tab" aria-selected="false" aria-controls="rm-list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17.5" cy="9" r="2.6"/><path d="M17 14.6c2.6.2 4.2 1.8 4.6 4.6"/></svg><span data-i18n="rm_people">Personnes</span><span class="rm-n" id="rm-n">1</span></button>
-        <button class="rm-tab" id="tab-chat" type="button" role="tab" aria-selected="true" aria-controls="pane-chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span data-i18n="rm_chat">Chat</span><span class="rm-n" id="rm-unread" hidden>0</span></button>
+        <button class="rm-tab" id="tab-chat" type="button" role="tab" aria-selected="true" aria-controls="pane-chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 8.5h8M8 12h5"/></svg><span data-i18n="rm_chat">Chat</span><span class="rm-n" id="rm-unread" hidden>0</span></button>
       </div>
       <div class="rm-people" id="rm-list" role="tabpanel" hidden></div>
       <div class="rm-pane" id="pane-chat" role="tabpanel">
