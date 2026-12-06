@@ -315,7 +315,7 @@
     var oc = openConns(); if (!oc.length) return;
     try { oc[0].send({ t: 'ready', ok: hasVideo && video.readyState >= 2 }); } catch (e) {}
   }, 1500);
-  var WINDOW = 32;   // morceaux envoyés sans accusé de réception (32 × 64 Ko = 2 Mo)
+  var WINDOW = 128;  // morceaux envoyés sans accusé de réception (128 × 64 Ko = 8 Mo)
   function mbTxt(b) { return (b / 1048576).toFixed(1) + ' Mo'; }
   // message système affiché au plus une fois par période (évite d'inonder le chat)
   var sysAt = {};
@@ -872,7 +872,7 @@
     if (now - (st.shownAt || 0) < 250 && st.got < st.meta.size) return;
     st.shownAt = now;
     var pct = Math.min(100, 100 * st.got / st.meta.size);
-    if (hasVideo) {                                  // la vidéo est déjà chargée : pas d'overlay par-dessus la lecture, seulement la progression
+    if (hasVideo && video.readyState >= 2) {         // la vidéo est déjà lisible : pas d'overlay par-dessus la lecture, seulement la progression
       $('drop').hidden = true;
       setXfer('Réception ' + Math.floor(pct) + ' %');   // seulement l'état et le pourcentage
       return;
@@ -902,7 +902,7 @@
           st.meta = m; st.id = m.id; st.total = Math.ceil(m.size / 65536); st.lastAt = Date.now();
           if (swOK && roomMode === 'file' && !localFile) rgBegin(st, m); else pvStart(m);
           st.from = m.from || 0; st.got = st.from; st.wbytes = st.from; st.ck = st.from; st.written = st.from / 65536;
-          if (hasVideo) $('drop').hidden = true; else setTransfer('Réception de la vidéo', m.name, st.from || 0, m.size);   // pas d'overlay par-dessus une vidéo qui joue
+          if (video.readyState >= 2) $('drop').hidden = true; else setTransfer('Réception de la vidéo', m.name, st.from || 0, m.size);   // carte visible au début ; masquée seulement si la vidéo joue déjà
           st.chain = st.chain.then(function () { return openDiskFor(st); });
         } else if (m.k === 'end' && m.id === st.id && st.meta) {
           st.done = true;
