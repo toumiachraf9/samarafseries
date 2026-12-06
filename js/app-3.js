@@ -447,10 +447,10 @@
         sysOnce('sendfail', "Impossible d'ouvrir la connexion d'envoi. Change de réseau (Wi-Fi ou données) ou demande à ton ami de recharger la page.", 60000);
       }
     }, 25000);
-    var acked = from / 65536, lastAckAt = Date.now(), wakeAck = null;
+    var acked = from / 65536, lastAckAt = Date.now(), wakeAck = null, showAck = null;   // showAck : affiche ce que l'ami a vraiment reçu
     c.on('data', function (d) {
       if (typeof d !== 'string') return;
-      try { var m = JSON.parse(d); if (m.k === 'ack' && m.id === id && m.n > acked) { acked = m.n; lastAckAt = Date.now(); c.actAt = lastAckAt; if (wakeAck) wakeAck(); } } catch (e) {}
+      try { var m = JSON.parse(d); if (m.k === 'ack' && m.id === id && m.n > acked) { acked = m.n; lastAckAt = Date.now(); c.actAt = lastAckAt; if (wakeAck) wakeAck(); if (showAck) showAck(); } } catch (e) {}
     });
     c.on('open', async function () {
       clearTimeout(openTimer);
@@ -463,6 +463,8 @@
         lastPct = key;
         if (!sendHidden && !anyReady()) setTransfer(tx('x_send') + who, f.name, bytes, f.size);
       }
+      // la progression suit les accusés de réception de l'ami (octets reçus), pas les octets simplement confiés au réseau
+      showAck = function () { show(Math.min(f.size, acked * 65536)); };
       try {
         c.send(JSON.stringify({ k: 'meta', id: id, key: fileKeyOf(f), name: f.name, size: f.size, type: f.type || 'video/mp4', from: from }));
         var SL = 65536, BIG = 1048576, sent = acked;
@@ -484,11 +486,13 @@
             c.send(big.slice(p, Math.min(big.byteLength, p + SL)));
             sent++; c.actAt = Date.now();
           }
-          show(Math.min(f.size, off + big.byteLength));
+          showAck();
         }
         if (id === xferId && c.open && !c.dead) c.send(JSON.stringify({ k: 'end', id: id }));
         while (c.open && !c.dead && c.dataChannel && c.dataChannel.bufferedAmount > 0) await sleep(100);
-        show(100);
+        var lastChunk = Math.ceil(f.size / 65536);
+        while (c.open && !c.dead && id === xferId && acked < lastChunk && Date.now() - lastAckAt < 5000) await sleep(100);   // dernier accusé de l'ami (5 s max)
+        showAck();
         await sleep(1500);
       } catch (e) {
         console.error('[fichier]', e);
