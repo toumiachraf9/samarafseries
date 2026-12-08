@@ -1232,7 +1232,7 @@
 .replychip button{border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:14px;padding:2px 4px}
 .send{position:relative}
 .send{align-items:center}
-.send textarea#msg{flex:1 1 0;min-width:0;box-sizing:border-box;resize:none;height:44px;min-height:44px;max-height:none;overflow-y:hidden;line-height:1.35;font:inherit;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--fg)}
+.send textarea#msg{flex:1 1 0;min-width:0;box-sizing:border-box;resize:none;height:44px;min-height:44px;max-height:none;overflow-y:hidden;line-height:1.35;font:inherit;padding-top:9px;padding-bottom:9px;padding-left:12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--fg)}
 .send #tools-x{display:none}
 #btn-plus{transition:transform .2s ease}
 #btn-plus.open{transform:rotate(45deg)}
@@ -1265,6 +1265,11 @@
 .msg .rq{font-size:12px;color:var(--muted);border-left:2px solid var(--accent);padding:2px 8px;margin:2px 0 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .msg audio{width:min(240px,100%);height:36px;margin-top:4px}
 #pane-chat.drop .msgs{outline:2px dashed var(--accent);outline-offset:-6px}
+</style>
+<style id="chat-hover-reply">
+.rhover{position:absolute;z-index:5;width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:#24212f;color:var(--fg);cursor:pointer;font-size:14px;line-height:1;padding:0;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.rhover[hidden]{display:none}
+.rhover:hover{color:var(--accent);border-color:var(--accent)}
 </style>
 </head>
 <body>
@@ -1546,6 +1551,7 @@
       <div class="msgs" id="msgs" aria-live="polite"></div>
       <button class="jump" id="jump" type="button" hidden aria-label="Aller au dernier message">↓<span id="jump-n"></span></button>
       <button class="cfg-btn" id="cfg-btn" type="button" aria-label="Réglages du chat" aria-expanded="false" title="Réglages du chat">⚙</button>
+      <button class="rhover" id="rhover" type="button" aria-label="Répondre" title="Répondre" hidden>↩</button>
       <div class="cfg-pop" id="cfg-pop" hidden role="dialog" aria-label="Réglages du chat">
         <label class="cfg-row"><input type="checkbox" id="cfg-sound"> Son des nouveaux messages</label>
         <div class="cfg-lbl">Envoyer avec</div>

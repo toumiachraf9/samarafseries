@@ -4666,6 +4666,31 @@
     lastWho = null; lastDayKey = null; awayCount = 0; setCfg(false); updateJump();
   });
 
+  // icône ↩ au survol d'un message (ordinateur uniquement ; sur téléphone : appui long)
+  var rhover = $('rhover'), rhoverEl = null;
+  function showRhover(el) {
+    rhoverEl = el;
+    var r = el.getBoundingClientRect(), p = paneChat.getBoundingClientRect();
+    rhover.style.top = (r.top - p.top + 4) + 'px';
+    rhover.style.left = (r.right - p.left - 36) + 'px';
+    rhover.hidden = false;
+  }
+  function hideRhover() { rhover.hidden = true; rhoverEl = null; }
+  msgsBox.addEventListener('pointerover', function (e) {
+    if (e.pointerType !== 'mouse') return;
+    var el = e.target.closest && e.target.closest('.msg');
+    if (!el || el.classList.contains('sys') || !el.dataset.mid) { hideRhover(); return; }
+    showRhover(el);
+  });
+  msgsBox.addEventListener('pointerleave', function (e) { if (e.relatedTarget !== rhover) hideRhover(); });
+  msgsBox.addEventListener('scroll', hideRhover);
+  rhover.addEventListener('pointerleave', function (e) { if (!msgsBox.contains(e.relatedTarget)) hideRhover(); });
+  rhover.addEventListener('click', function (e) {
+    e.preventDefault();
+    var el = rhoverEl; hideRhover();
+    if (el) setReply(el);
+  });
+
   // ----- démarrage du compositeur -----
   applyChatCfg();
   autoGrow(); renderPending(); syncComposer(); updateJump();
