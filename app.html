@@ -1251,10 +1251,7 @@
 .jump[hidden]{display:none}
 .jump #jump-n{font-size:12px;color:var(--accent);margin-left:6px;font-weight:700}
 .jump #jump-n:empty{display:none}
-.cfg-btn{position:absolute;top:6px;right:8px;z-index:4;width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:color-mix(in srgb,var(--panel) 85%,transparent);color:var(--muted);cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center}
-.cfg-btn:hover,.cfg-btn[aria-expanded="true"]{color:var(--accent);border-color:var(--accent)}
-.cfg-btn svg{display:block}
-.cfg-pop{position:absolute;top:40px;right:8px;z-index:7;width:min(290px,calc(100% - 16px));background:#24212f;border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;box-shadow:0 8px 24px rgba(0,0,0,.4);font-size:13px;color:var(--fg)}
+.cfg-pop{position:absolute;left:8px;right:8px;bottom:100%;margin-bottom:6px;top:auto;z-index:7;width:auto;background:#24212f;border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;box-shadow:0 8px 24px rgba(0,0,0,.4);font-size:13px;color:var(--fg)}
 .cfg-pop[hidden]{display:none}
 .cfg-row{display:flex;align-items:center;gap:8px}
 .cfg-row select{margin-left:auto}
@@ -1274,6 +1271,74 @@
 .rhover:hover{color:var(--accent);border-color:var(--accent)}
 .send .btn.primary.send-ico.pressed { transform: scale(.92); }
 .send .btn.primary.send-ico.pressed-abs { transform: translateY(-50%) scale(.9); }
+/* composeur façon Messenger : [+] [caméra] [galerie] [champ avec émojis] [envoi] ; tiroir en dessous */
+.send{flex-wrap:wrap;align-items:center;row-gap:8px}
+.send .btn.primary.send-ico{position:static;right:auto;top:auto;margin:0;transform:none}
+.send .btn.primary.send-ico:active,.send .btn.primary.send-ico.pressed,.send .btn.primary.send-ico.pressed-abs{transform:scale(.92)}
+.send .tools{display:flex;flex-direction:row;gap:0;flex:0 0 auto}
+.tbtn{width:36px;height:36px;min-width:36px;border-radius:50%;border:0;background:transparent;color:var(--accent);display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer;flex:0 0 auto}
+.tbtn svg{width:22px;height:22px;display:block}
+#btn-plus{font-size:24px;line-height:1}
+.msgwrap{position:relative;flex:1 1 0;min-width:0;display:flex}
+.send .msgwrap textarea#msg{flex:1 1 0;min-width:0;padding-right:44px;border-radius:22px}
+.emo{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:32px;height:32px;border-radius:50%;border:0;background:transparent;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+.emo svg{width:22px;height:22px;display:block}
+.send .tray{order:10;flex-basis:100%;display:flex;justify-content:flex-start;gap:14px;padding:6px 4px 2px;background:transparent;border:0;box-shadow:none}
+.send .tray[hidden]{display:none}
+.tile{display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;color:var(--fg);font-size:12px;cursor:pointer;padding:0;width:72px}
+.tile .ticon{width:60px;height:52px;border-radius:26px;background:#2a2735;display:flex;align-items:center;justify-content:center;color:var(--accent)}
+.tile .ticon svg{width:24px;height:24px;display:block}
+/* ---------- animations du chat ---------- */
+@keyframes msgIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes fadeDown { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes popIn { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: none; } }
+#pane-chat .msg { animation: msgIn .22s ease both; }
+#pane-chat .dsep { animation: fadeIn .3s ease both; }
+#pane-chat .tray:not([hidden]) { animation: fadeDown .2s ease both; }
+#pane-chat .picker:not([hidden]) { animation: fadeUp .2s ease both; }
+#pane-chat .replychip:not([hidden]) { animation: fadeUp .18s ease both; }
+#pane-chat .pending:not([hidden]) { animation: fadeUp .18s ease both; }
+#pane-chat .send .cfg-pop:not([hidden]) { animation: fadeUp .2s ease both; }
+#pane-chat .jump:not([hidden]) { animation: popIn .18s ease both; }
+#pane-chat .rhover:not([hidden]) { animation: popIn .14s ease both; }
+#pane-chat .pending .pt { animation: popIn .18s ease both; }
+#pane-chat .tbtn { transition: transform .15s ease, color .2s ease; }
+#pane-chat .tbtn:active { transform: scale(.88); }
+#pane-chat #btn-plus { transition: transform .22s ease, color .2s ease; }
+#pane-chat .send .btn.primary.send-ico { transition: transform .15s ease, opacity .2s ease; }
+#pane-chat .send .msgwrap textarea#msg { transition: height .12s ease; }
+#pane-chat .emo { transition: transform .15s ease, color .2s ease; }
+#pane-chat .emo:hover { color: var(--accent); }
+#pane-chat .emo:active { transform: translateY(-50%) scale(.85); }
+#pane-chat .tile { transition: transform .15s ease; }
+#pane-chat .tile:active .ticon { transform: scale(.9); }
+#pane-chat .tile .ticon { transition: transform .15s ease, background-color .2s ease; }
+#pane-chat .tile:hover .ticon { background: #353045; }
+#pane-chat .jump { transition: transform .15s ease, background-color .2s ease; }
+#pane-chat .jump:active { transform: scale(.94); }
+@media (prefers-reduced-motion: reduce) {
+  #pane-chat, #pane-chat * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+/* caméra + galerie : un seul bloc qui se replie / se déplie en douceur */
+#pane-chat .mediagrp { display: flex; flex: 0 0 auto; overflow: hidden; width: 72px; max-width: 72px; transition: width .26s cubic-bezier(.3,.7,.2,1), max-width .26s cubic-bezier(.3,.7,.2,1), opacity .22s ease; }
+#pane-chat .send.ready .mediagrp { width: 0; max-width: 0; opacity: 0; pointer-events: none; }
+#pane-chat .mediagrp .tbtn-media { flex: 0 0 36px; }
+#pane-chat .msgwrap { transition: flex-basis .26s cubic-bezier(.3,.7,.2,1); }
+#pane-chat .msgwrap::after { content: ""; }
+/* réglages en bas : libellés alignés à gauche, cases et listes à leur taille */
+#pane-chat .send .cfg-pop { align-items: stretch; text-align: left; }
+#pane-chat .send .cfg-pop .cfg-row { flex: 0 0 auto; justify-content: flex-start; width: 100%; text-align: left; }
+#pane-chat .send .cfg-pop input[type="checkbox"], #pane-chat .send .cfg-pop input[type="radio"] { flex: 0 0 auto; width: auto; margin: 0; }
+#pane-chat .send .cfg-pop select { flex: 0 0 auto; width: auto; margin-left: auto; }
+#pane-chat .send .cfg-pop .cfg-lbl { text-align: left; }
+#pane-chat .send .cfg-pop .btn { flex: 0 0 auto; }
+/* couleur de pseudo : pastilles façon Twitch */
+#pane-chat .send .swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; justify-items: center; }
+#pane-chat .send .sw { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; background: var(--c); padding: 0; cursor: pointer; transition: transform .15s ease, box-shadow .2s ease; }
+#pane-chat .send .sw:hover { transform: scale(1.12); }
+#pane-chat .send .sw[aria-checked="true"] { border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,.25); }
 </style>
 </head>
 <body>
@@ -1554,20 +1619,7 @@
       <div class="rm-pane" id="pane-chat" role="tabpanel">
       <div class="msgs" id="msgs" aria-live="polite"></div>
       <button class="jump" id="jump" type="button" hidden aria-label="Aller au dernier message">↓<span id="jump-n"></span></button>
-      <button class="cfg-btn" id="cfg-btn" type="button" aria-label="Réglages du chat" aria-expanded="false" title="Réglages du chat"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="15" cy="7" r="2.6" fill="currentColor"/><circle cx="9" cy="17" r="2.6" fill="currentColor"/></svg></button>
       <button class="rhover" id="rhover" type="button" aria-label="Répondre" title="Répondre" hidden>↩</button>
-      <div class="cfg-pop" id="cfg-pop" hidden role="dialog" aria-label="Réglages du chat">
-        <label class="cfg-row"><input type="checkbox" id="cfg-sound"> Son des nouveaux messages</label>
-        <label class="cfg-row"><input type="checkbox" id="cfg-colors"> Pseudos en couleur</label>
-        <div class="cfg-lbl">Envoyer avec</div>
-        <label class="cfg-row"><input type="radio" name="cfg-enter" value="enter"> Entrée (Maj + Entrée = saut de ligne)</label>
-        <label class="cfg-row"><input type="radio" name="cfg-enter" value="ctrl"> Ctrl + Entrée (Entrée = saut de ligne)</label>
-        <label class="cfg-row">Qualité des photos <select id="cfg-quality"><option value="normal">Normale</option><option value="high">Haute</option></select></label>
-        <label class="cfg-row">Taille du texte <select id="cfg-font"><option value="s">Petit</option><option value="m">Moyen</option><option value="l">Grand</option></select></label>
-        <label class="cfg-row"><input type="checkbox" id="cfg-times"> Afficher les heures</label>
-        <label class="cfg-row"><input type="checkbox" id="cfg-typing"> Afficher « écrit… »</label>
-        <button class="btn small" id="cfg-clear" type="button">Effacer les messages affichés sur cet écran</button>
-      </div>
       <div class="typing" id="typing"></div>
       <div class="pending" id="pending" hidden></div>
       <div class="replychip" id="replychip" hidden><span id="reply-txt"></span><button type="button" id="reply-x" aria-label="Annuler la réponse">✕</button></div>
@@ -1576,19 +1628,39 @@
           <div class="ptabs" id="ptabs"></div>
           <div class="pgrid" id="pgrid"></div>
         </div>
-        <div class="attach-menu" id="attach-menu" hidden>
-          <button class="am-item" id="btn-photo" type="button"><span>🖼️</span> Galerie</button>
-          <button class="am-item" id="btn-cam" type="button"><span>📸</span> Caméra</button>
-          <button class="am-item" id="btn-emoji" type="button"><span>😊</span> Émojis</button>
-        </div>
         <div class="tools">
-          <button class="btn tool-btn" id="btn-plus" type="button" aria-label="Ajouter" aria-expanded="false" title="Ajouter">+</button>
+          <button class="btn tool-btn tbtn" id="btn-plus" type="button" aria-label="Plus d'options" aria-expanded="false" title="Plus">+</button>
+        </div>
+        <div class="mediagrp">
+        <button class="tbtn tbtn-media" id="btn-cam" type="button" aria-label="Caméra" title="Caméra"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3l2-2.5h6L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="12.5" r="3.5"/></svg></button>
+        <button class="tbtn tbtn-media" id="btn-photo" type="button" aria-label="Galerie" title="Galerie"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="9.5" r="1.8"/><path d="M21 16l-5-5-8 9"/></svg></button>
         </div>
         <div class="recbar"><span class="rec-dot"></span><span id="rec-time">0:00</span><span class="rec-hint">Relâche pour envoyer</span></div>
-        <textarea id="msg" rows="1" maxlength="500" placeholder="Écrire un message…" data-i18n-ph="r_msg_ph"></textarea>
+        <div class="msgwrap">
+          <textarea id="msg" rows="1" maxlength="500" placeholder="Écrire un message…" data-i18n-ph="r_msg_ph"></textarea>
+          <button class="emo" id="btn-emoji" type="button" aria-label="Émojis" title="Émojis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c.9 1.2 2.1 1.8 3.5 1.8s2.6-.6 3.5-1.8"/><circle cx="9" cy="10" r="1" fill="currentColor"/><circle cx="15" cy="10" r="1" fill="currentColor"/></svg></button>
+        </div>
         <input type="file" id="photo" accept="image/*" multiple hidden>
         <input type="file" id="photo-cam" accept="image/*" capture="environment" hidden>
         <button class="btn primary send-ico" id="send-btn" type="submit" data-i18n-title="r_send" aria-label="Envoyer" title="Envoyer"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M19.6 5.1 4.1 11.2c-.4.2-.4.7.1.9l4 1.2 1.5 4.4c.2.5.7.6 1 .2l2.2-2.6 3.5 2.6c.4.3.9.1 1-.3l2.2-12.9c.1-.5-.4-.9-.9-.6z" fill="currentColor"/></svg></button>
+          <div class="cfg-pop" id="cfg-pop" hidden role="dialog" aria-label="Réglages du chat">
+          <label class="cfg-row"><input type="checkbox" id="cfg-sound"> Son des nouveaux messages</label>
+          <label class="cfg-row"><input type="checkbox" id="cfg-colors"> Pseudos en couleur</label>
+        <div class="cfg-lbl">Couleur de mon pseudo</div>
+        <div class="swatches" id="swatches"></div>
+          <div class="cfg-lbl">Envoyer avec</div>
+          <label class="cfg-row"><input type="radio" name="cfg-enter" value="enter"> Entrée (Maj + Entrée = saut de ligne)</label>
+          <label class="cfg-row"><input type="radio" name="cfg-enter" value="ctrl"> Ctrl + Entrée (Entrée = saut de ligne)</label>
+          <label class="cfg-row">Qualité des photos <select id="cfg-quality"><option value="normal">Normale</option><option value="high">Haute</option></select></label>
+          <label class="cfg-row">Taille du texte <select id="cfg-font"><option value="s">Petit</option><option value="m">Moyen</option><option value="l">Grand</option></select></label>
+          <label class="cfg-row"><input type="checkbox" id="cfg-times"> Afficher les heures</label>
+          <label class="cfg-row"><input type="checkbox" id="cfg-typing"> Afficher « écrit… »</label>
+          <button class="btn small" id="cfg-clear" type="button">Effacer les messages affichés sur cet écran</button>
+        </div>
+        <div class="tray" id="attach-menu" hidden>
+          <button class="tile" id="btn-emoji-t" type="button"><span class="ticon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c.9 1.2 2.1 1.8 3.5 1.8s2.6-.6 3.5-1.8"/><circle cx="9" cy="10" r="1" fill="currentColor"/><circle cx="15" cy="10" r="1" fill="currentColor"/></svg></span>Émojis</button>
+          <button class="tile" id="btn-cfg-t" type="button"><span class="ticon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="15" cy="7" r="2.6" fill="currentColor"/><circle cx="9" cy="17" r="2.6" fill="currentColor"/></svg></span>Réglages</button>
+        </div>
       </form>
       </div>
     </aside>

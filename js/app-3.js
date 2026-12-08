@@ -1765,14 +1765,14 @@
     if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
   }
   // affiche une photo dans le chat (src doit être une image base64 validée)
-  function addImgMsg(who, src, cls) {
+  function addImgMsg(who, src, cls, color) {
     if (cls !== 'me') rmBump();
     var box = $('msgs'), el = document.createElement('div'), atBottom = isNearBottom(box);
     el.className = 'msg ' + (cls || '');
     var key = (cls || 'peer') + '|' + who;
     var same = (lastWho === key); lastWho = key;
     if (same) el.classList.add('cont');
-    else { var w = document.createElement('span'); w.className = 'who'; w.textContent = who; paintWho(w, who, cls); el.appendChild(w); }
+    else { var w = document.createElement('span'); w.className = 'who'; w.textContent = who; paintWho(w, who, cls, color); el.appendChild(w); }
     var im = document.createElement('img');
     im.className = 'photo'; im.alt = tr('m_photo_sent'); im.src = src;
     el.appendChild(im);
@@ -1899,7 +1899,7 @@
     im.onerror = function () { URL.revokeObjectURL(url); cb(null); };
     im.src = url;
   }
-  function addMsg(who, text, cls, ts) {
+  function addMsg(who, text, cls, ts, color) {
     if (cls !== 'me' && cls !== 'sys') rmBump();
     var box = $('msgs'), el = document.createElement('div'), atBottom = isNearBottom(box);
     el.className = 'msg ' + (cls || '');
@@ -1916,7 +1916,7 @@
       if (same) el.classList.add('cont');
       else {
         var head = document.createElement('div'); head.className = 'mhead';   // nom + heure sur la même ligne
-        var w = document.createElement('span'); w.className = 'who'; w.textContent = who; paintWho(w, who, cls);
+        var w = document.createElement('span'); w.className = 'who'; w.textContent = who; paintWho(w, who, cls, color);
         head.appendChild(w);
         var tm = document.createElement('span'); tm.className = 'time';
         tm.textContent = new Date(msgTs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -2335,20 +2335,20 @@
         if (d.mid) { if (seenMids[d.mid]) break; seenMids[d.mid] = 1; }
         if (isHost) pushHistory(d.mid, d.name, d.text, d.cid, d.ts);
         if (!gcOpen) { gcUnread++; gcBadge(); }
-        addMsg(String(d.name || '').slice(0, 20), d.text.slice(0, 500), '', d.ts); attachQuote($('msgs').lastElementChild, d.rq); tagMsg(d.mid); showToast(String(d.name || '').slice(0, 20), d.text.slice(0, 500)); notifyNew(String(d.name || 'Ami').slice(0, 20), d.text.slice(0, 120)); break;
+        addMsg(String(d.name || '').slice(0, 20), d.text.slice(0, 500), '', d.ts, d.color); attachQuote($('msgs').lastElementChild, d.rq); tagMsg(d.mid); showToast(String(d.name || '').slice(0, 20), d.text.slice(0, 500)); notifyNew(String(d.name || 'Ami').slice(0, 20), d.text.slice(0, 120)); break;
       case 'img':
         if (typeof d.data !== 'string' || !/^data:image\/(jpeg|png|webp|gif);base64,/.test(d.data) || d.data.length > 600000) break;
         if (d.mid) { if (seenMids[d.mid]) break; seenMids[d.mid] = 1; }
         var imName = String(d.name || '').slice(0, 20);
         if (isHost) pushHistory(d.mid, d.name, '', d.cid, d.ts || Date.now(), d.data);
         if (!gcOpen) { gcUnread++; gcBadge(); }
-        addImgMsg(imName, d.data, ''); showToast(imName, tr('m_sent_photo')); notifyNew(imName || 'Ami', '📷 Photo'); break;
+        addImgMsg(imName, d.data, '', d.color); showToast(imName, tr('m_sent_photo')); notifyNew(imName || 'Ami', '📷 Photo'); break;
       case 'audio':
         if (typeof d.data !== 'string' || !AUDIO_RE.test(d.data) || d.data.length > 590000) break;
         if (d.mid) { if (seenMids[d.mid]) break; seenMids[d.mid] = 1; }
         var auName = String(d.name || '').slice(0, 20);
         if (!gcOpen) { gcUnread++; gcBadge(); }
-        addAudioMsg(auName, d.data, ''); tagMsg(d.mid); notifyNew(auName || 'Ami', '🎤 Message vocal'); break;
+        addAudioMsg(auName, d.data, '', d.color); tagMsg(d.mid); notifyNew(auName || 'Ami', '🎤 Message vocal'); break;
       case 'history':
         if (isHost || !Array.isArray(d.msgs)) break;
         var firstTime = !Object.keys(seenMids).length, shown = 0;
@@ -4312,12 +4312,29 @@
     { tab: '👍', list: ['👍','👎','👏','🙌','🙏','💪','👀','🤝','✌️','🤞','👌','🤌','🫶','🤙','🖐️','☝️','🫡','🤦','🤷','🕺','💃','🙈','🙉','🙊'] },
     { tab: '❤️', list: ['❤️','🧡','💛','💚','💙','💜','🖤','💔','🔥','✨','💯','🎉','🎬','🍿','🥤','🍕','⭐','💀','👻','😈','🌹','☕','⚡','🚀'] }
   ];
+  // émojis les plus utilisés : onglet « Fréquents » en premier
+  EMOTES.unshift({ tab: '⭐', freq: true });
+  var curTab = 0, EMOJI_USE_KEY = 'a2g-emoji-use', FREQ_DEFAULT = ['😂', '❤️', '👍', '😮', '🔥', '😊', '🙏', '😍'];
+  function emojiUse() { try { return JSON.parse(localStorage.getItem(EMOJI_USE_KEY) || '{}') || {}; } catch (x) { return {}; } }
+  function countEmoji(e) {
+    var u = emojiUse(); u[e] = (u[e] || 0) + 1;
+    var keys = Object.keys(u);
+    if (keys.length > 200) keys.sort(function (a, b) { return u[a] - u[b]; }).slice(0, keys.length - 200).forEach(function (k) { delete u[k]; });
+    try { localStorage.setItem(EMOJI_USE_KEY, JSON.stringify(u)); } catch (x) {}
+  }
+  function frequentEmotes() {
+    var u = emojiUse(), out = Object.keys(u).sort(function (a, b) { return u[b] - u[a]; }).slice(0, 24);
+    FREQ_DEFAULT.forEach(function (e) { if (out.length < 8 && out.indexOf(e) < 0) out.push(e); });
+    return out;
+  }
   function showTab(i) {
+    curTab = i;
     var tabs = $('ptabs').children;
     for (var k = 0; k < tabs.length; k++) tabs[k].classList.toggle('on', k === i);
     var grid = $('pgrid');
     grid.textContent = '';
-    EMOTES[i].list.forEach(function (e) {
+    var list = EMOTES[i].freq ? frequentEmotes() : EMOTES[i].list;
+    list.forEach(function (e) {
       var b = document.createElement('button');
       b.type = 'button'; b.textContent = e; b.setAttribute('aria-label', e);
       b.addEventListener('click', function () { insertEmote(e); });
@@ -4325,6 +4342,7 @@
     });
   }
   function insertEmote(e) {
+    countEmoji(e);
     var inp = $('msg'), s = inp.selectionStart == null ? inp.value.length : inp.selectionStart, en = inp.selectionEnd == null ? s : inp.selectionEnd;
     inp.value = inp.value.slice(0, s) + e + inp.value.slice(en);
     var pos = s + e.length;
@@ -4374,18 +4392,44 @@
     $('typing').hidden = !chatCfg.typing;
   }
   // pseudo en couleur : une couleur stable par personne (d'après son nom), sauf pour soi-même
-  var NAME_COLORS = ['#6ec6ff', '#b69cff', '#7bd389', '#ff8fab', '#5eead4', '#f9c74f', '#90be6d', '#f28482'];
+  // palette de couleurs de pseudo (lisibles sur fond sombre), comme les couleurs de chat Twitch
+  var USER_COLORS = ['#FF6B6B', '#FF8C42', '#FFD166', '#A3E635', '#2EC4B6', '#4CC9F0', '#4895EF', '#B69CFF', '#F15BB5', '#FF9EBB', '#E0FBA9', '#FFFFFF'];
+  function validColor(c) { return (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)) ? c : null; }
+  function myColor() { return validColor(chatCfg.color) || USER_COLORS[0]; }
+  // couleur de repli (anciens messages sans couleur) : stable d'après le nom
   function nameColor(name) {
     var h = 0; name = String(name || '');
     for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
-    return NAME_COLORS[h % NAME_COLORS.length];
+    return USER_COLORS[h % USER_COLORS.length];
   }
-  function paintWho(w, name, cls) {
-    w.style.color = (chatCfg.colors && cls !== 'me') ? nameColor(name) : '';
+  function paintWho(w, name, cls, color) {
+    var c = (cls === 'me') ? myColor() : (validColor(color) || nameColor(name));
+    w.dataset.nc = c;
+    w.style.color = chatCfg.colors ? c : '';
   }
   function paintAllWho() {
-    msgsBox.querySelectorAll('.msg:not(.me) .who').forEach(function (w) { paintWho(w, w.textContent, ''); });
+    msgsBox.querySelectorAll('.who').forEach(function (w) { w.style.color = chatCfg.colors ? (w.dataset.nc || '') : ''; });
   }
+  // couleur de mon pseudo : nouvelle sur cet appareil, tirée au sort la première fois
+  if (!validColor(chatCfg.color) || USER_COLORS.indexOf(chatCfg.color) < 0) {
+    chatCfg.color = USER_COLORS[Math.floor(Math.random() * USER_COLORS.length)];
+    saveChatCfg();
+  }
+  function buildSwatches() {
+    var box = $('swatches'); box.innerHTML = '';
+    USER_COLORS.forEach(function (c) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'sw';
+      b.style.setProperty('--c', c); b.setAttribute('aria-label', 'Couleur ' + c); b.title = c;
+      b.setAttribute('aria-checked', String(c === myColor()));
+      b.addEventListener('click', function () {
+        chatCfg.color = c; saveChatCfg();
+        box.querySelectorAll('.sw').forEach(function (x) { x.setAttribute('aria-checked', String(x === b)); });
+        msgsBox.querySelectorAll('.msg.me .who').forEach(function (w) { paintWho(w, w.textContent, 'me'); });
+      });
+      box.appendChild(b);
+    });
+  }
+  buildSwatches();
   var AUDIO_RE = /^data:audio\/(webm|ogg|mp4|mpeg|wav)(;[\w=.,-]+)*;base64,/;
   var msgsBox = $('msgs'), jumpBtn = $('jump'), jumpN = $('jump-n'), paneChat = $('pane-chat');
   var sendForm = $('send'), sendBtn = $('send-btn'), msgIn = $('msg');
@@ -4409,7 +4453,7 @@
     qd.textContent = String(q.name || '').slice(0, 20) + ' : ' + q.text.slice(0, 120);
     el.insertBefore(qd, el.querySelector('.txt'));
   }
-  function addAudioMsg(who, src, cls) {
+  function addAudioMsg(who, src, cls, color) {
     if (cls !== 'me') rmBump();
     var box = msgsBox, el = document.createElement('div');
     var atBottom = isNearBottom(box);
@@ -4421,7 +4465,7 @@
     if (same) el.classList.add('cont');
     else {
       var head = document.createElement('div'); head.className = 'mhead';
-      var w = document.createElement('span'); w.className = 'who'; w.textContent = who; paintWho(w, who, cls); head.appendChild(w);
+      var w = document.createElement('span'); w.className = 'who'; w.textContent = who; paintWho(w, who, cls, color); head.appendChild(w);
       var tm = document.createElement('span'); tm.className = 'time'; tm.textContent = new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); head.appendChild(tm);
       el.appendChild(head);
     }
@@ -4482,8 +4526,8 @@
     seenMids[mid] = 1;
     var imgTs = Date.now();
     if (isHost) pushHistory(mid, myName, '', myCid, imgTs, data);
-    addImgMsg(myName, data, 'me'); tagMsg(mid);
-    broadcast({ t: 'img', name: myName, data: data, cid: myCid, mid: mid, ts: imgTs });
+    addImgMsg(myName, data, 'me', myColor()); tagMsg(mid);
+    broadcast({ t: 'img', name: myName, data: data, cid: myCid, mid: mid, ts: imgTs, color: myColor() });
   }
   function sendAudio(data) {
     if (!AUDIO_RE.test(data) || data.length > 590000) { addMsg('', 'Message vocal trop long (une minute maximum).', 'sys'); return; }
@@ -4491,8 +4535,8 @@
     var mid = myCid + '-' + (++msgSeq) + '-' + Date.now().toString(36);
     seenMids[mid] = 1;
     var ts = Date.now();
-    addAudioMsg(myName, data, 'me'); tagMsg(mid);
-    broadcast({ t: 'audio', name: myName, data: data, cid: myCid, mid: mid, ts: ts });
+    addAudioMsg(myName, data, 'me', myColor()); tagMsg(mid);
+    broadcast({ t: 'audio', name: myName, data: data, cid: myCid, mid: mid, ts: ts, color: myColor() });
   }
 
   // réponse à un message : appui long sur le message
@@ -4546,8 +4590,8 @@
       var mid = myCid + '-' + (++msgSeq) + '-' + Date.now().toString(36);
       seenMids[mid] = 1;
       if (isHost) pushHistory(mid, myName, text, myCid, ts);
-      setTimeout(function () { addMsg(myName, text, 'me', ts); tagMsg(mid); attachQuote(msgsBox.lastElementChild, rq); }, 300);
-      broadcast({ t: 'chat', name: myName, text: text, cid: myCid, mid: mid, ts: ts, rq: rq || undefined });
+      setTimeout(function () { addMsg(myName, text, 'me', ts, myColor()); tagMsg(mid); attachQuote(msgsBox.lastElementChild, rq); }, 300);
+      broadcast({ t: 'chat', name: myName, text: text, cid: myCid, mid: mid, ts: ts, rq: rq || undefined, color: myColor() });
       lastTypingSent = 0;
     }
     msgIn.value = ''; autoGrow();
@@ -4574,7 +4618,7 @@
   // panneau d'émojis : un clic en dehors (ou Échap) le referme
   document.addEventListener('click', function (e) {
     var pk = $('picker'), be = $('btn-emoji');
-    if (pk.hidden || pk.contains(e.target) || be.contains(e.target)) return;
+    if (pk.hidden || pk.contains(e.target) || be.contains(e.target) || $('btn-emoji-t').contains(e.target)) return;
     pk.hidden = true; placeJump();
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('picker').hidden) { $('picker').hidden = true; placeJump(); } });
@@ -4584,14 +4628,19 @@
   plus.addEventListener('click', function (e) { e.stopPropagation(); setMenu(amenu.hidden); });
   $('btn-photo').addEventListener('click', function () { setMenu(false); $('photo').click(); });
   $('btn-cam').addEventListener('click', function () { setMenu(false); $('photo-cam').click(); });
-  $('btn-emoji').addEventListener('click', function () {
+  function togglePicker() {
     setMenu(false);
     var opening = $('picker').hidden;
     // le panneau remplace le clavier : on referme le clavier d'abord, pour éviter qu'il se redimensionne pendant l'ouverture
     if (opening && document.activeElement === msgIn) msgIn.blur();
+    if (opening) cfgPop.hidden = true;   // un seul panneau à la fois
     $('picker').hidden = !opening;
+    if (opening) showTab(0);   // s'ouvre toujours sur « Fréquents », mis à jour à chaque ouverture
     placeJump();
-  });
+  }
+  $('btn-emoji').addEventListener('click', togglePicker);
+  $('btn-emoji-t').addEventListener('click', togglePicker);
+  $('btn-cfg-t').addEventListener('click', function () { setMenu(false); setCfg(cfgPop.hidden); });
   document.addEventListener('click', function (e) { if (!amenu.hidden && !amenu.contains(e.target) && e.target !== plus) setMenu(false); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setMenu(false); });
   function pickedFiles(input) { var files = Array.prototype.slice.call(input.files || []); input.value = ''; files.forEach(stagePhoto); }
@@ -4682,10 +4731,13 @@
   }).observe(msgsBox, { childList: true });
 
   // réglages du chat (propres à cette personne, rien n'est envoyé)
-  var cfgBtn = $('cfg-btn'), cfgPop = $('cfg-pop');
-  function setCfg(open) { cfgPop.hidden = !open; cfgBtn.setAttribute('aria-expanded', String(open)); }
-  cfgBtn.addEventListener('click', function (e) { e.stopPropagation(); setCfg(cfgPop.hidden); });
-  document.addEventListener('click', function (e) { if (!cfgPop.hidden && !cfgPop.contains(e.target) && e.target !== cfgBtn) setCfg(false); });
+  var cfgPop = $('cfg-pop');
+  function setCfg(open) {
+    cfgPop.hidden = !open;
+    if (open) { $('picker').hidden = true; setMenu(false); }   // un seul panneau ouvert à la fois
+    placeJump();
+  }
+  document.addEventListener('click', function (e) { if (!cfgPop.hidden && !cfgPop.contains(e.target) && !$('btn-cfg-t').contains(e.target)) setCfg(false); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setCfg(false); });
   $('cfg-sound').checked = !!chatCfg.sound;
   $('cfg-colors').checked = !!chatCfg.colors;
