@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://apis.google.com https://unpkg.com https://cdn.jsdelivr.net https://www.youtube.com https://www.gstatic.com https://player.twitch.tv https://open.spotify.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://i.ytimg.com https://lh3.googleusercontent.com https://static-cdn.jtvnw.net; media-src 'self' blob: data: https:; worker-src 'self' blob:; connect-src 'self' blob: https://*.workers.dev wss://0.peerjs.com https://0.peerjs.com https://*.googleapis.com https://*.firebaseapp.com https://accounts.spotify.com https://api.spotify.com; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.twitch.tv https://www.twitch.tv https://clips.twitch.tv https://player.kick.com https://kick.com https://www.dailymotion.com https://www.facebook.com https://web.facebook.com https://open.spotify.com https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover">
-<meta name="description" content="anything2gether : regardez ensemble des vidéos publiques (YouTube, Dailymotion, Twitch, Kick, Facebook) ou vos propres fichiers, en synchronisation, avec un chat. Gratuit ; les vidéos ne sont pas stockées sur nos serveurs.">
+<meta name="description" content="anything2gether : regardez ensemble des vidéos publiques (YouTube, Dailymotion, Twitch, Kick, Facebook) ou tes propres fichiers, en synchronisation, avec un chat. Gratuit ; les vidéos ne sont pas stockées sur nos serveurs.">
 <link rel="canonical" href="https://toumiachraf9.github.io/samarafseries/app.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="anything2gether">
@@ -22,10 +22,11 @@
 <meta name="theme-color" content="#12111a">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/icon-01-5e150412.png">
 <link rel="apple-touch-icon" sizes="192x192" id="app-icon" href="assets/icon-02-02f68231.png">
+<link rel="preload" as="image" href="assets/icon-02-02f68231.png">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="preconnect" href="https://www.youtube.com">
 <link rel="preconnect" href="https://i.ytimg.com">
-<title>anything2gether : regardez des vidéos à deux</title>
+<title data-i18n="h_title">anything2gether : regarde des vidéos à deux</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;500;700&display=swap" rel="stylesheet">
@@ -1231,14 +1232,14 @@
       </div>
       <div class="acct-sec" id="acct-user" hidden>
         <span id="acct-text"></span>
-        <button class="btn small" id="acct-profile" type="button">Mon profil</button>
+        <button class="btn small" id="acct-profile" type="button" data-i18n="h_my_profile">Mon profil</button>
         <button class="btn small" id="acct-out" type="button" data-i18n="logout">Se déconnecter</button>
       </div>
     </div>
   </div>
   <div class="home-wrap">
     <div>
-      <img class="app-icon" alt="" width="72" height="72">
+      <img class="app-icon" src="assets/icon-02-02f68231.png" alt="" width="72" height="72" fetchpriority="high">
       <h1 class="brand" id="brand">anything<span>2</span>gether</h1>
       
       <p class="invite" id="invite" hidden><span data-i18n="inv_pre">Tu es invité dans la salle</span> <b id="invite-code"></b> · <button class="linkbtn" id="invite-own" type="button" data-i18n="inv_own">Créer ma propre salle</button></p>
@@ -1250,8 +1251,8 @@
     </div>
 
     <div class="chooser" id="chooser">
-      <button class="btn primary" id="choose-create" type="button">Créer une salle</button>
-      <button class="btn primary" id="choose-join" type="button">Rejoindre une salle</button>
+      <button class="btn primary" id="choose-create" type="button" data-i18n="create_h">Créer une salle</button>
+      <button class="btn primary" id="choose-join" type="button" data-i18n="join_h">Rejoindre une salle</button>
     </div>
     <div class="choose-load" id="choose-load" hidden><span class="spin" aria-label="Chargement"></span></div>
     <div class="cards" id="cards" hidden>
@@ -1289,11 +1290,11 @@
     </div>
     <div class="hist" id="hist" hidden><h3 data-i18n="hist_h">Salles récentes</h3><div class="hist-list" id="hist-list"></div></div>
     <p class="error" id="home-error" role="alert"></p>
-    <p class="note" id="note" data-i18n="note">Dans la salle, celui qui possède la vidéo la choisit. Pour un MP4, l'autre peut lancer la lecture après quelques secondes. Pour les autres formats, il faut attendre la fin du transfert. Gardez l'onglet ouvert.</p>
+    <p class="note" id="note" data-i18n="note">Dans la salle, celui qui possède la vidéo la choisit. Pour un MP4, l'autre peut lancer la lecture après quelques secondes. Pour les autres formats, il faut attendre la fin du transfert. Garde l'onglet ouvert.</p>
   </div>
   <div class="intro-box">
       <ul class="features" aria-label="Fonctionnalités"><li data-i18n="f1">Regarder ensemble des vidéos Dailymotion, YouTube, Twitch, Kick et Facebook</li><li data-i18n="f2">Partage de fichier vidéo en direct</li><li data-i18n="f3">Lecture, pause et avance synchronisées</li><li data-i18n="f4">Chat, émojis et photos pendant le film</li><li data-i18n="f5">Thème et fond d'écran partagés</li><li data-i18n="f6">Sans serveur : le fichier passe directement entre vous</li></ul>
-      <section class="how" aria-labelledby="how-h"><h2 id="how-h" data-i18n="how_h">Comment ça marche</h2><ul class="features" aria-label="Comment ça marche"><li data-i18n="how_1">Crée une salle, ou rejoins celle de ton ami avec son ID et son code.</li><li data-i18n="how_2">Choisis une vidéo : un lien YouTube, Dailymotion, Twitch, Kick ou Facebook, ou un fichier de ton appareil.</li><li data-i18n="how_3">Regardez ensemble : lecture, pause et position restent synchronisées, et vous pouvez discuter dans le chat.</li><li data-i18n="how_4">Un compte n'est pas obligatoire.</li></ul></section>
+      <section class="how" aria-labelledby="how-h"><h2 id="how-h" data-i18n="how_h">Comment ça marche</h2><ul class="features" aria-label="Comment ça marche"><li data-i18n="how_1">Crée une salle, ou rejoins celle de ton ami avec son ID et son code.</li><li data-i18n="how_2">Choisis une vidéo : un lien YouTube, Dailymotion, Twitch, Kick ou Facebook, ou un fichier de ton appareil.</li><li data-i18n="how_3">Regarde ensemble : lecture, pause et position restent synchronisées, et tu peux discuter dans le chat.</li><li data-i18n="how_4">Un compte n'est pas obligatoire.</li></ul></section>
       </div>
   <footer class="site-foot">
     <button class="linkbtn" type="button" data-legal="about" data-i18n="f_about">À propos</button>
@@ -1331,27 +1332,28 @@
 
 <div class="mmodal" id="mode-modal" hidden>
   <div class="mmodal-box" role="dialog" aria-modal="true" aria-labelledby="mode-title">
-    <h2 id="mode-title">Comment envoyer cette vidéo ?</h2>
+    <h2 id="mode-title" data-i18n="h_mode_title">Comment envoyer cette vidéo ?</h2>
     <fieldset class="modepick">
-      <label class="tchk"><input type="radio" name="mode-send" value="stream"> Diffusion en direct : rapide, qualité et son réglables</label>
-      <label class="tchk"><input type="radio" name="mode-send" value="file"> Fichier complet : ton ami reçoit toute la vidéo, lecture synchronisée</label>
+      <label class="tchk"><input type="radio" name="mode-send" value="stream"> <span data-i18n="h_mode_stream">Diffusion en direct : rapide, qualité et son réglables</span></label>
+      <label class="tchk"><input type="radio" name="mode-send" value="file"> <span data-i18n="h_mode_file">Fichier complet : ton ami reçoit toute la vidéo, lecture synchronisée</span></label>
     </fieldset>
-    <p class="note">Ton choix est mémorisé pour la prochaine fois.</p>
+    <p class="note" data-i18n="h_mode_remember">Ton choix est mémorisé pour la prochaine fois.</p>
     <div class="mmodal-btns">
-      <button class="btn" id="mode-cancel" type="button">Annuler</button>
-      <button class="btn primary" id="mode-ok" type="button">Valider</button>
+      <button class="btn" id="mode-cancel" type="button" data-i18n="multi_cancel">Annuler</button>
+      <button class="btn primary" id="mode-ok" type="button" data-i18n="h_valider">Valider</button>
     </div>
   </div>
 </div>
 
 <div id="room" hidden>
   <header class="topbar">
-    <div class="logo" hidden><img class="app-icon" alt="" width="22" height="22">anything<span>2</span>gether</div>
-    <div class="roomcode" hidden>Salle <b id="room-id-show">--- --- ---</b> · code <b id="room-code">------</b>
+    <div class="logo" hidden><img class="app-icon" src="assets/icon-02-02f68231.png" alt="" width="22" height="22">anything<span>2</span>gether</div>
+    <div class="roomcode" hidden><span data-i18n="h_room">Salle</span> <b id="room-id-show">--- --- ---</b> <span data-i18n="h_code_sep">· code</span> <b id="room-code">------</b>
       <button class="btn small" id="btn-copy" type="button" data-i18n="r_copy">Copier le lien</button>
     </div>
     <div class="status"><span class="dot wait" id="dot"></span><span id="status-text" data-i18n="r_wait">En attente d'un ami…</span></div>
     <span class="conn-type" id="conn-type" hidden></span>
+    <select class="lang-sel" id="route-sel" aria-label="Type de connexion" data-i18n-aria="h_route_label" hidden><option value="auto" data-i18n="h_route_auto">Automatique</option><option value="relay" data-i18n="h_route_relay">Forcer relais</option><option value="p2p" data-i18n="h_route_p2p">Forcer P2P</option></select>
     <button class="btn small" id="btn-leave" type="button" data-i18n="r_leave" style="margin-left:auto">Quitter</button>
   </header>
 
@@ -1382,9 +1384,9 @@
 
         <div id="yt" hidden></div>
         <div class="shbar" id="shbar" hidden><button class="btn small" id="sh-prev" type="button">▲</button><span id="sh-label"></span><button class="btn small" id="sh-next" type="button">▼</button></div>
-        <div class="pctl pctl-cin" id="pctl-cin" hidden><button class="btn small" id="p-cinema" type="button">🎬 Cinéma</button></div>
+        <div class="pctl pctl-cin" id="pctl-cin" hidden><button class="btn small" id="p-cinema" type="button" data-i18n="h_cinema">🎬 Cinéma</button></div>
         <div class="plstack" id="plstack" hidden><button class="plbtn" id="plbtn" type="button" data-i18n-title="pl_title" title="Playlist" aria-label="Playlist"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="7" cy="8" r="1.4" fill="currentColor"/><path d="M10 8h7M7 12h10M7 16h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><button class="plbtn" id="plclear" type="button" data-i18n-title="pl_clear" title="Clear" aria-label="Clear" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
-        <div class="pctl" id="pctl" hidden><button class="btn small" id="p-stop" type="button">■ Stop</button><button class="btn small" id="p-clear" type="button">✕ Clear</button></div>
+        <div class="pctl" id="pctl" hidden><button class="btn small" id="p-stop" type="button">■ <span data-i18n="pl_stop">Stop</span></button><button class="btn small" id="p-clear" type="button">✕ <span data-i18n="pl_clear">Clear</span></button></div>
 
         <div class="drop" id="drop">
           <div class="drop-inner">
@@ -1422,13 +1424,13 @@
           <p class="error" id="q-link-err" role="alert"></p>
           <ul class="qlist" id="qlist"></ul>
         </div>
-        <div class="gbox" id="gbox" hidden><header class="ghead"><b id="gtitle">Jeux</b><button class="btn small" id="g-music" type="button" title="Musique">🔊</button><button class="btn small" id="g-close" type="button">Fermer</button></header><main id="gbody"></main>
+        <div class="gbox" id="gbox" hidden><header class="ghead"><b id="gtitle" data-i18n="src_games">Jeux</b><button class="btn small" id="g-music" type="button" title="Musique" data-i18n-title="h_music" aria-label="Musique" data-i18n-aria="h_music">🔊</button><button class="btn small" id="g-close" type="button" data-i18n="r_close">Fermer</button></header><main id="gbody"></main>
           <div class="toast" id="gtoast" hidden></div>
-          <div class="gchatbar"><button class="btn small" id="g-chat-toggle" type="button">💬 Chat <span class="gbadge" id="gbadge" hidden>0</span></button></div>
+          <div class="gchatbar"><button class="btn small" id="g-chat-toggle" type="button">💬 <span data-i18n="rm_chat">Chat</span> <span class="gbadge" id="gbadge" hidden>0</span></button></div>
           <div class="gchat" id="gchat" hidden><div class="gchat-log" id="gchat-log"></div><form class="gchat-form" id="gchat-form"><input id="gchat-in" type="text" maxlength="500" autocomplete="off" placeholder="Message…"><button class="btn small primary" type="submit">OK</button></form></div></div>
                         <div class="leave-screen" id="leave-screen" hidden><div class="spin"></div><p class="leave-txt" data-i18n="leave_wait">Déconnexion…</p></div>
         <div class="lconf" id="lconf" hidden><div class="lconf-card"><p class="lconf-q" data-i18n="lconf_q">Quitter la salle ?</p><div class="lconf-btns"><button class="btn primary" id="lconf-yes" type="button" data-i18n="lconf_yes">Oui</button><button class="btn" id="lconf-no" type="button" data-i18n="lconf_no">Non</button></div></div></div>
-        <div class="ginvite" id="ginvite" hidden><div class="gi-card"><div class="gi-icon">🎲</div><p class="gi-text" id="ginvite-text"></p><div class="gi-btns"><button class="btn primary" id="ginvite-yes" type="button">Accepter</button><button class="btn" id="ginvite-no" type="button">Refuser</button></div></div></div>
+        <div class="ginvite" id="ginvite" hidden><div class="gi-card"><div class="gi-icon">🎲</div><p class="gi-text" id="ginvite-text"></p><div class="gi-btns"><button class="btn primary" id="ginvite-yes" type="button" data-i18n="h_accept">Accepter</button><button class="btn" id="ginvite-no" type="button" data-i18n="h_refuse">Refuser</button></div></div></div>
         <div class="tap" id="tap" hidden>
           <button class="btn primary" id="btn-tap" type="button" data-i18n="r_tap">Appuie pour lancer la lecture</button>
         </div>
@@ -1450,7 +1452,7 @@
         <button class="btn small" id="btn-yt" type="button" data-i18n="r_yt">▶ Lecture depuis plateformes</button>
         <button class="btn small" id="btn-queue" type="button" data-i18n="r_qtitle" hidden>File d'attente</button>
         <button class="btn small" id="btn-sync" type="button" data-i18n="r_sync" data-i18n-title="r_sync_tt" title="Envoie ta position à tout le monde">Synchroniser</button>
-        <button class="btn small" id="btn-games" type="button">Jeux</button>
+        <button class="btn small" id="btn-games" type="button" data-i18n="src_games">Jeux</button>
         <button class="btn small only-mobile" id="btn-opts" type="button" data-i18n="r_size">Taille</button>
         <button class="btn small" id="btn-theme" type="button" data-i18n="r_theme">🎨 Thème</button>
         <input type="file" id="file" hidden>
@@ -1511,25 +1513,25 @@
 <div class="authpage" id="authpage" hidden>
   <div class="ap-wrap">
     <section id="au-profile" hidden>
-      <nav class="ap-crumb"><button class="prof-back" id="au-prof-back" type="button" aria-label="Retour">‹ Retour</button><span>/</span><span>Mon profil</span></nav>
-      <div class="ap-title"><h1>Mon profil</h1></div>
+      <nav class="ap-crumb"><button class="prof-back" id="au-prof-back" type="button" aria-label="Retour" data-i18n-aria="h_back">‹ <span data-i18n="h_back">Retour</span></button><span>/</span><span data-i18n="h_my_profile">Mon profil</span></nav>
+      <div class="ap-title"><h1 data-i18n="h_my_profile">Mon profil</h1></div>
       <div class="ap-card">
         <div class="prof-av"><img id="prof-img" alt=""></div>
-        <p class="prof-row"><label class="btn small" for="prof-file">Changer la photo</label><input type="file" id="prof-file" accept="image/*" hidden></p>
-        <div class="field"><label for="prof-name">Pseudo</label><input type="text" id="prof-name" maxlength="20" autocomplete="nickname"></div>
+        <p class="prof-row"><label class="btn small" for="prof-file" data-i18n="h_change_photo">Changer la photo</label><input type="file" id="prof-file" accept="image/*" hidden></p>
+        <div class="field"><label for="prof-name" data-i18n="h_pseudo">Pseudo</label><input type="text" id="prof-name" maxlength="20" autocomplete="nickname"></div>
         <div class="prof-theme"><p class="prof-h" data-i18n="prof_theme_h">Thème</p>
           <p class="prof-row"><button class="btn small" id="prof-theme-open" type="button" data-i18n="prof_theme_open">Choisir un thème</button>&nbsp;<button class="btn small primary" id="prof-theme-save" type="button" data-i18n="prof_theme_save">Enregistrer mon thème</button></p>
           <p class="prof-msg" id="prof-theme-msg"></p></div>
         <div class="prof-info" id="prof-info"></div>
-        <p class="prof-row"><button class="btn small" id="prof-reset" type="button">Changer le mot de passe</button></p>
+        <p class="prof-row"><button class="btn small" id="prof-reset" type="button" data-i18n="h_change_pw">Changer le mot de passe</button></p>
         <p class="prof-msg" id="prof-reset-msg"></p>
-        <p class="prof-row"><button class="btn primary" id="prof-save" type="button">Enregistrer</button></p>
+        <p class="prof-row"><button class="btn primary" id="prof-save" type="button" data-i18n="h_save">Enregistrer</button></p>
         <p class="prof-msg" id="prof-msg"></p>
       </div>
     </section>
     <section id="au-login">
-      <nav class="ap-crumb"><button class="linkbtn ap-home" type="button" data-i18n="au_home">Accueil</button><span>/</span><span data-i18n="au_login_title">Connectez-vous à votre compte</span></nav>
-      <div class="ap-title"><h1 data-i18n="au_login_title">Connectez-vous à votre compte</h1></div>
+      <nav class="ap-crumb"><button class="linkbtn ap-home" type="button" data-i18n="au_home">Accueil</button><span>/</span><span data-i18n="au_login_title">Connecte-toi à ton compte</span></nav>
+      <div class="ap-title"><h1 data-i18n="au_login_title">Connecte-toi à ton compte</h1></div>
       <div class="ap-card">
         <div class="field"><label for="li-email" data-i18n="au_email">E-mail</label><input type="text" id="li-email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false"></div>
         <div class="field"><label for="li-pass" data-i18n="au_pass">Mot de passe</label>
@@ -1540,14 +1542,14 @@
         <button class="btn primary ap-main" id="li-go" type="button" data-i18n="au_login_btn">Connexion</button>
         <button class="btn ap-main" id="li-g" type="button" data-i18n="au_google">Continuer avec Google</button>
         <hr class="ap-hr">
-        <button class="btn ap-alt" id="li-to-signup" type="button" data-i18n="au_to_signup">Pas de compte ? Créez-en un</button>
+        <button class="btn ap-alt" id="li-to-signup" type="button" data-i18n="au_to_signup">Pas de compte ? Crée-en un</button>
       </div>
     </section>
     <section id="au-signup" hidden>
-      <nav class="ap-crumb"><button class="linkbtn ap-home" type="button" data-i18n="au_home">Accueil</button><span>/</span><span data-i18n="au_signup_title">Créez votre compte</span></nav>
-      <div class="ap-title"><h1 data-i18n="au_signup_title">Créez votre compte</h1></div>
+      <nav class="ap-crumb"><button class="linkbtn ap-home" type="button" data-i18n="au_home">Accueil</button><span>/</span><span data-i18n="au_signup_title">Crée ton compte</span></nav>
+      <div class="ap-title"><h1 data-i18n="au_signup_title">Crée ton compte</h1></div>
       <div class="ap-card">
-        <p class="ap-line"><span data-i18n="au_have">Vous avez déjà un compte ?</span> <button class="linkbtn" id="su-to-login" type="button" data-i18n="au_login_link">Connectez-vous !</button></p>
+        <p class="ap-line"><span data-i18n="au_have">Tu as déjà un compte ?</span> <button class="linkbtn" id="su-to-login" type="button" data-i18n="au_login_link">Connecte-toi !</button></p>
         <div class="field"><label for="su-first" data-i18n="au_first">Prénom</label><input type="text" id="su-first" maxlength="20" autocomplete="given-name" autocapitalize="words"></div>
         <div class="field"><label for="su-last" data-i18n="au_last">Nom</label><input type="text" id="su-last" maxlength="30" autocomplete="family-name" autocapitalize="words"></div>
         <div class="field"><label for="su-email" data-i18n="au_email">E-mail</label><input type="text" id="su-email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false"></div>
@@ -1600,37 +1602,37 @@
 
 <div class="tmodal" id="tmodal" hidden>
   <div class="tsheet" role="dialog" aria-modal="true" aria-labelledby="t-title">
-    <div class="thead"><b id="t-title">Thème</b><button class="btn small primary" id="t-close" type="button">Terminé</button></div>
+    <div class="thead"><b id="t-title" data-i18n="h_theme">Thème</b><button class="btn small primary" id="t-close" type="button" data-i18n="h_done">Terminé</button></div>
     <div class="tbody">
       <div class="tsec">
         <div class="tprev" id="t-prev"></div>
-        <h4>Modèles</h4>
+        <h4 data-i18n="h_templates">Modèles</h4>
         <div class="tpresets" id="t-presets"></div>
       </div>
       <div class="tsec">
-        <h4>Mes couleurs (dégradé)</h4>
+        <h4 data-i18n="h_my_colors">Mes couleurs (dégradé)</h4>
         <div class="tcolors">
-          <label>Couleur 1<input type="color" id="t-c0"></label>
-          <label>Couleur 2<input type="color" id="t-c1"></label>
-          <label>Couleur 3<input type="color" id="t-c2"></label>
-          <label>Accent<input type="color" id="t-ac"></label>
+          <label><span data-i18n="h_color1">Couleur 1</span><input type="color" id="t-c0"></label>
+          <label><span data-i18n="h_color2">Couleur 2</span><input type="color" id="t-c1"></label>
+          <label><span data-i18n="h_color3">Couleur 3</span><input type="color" id="t-c2"></label>
+          <label><span data-i18n="h_accent">Accent</span><input type="color" id="t-ac"></label>
         </div>
-        <div class="trange"><label for="t-ang">Angle du dégradé</label><span id="t-ang-v"></span><input type="range" id="t-ang" min="0" max="360" step="5"></div>
+        <div class="trange"><label for="t-ang" data-i18n="h_angle">Angle du dégradé</label><span id="t-ang-v"></span><input type="range" id="t-ang" min="0" max="360" step="5"></div>
       </div>
       <div class="tsec">
-        <h4>Fond d'écran</h4>
+        <h4 data-i18n="h_wallpaper">Fond d'écran</h4>
         <div class="trow">
-          <button class="btn small primary" id="t-pick" type="button">Choisir une image</button>
-          <button class="btn small" id="t-nowp" type="button">Retirer l'image</button>
-          <select class="tsel" id="t-fit" aria-label="Affichage de l'image"><option value="cover">Remplir l'écran</option><option value="stretch">Étirer</option></select>
+          <button class="btn small primary" id="t-pick" type="button" data-i18n="h_pick_img">Choisir une image</button>
+          <button class="btn small" id="t-nowp" type="button" data-i18n="h_remove_img">Retirer l'image</button>
+          <select class="tsel" id="t-fit" aria-label="Affichage de l'image" data-i18n-aria="h_fit_aria"><option value="cover" data-i18n="multi_fit_fill">Remplir l'écran</option><option value="stretch" data-i18n="r_fit_fill">Étirer</option></select>
         </div>
-        <div class="trange"><label for="t-dim">Assombrir le fond</label><span id="t-dim-v"></span><input type="range" id="t-dim" min="0" max="85" step="5"></div>
-        <div class="trange"><label for="t-pa">Opacité des panneaux</label><span id="t-pa-v"></span><input type="range" id="t-pa" min="40" max="100" step="5"></div>
+        <div class="trange"><label for="t-dim" data-i18n="h_dim">Assombrir le fond</label><span id="t-dim-v"></span><input type="range" id="t-dim" min="0" max="85" step="5"></div>
+        <div class="trange"><label for="t-pa" data-i18n="h_opacity">Opacité des panneaux</label><span id="t-pa-v"></span><input type="range" id="t-pa" min="40" max="100" step="5"></div>
         <input type="file" id="t-file" accept="image/*" hidden>
       </div>
       <div class="tsec">
-        <p class="tmsg" id="t-msg">Le thème de la salle est celui de l'hôte : ses couleurs et son fond d'écran sont appliqués chez tous les amis et enregistrés sur leur appareil. Les amis ne peuvent pas le modifier pendant la session.</p>
-        <div class="trow"><button class="btn small" id="t-reset" type="button">Tout réinitialiser</button></div>
+        <p class="tmsg" id="t-msg" data-i18n="h_theme_msg">Le thème de la salle est celui de l'hôte : ses couleurs et son fond d'écran sont appliqués chez tous les amis et enregistrés sur leur appareil. Les amis ne peuvent pas le modifier pendant la session.</p>
+        <div class="trow"><button class="btn small" id="t-reset" type="button" data-i18n="h_reset">Tout réinitialiser</button></div>
       </div>
     </div>
   </div>

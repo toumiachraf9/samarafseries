@@ -503,7 +503,7 @@
       if (tries < 4) {
         setTimeout(function () { sendWholeFile(pid, tries + 1, from); }, 2000 * (tries + 1));
       } else {
-        sysOnce('sendfail', "Impossible d'ouvrir la connexion d'envoi. Change de réseau (Wi-Fi ou données) ou demande à ton ami de recharger la page.", 60000);
+        sysOnce('sendfail', tr('m_install_fail'), 60000);
       }
     }, 25000);
     // protocole d'envoi à la PairDrop : en-tête (« header »), morceaux de 64 Ko, « partition » de 1 Mo confirmée par l'ami
@@ -571,9 +571,9 @@
           return;
         }
         if (id === xferId) {
-          sysOnce('sendfail2', "L'envoi de la vidéo à " + who + " a échoué.", 30000);
+          sysOnce('sendfail2', tr('m_send_fail_pre') + who + tr('m_send_fail_post'), 30000);
           if (e && (e.name === 'NotReadableError' || e.name === 'NotFoundError' || /read/i.test(String(e.message || '')))) {
-            sysOnce('sendread', "Ton téléphone ne peut plus lire ce fichier (souvent : vidéo stockée dans Google Photos ou Drive). Copie-la dans le stockage du téléphone, puis re-sélectionne-la.", 60000);
+            sysOnce('sendread', tr('m_no_read_phone'), 60000);
           }
         }
       }
@@ -649,7 +649,7 @@
         try { URL.revokeObjectURL(url); } catch (e) {}
         if (me.nextProbe >= me.size * 0.5 || snap >= me.size) {
           me.failed = true; me.segs = []; me.batch = []; me.batchBytes = 0;
-          sysOnce('pvfail', "Cette vidéo ne peut pas être lue avant la fin du transfert (son index est à la fin du fichier). Elle sera lisible dès qu'elle sera reçue.", 600000);
+          sysOnce('pvfail', tr('m_index_end'), 600000);
         } else me.nextProbe = Math.min(me.size, Math.max(snap * 2, snap + 4194304));
       }
     }
@@ -1014,7 +1014,7 @@
     });
     c.on('close', function () {
       if (rx === st && st.meta && !st.done) {
-        sysOnce('rxclose', "Le transfert s'est interrompu : reprise automatique en cours. Si rien ne repart, demande à l'hôte de re-sélectionner la vidéo.", 120000);
+        sysOnce('rxclose', tr('m_transfer_broken'), 120000);
         setTimeout(function () { rxResume(st, 0); }, 1500);
       }
     });
@@ -1051,7 +1051,7 @@
     await st.w.seek(st.ck);
   }
   async function openDiskFor(st) {
-    if (!DISK_OK) { st.parts = []; addMsg('', "Ton navigateur ne peut pas garder la vidéo sur le disque : elle sera gardée en mémoire le temps de la lecture.", 'sys'); return; }
+    if (!DISK_OK) { st.parts = []; addMsg('', tr('m_disk_no_storage'), 'sys'); return; }
     try {
       var dir = await navigator.storage.getDirectory();
       var ck = st.from > 0 ? partFor(st.meta.key) : null;
@@ -1072,7 +1072,7 @@
       console.error('[disque]', e);
       if (st.from > 0) { st.err = e; try { st.conn.send({ t: 'needfile', key: st.meta.key, from: 0 }); } catch (x) {} return; }
       st.w = null; st.parts = [];
-      addMsg('', "Impossible d'écrire sur le disque de ton appareil : la vidéo sera gardée en mémoire le temps de la lecture.", 'sys');
+      addMsg('', tr('m_disk_write_fail'), 'sys');
     }
   }
   // nettoyage du disque : on ne garde que la vidéo demandée (key) et les reprises de moins de 7 jours.
@@ -1115,7 +1115,7 @@
       .then(function (file) {
         if (file.size !== meta.size) throw new Error('taille différente');
         startVideo(URL.createObjectURL(file), meta.name + ' · ' + fmtSize(file.size));
-        addMsg('', 'Vidéo retrouvée sur ton appareil. La lecture est synchronisée avec ton ami.', 'sys');
+        addMsg('', tr('m_found_local'), 'sys');
       })
       .catch(function () { askFile(c, d.key); });
   }
@@ -1134,7 +1134,7 @@
     (function ask() {
       if (rx && rx.meta) return;
       if (!c || !c.open) return;
-      if (tries >= 10) { sysOnce('askwait', "L'hôte n'a pas encore commencé l'envoi. Vérifie qu'il est connecté et que la vidéo est bien sélectionnée.", 60000); return; }
+      if (tries >= 10) { sysOnce('askwait', tr('m_host_not_started'), 60000); return; }
       tries++;
       try { c.send({ t: 'needfile', key: key, from: (partFor(key) || { bytes: 0 }).bytes }); } catch (e) {}
       askTimer = setTimeout(ask, 3000);
@@ -1158,10 +1158,10 @@
         else rxPlay(URL.createObjectURL(blob), st.meta.name + ' · ' + fmtSize(blob.size));
       }
       setXfer('');
-      addMsg('', 'Vidéo reçue en entier. La lecture est synchronisée avec ton ami.', 'sys');
+      addMsg('', tr('m_received_full'), 'sys');
     } catch (e) {
       console.error('[réception]', e);
-      addMsg('', 'La vidéo reçue est incomplète. Demande à ton ami de la renvoyer.', 'sys');
+      addMsg('', tr('m_received_incomplete'), 'sys');
     }
   }
   // Après la fin d'une vidéo, la capture peut se terminer : on en refait une avant de relancer
@@ -1260,7 +1260,7 @@
     if (f.isLink) startLink(f); else loadFile(f).then(function (ok) { if (ok) startPlayback(); });
     $('qpanel').hidden = true;
     var rest = queue.length;
-    var txt = 'Lecture : ' + f.name + (rest ? ' · ' + rest + ' en attente' : '');
+    var txt = tr('m_playing_pre') + f.name + (rest ? ' · ' + rest + tr('m_waiting') : '');
     addMsg('', txt, 'sys');
     broadcast({ t: 'sys', text: txt });
   }
@@ -1558,7 +1558,7 @@
   function gmEl() {
     if (!gmAudio) {
       gmAudio = new Audio('assets/game-music.mp3'); gmAudio.loop = true; gmAudio.preload = 'auto'; gmAudio.volume = 0.35;
-      gmAudio.addEventListener('error', function () { if (gmWant) flash('Musique introuvable : le fichier assets/game-music.mp3 doit être sur le site.'); });
+      gmAudio.addEventListener('error', function () { if (gmWant) flash(tr('m_music_missing')); });
     }
     return gmAudio;
   }
@@ -1569,7 +1569,7 @@
   function gmPlay() {
     gmWant = true; gmLabel();
     var a = gmEl();
-    function go() { gmStartAt(a); a.play().catch(function () { if (gmWant) flash('Musique bloquée par le téléphone : touche 🔊 une fois.'); }); }
+    function go() { gmStartAt(a); a.play().catch(function () { if (gmWant) flash(tr('m_music_blocked')); }); }
     if (a.readyState >= 1) go();
     else a.addEventListener('loadedmetadata', function once() { a.removeEventListener('loadedmetadata', once); if (gmWant) go(); });
   }
@@ -1621,7 +1621,7 @@
     try { video.pause(); video.removeAttribute('src'); video.load(); } catch (e) {}
     localFile = null; hasVideo = false; pendingState = null; liveMode = false;
     layout.classList.remove('livemode');
-    $('fname').textContent = "Aucune vidéo pour l'instant";
+    $('fname').textContent = tr('r_nov');
     $('drop').hidden = false; setDrop(DROP0.t, DROP0.x, true);
     if (!fromRemote) broadcast({ t: 'clear' });
   }
@@ -1764,7 +1764,7 @@
     if (same) el.classList.add('cont');
     else { var w = document.createElement('span'); w.className = 'who'; w.textContent = who; el.appendChild(w); }
     var im = document.createElement('img');
-    im.className = 'photo'; im.alt = 'Photo envoyée'; im.src = src;
+    im.className = 'photo'; im.alt = tr('m_photo_sent'); im.src = src;
     el.appendChild(im);
     box.appendChild(el);
     box.scrollTop = box.scrollHeight;
@@ -2030,8 +2030,8 @@
     openConns().forEach(function (c) { var k = c.cid || c.peer; if (!seen[k]) { seen[k] = 1; n++; } });
     if (isHost) roomCount = n + 1;
     if (n > 0) { dot.className = 'dot ok'; if (isHost) roomNames = memberNames();
-    txt.textContent = roomCount > 1 ? roomCount + ' en ligne' : 'Connecté'; }
-    else { dot.className = 'dot wait'; txt.textContent = isHost ? "En attente d'un ami…" : (joinedOnce ? 'Connexion perdue · reconnexion…' : 'Connexion…'); }
+    txt.textContent = roomCount > 1 ? roomCount + ' en ligne' : tr('u_connected'); }
+    else { dot.className = 'dot wait'; txt.textContent = isHost ? tr('r_wait') : (joinedOnce ? 'Connexion perdue · reconnexion…' : 'Connexion…'); }
     if (window.__theme) window.__theme.refresh();
     renderStore();
   }
@@ -2050,6 +2050,8 @@
     }, function () { cb(null); });
   }
   function updateConnKind() {
+    var rs = $('route-sel');
+    if (rs) { rs.hidden = !isHost || !roomId; if (isHost && rs.value !== routePref()) rs.value = routePref(); }
     var el = $('conn-type'); if (!el) return;
     var open = isHost ? openConns() : [];
     if (!isHost || !open.length) { el.hidden = true; return; }
@@ -2058,10 +2060,11 @@
       el.hidden = false;
       el.textContent = k === 'relay' ? 'Relais' : 'P2P';
       el.className = 'conn-type ' + k;
-      el.title = k === 'relay' ? 'Connexion passée par le relais (TURN)' : 'Connexion directe entre vous (P2P)';
+      el.title = k === 'relay' ? tr('u_relay') : tr('u_p2p');
     });
   }
   setInterval(updateConnKind, 4000);
+  if ($('route-sel')) $('route-sel').addEventListener('change', function () { setRoute(this.value); });
   // présence : l'hôte envoie le nombre de personnes toutes les 3 s (même rythme que la synchro)
   setInterval(function () {
     if (!isHost || !peer || !openConns().length) return;
@@ -2156,7 +2159,7 @@
       try {                                               // prévient si la liaison directe échoue (réseau bloqué)
         var pcx = c.peerConnection;
         if (pcx) pcx.addEventListener('iceconnectionstatechange', function () {
-          if (pcx.iceConnectionState === 'failed') sysOnce('ice-fail', "La connexion directe n'a pas pu s'établir. Si ça persiste, essayez depuis un autre réseau (Wi-Fi ou 4G).", 120000);
+          if (pcx.iceConnectionState === 'failed') sysOnce('ice-fail', tr('m_p2p_fail'), 120000);
         });
       } catch (e) {}
       if (conns.indexOf(c) < 0) conns.push(c);
@@ -2253,7 +2256,7 @@
         c.replaced = true;
         // si une autre connexion valide existe encore dans cet onglet, ce n'était qu'un doublon
         if (openConns().some(function (o) { return o !== c && !o.dead; })) { dropConn(c, true); break; }
-        noReconnect = true; addMsg('', 'Tu es connecté depuis un autre onglet : celui-ci est déconnecté.', 'sys'); break;
+        noReconnect = true; addMsg('', tr('m_other_tab'), 'sys'); break;
       case 'typing':
         if (d.off) delete typers[d.cid]; else typers[d.cid] = { name: d.name, at: Date.now() };
         renderTyping();
@@ -2287,7 +2290,7 @@
         var imName = String(d.name || '').slice(0, 20);
         if (isHost) pushHistory(d.mid, d.name, '', d.cid, d.ts || Date.now(), d.data);
         if (!gcOpen) { gcUnread++; gcBadge(); }
-        addImgMsg(imName, d.data, ''); showToast(imName, 'a envoyé une photo'); notifyNew(imName || 'Ami', '📷 Photo'); break;
+        addImgMsg(imName, d.data, ''); showToast(imName, tr('m_sent_photo')); notifyNew(imName || 'Ami', '📷 Photo'); break;
       case 'history':
         if (isHost || !Array.isArray(d.msgs)) break;
         var firstTime = !Object.keys(seenMids).length, shown = 0;
@@ -2296,7 +2299,7 @@
           var isImg = typeof m.img === 'string';
           if (isImg && (!/^data:image\/(jpeg|png|webp|gif);base64,/.test(m.img) || m.img.length > 600000)) return;
           if (m.mid) seenMids[m.mid] = 1;
-          if (!shown && !d.cont) addMsg('', firstTime ? 'Messages du salon :' : 'Messages reçus pendant ton absence :', 'sys');
+          if (!shown && !d.cont) addMsg('', firstTime ? 'Messages du salon :' : tr('m_missed_msgs'), 'sys');
           shown++;
           var hMine = (m.cid && m.cid === myCid) ? 'me' : '';
           if (isImg) addImgMsg(String(m.name || '').slice(0, 20), m.img, hMine);
@@ -2351,7 +2354,7 @@
         if (yt.active && yt.id === d.id) { if (typeof d.time === 'number') applyYtState({ playing: !!d.playing, time: d.time }); break; }
         ytAudioIncoming = !!d.audio;
         startYT(d.id, d.start || d.time || 0, false, typeof d.time === 'number' ? { playing: !!d.playing, time: d.time } : null);
-        addMsg('', (d.name || 'Ton ami') + ' a ouvert une vidéo YouTube. Appuyez sur lecture : vous serez synchronisés.', 'sys');
+        addMsg('', (d.name || tr('m_your_friend')) + tr('m_yt_open_rest'), 'sys');
         break;
       case 'ytstate': if (yt.active && d.id === yt.id) applyYtState(d); break;
       case 'embed': if (!isHost) startEmbed(d.src, d.label, false); break;
@@ -2366,7 +2369,7 @@
       case 'yths': onYtHeartbeat(d); break;
       case 'theme': case 'wpneed': case 'wpchunk': if (window.__theme) window.__theme.receive(d, c.peerName); break;
       case 'clear': pClear(true); break;
-      case 'ytstop': if (yt.active) { stopYT(true); addMsg('', (d.name || 'Ton ami') + ' a arrêté la vidéo YouTube.', 'sys'); } break;
+      case 'ytstop': if (yt.active) { stopYT(true); addMsg('', (d.name || tr('m_your_friend')) + tr('m_yt_stop_rest'), 'sys'); } break;
     }
   }
 
@@ -2452,7 +2455,7 @@
     // invité : hôte injoignable depuis plus de 30 secondes => le salon se ferme
     if (!isHost && joinedOnce && !openConns().length) {
       if (!guestDownSince) guestDownSince = now;
-      else if (now - guestDownSince > 30000 && !closing) closeRoom("L'hôte ne répond plus : le salon est fermé.", false);
+      else if (now - guestDownSince > 30000 && !closing) closeRoom(tr('m_host_gone'), false);
     } else guestDownSince = 0;
   }
   var guestDownSince = 0;
@@ -2511,14 +2514,34 @@
       .catch(function () { clearTimeout(tm); });   // service indisponible : on garde les serveurs de secours
   })();
   // on ne crée la connexion qu'une fois les serveurs relais prêts
+  // choix de l'hôte : automatique, relais forcé, ou P2P forcé (sans serveur relais TURN)
+  var ROUTE_KEY = 'a2g-route', ICE_FULL = null;
+  function routePref() { try { var v = localStorage.getItem(ROUTE_KEY); return (v === 'relay' || v === 'p2p') ? v : 'auto'; } catch (e) { return 'auto'; } }
+  function applyRoute(m) {
+    if (!ICE_FULL) ICE_FULL = PEER_OPTS.config.iceServers;
+    var servers = m === 'p2p' ? ICE_FULL.filter(function (s) { return [].concat(s.urls).every(function (u) { return !/^turns?:/.test(String(u)); }); }) : ICE_FULL;
+    PEER_OPTS.config.iceServers = servers;
+    RTCCore.CONFIG.iceServers = servers;
+    RTCCore.CONFIG.iceTransportPolicy = m === 'relay' ? 'relay' : 'all';
+  }
+  function setRoute(m) {
+    if (!isHost) return;
+    if (openConns().length && !window.confirm(tr('m_route_confirm'))) { $('route-sel').value = routePref(); return; }
+    try { localStorage.setItem(ROUTE_KEY, m); } catch (e) {}
+    var id = roomId;
+    try { peer.destroy(); } catch (e) {}
+    peer = null;
+    startPeer(peerId(id), function () {});   // les amis se reconnectent d'eux-mêmes
+  }
   function startPeer(id, onOpen) { ICE_READY.then(function () { startPeerNow(id, onOpen); }); }
   function startPeerNow(id, onOpen) {
     if (typeof Peer === 'undefined') {
-      $('home-error').textContent = 'Impossible de charger la connexion directe. Vérifie ta connexion internet.';
+      $('home-error').textContent = tr('m_direct_load_fail');
       return;
     }
     var firstOpen = true;
-    PEER_OPTS.config.iceTransportPolicy = relayOnly ? 'relay' : 'all';   // après un échec : on passe par le relais
+    if (isHost) applyRoute(routePref()); else if (ICE_FULL) applyRoute('auto');
+    PEER_OPTS.config.iceTransportPolicy = (isHost ? routePref() === 'relay' : relayOnly) ? 'relay' : 'all';   // hôte : réglage choisi ; ami : relais après un échec
     peer = id ? new Peer(id, PEER_OPTS) : new Peer(PEER_OPTS);
     peer.on('open', function (pid) {
       if (firstOpen) { firstOpen = false; onOpen(pid); }
@@ -2534,7 +2557,7 @@
         if (isHost) return;                                   // un ami est parti : la salle reste ouverte, sans message
         if (joinedOnce) {                                   // déjà entré dans la salle : on réessaie, sans renvoyer à l'accueil
           lastUnavail = Date.now();
-        } else backHome("Aucune salle avec cet ID. Vérifie l'ID ou demande à ton ami de recréer la salle.");
+        } else backHome(tr('m_no_room'));
       }
       else if (e.type === 'unavailable-id' && isHost) {
         // cet ID est déjà utilisé : ancienne session pas encore libérée, ou autre appareil. On réessaie, puis on en tire un autre.
@@ -2545,11 +2568,11 @@
       }
       else {
         var MSG = {
-          'network': "Impossible de joindre le serveur de connexion. Vérifie ta connexion Internet.",
-          'server-error': "Le serveur de connexion ne répond pas. Réessaie dans un instant.",
-          'socket-error': "Le serveur de connexion ne répond pas. Réessaie dans un instant.",
-          'socket-closed': "Le serveur de connexion ne répond pas. Réessaie dans un instant.",
-          'browser-incompatible': "Ce navigateur ne permet pas la connexion. Essaie Chrome, Firefox ou Safari récent."
+          'network': tr('m_server_unreachable'),
+          'server-error': tr('m_server_slow'),
+          'socket-error': tr('m_server_slow'),
+          'socket-closed': tr('m_server_slow'),
+          'browser-incompatible': tr('m_browser_no_rtc')
         };
         $('home-error').textContent = MSG[e.type] || ('Erreur de connexion : ' + e.type);
         updateStatus();
@@ -2916,7 +2939,7 @@
     if (window.MutationObserver) new MutationObserver(function () { if (!vp.classList.contains('show') && vpMenuOpen) setOpen(false, true); }).observe(vp, { attributes: true, attributeFilter: ['class'] });
     renderQ();
   }
-  function qCur(t) { qUI.cur.textContent = t; qUI.btn.title = 'Qualité : ' + t; qUI.btn.setAttribute('aria-label', 'Qualité de lecture : ' + t); }
+  function qCur(t) { qUI.cur.textContent = t; qUI.btn.title = 'Qualité : ' + t; qUI.btn.setAttribute('aria-label', tr('u_playback_quality') + t); }
   function renderQ() {
     if (qUI) qUI.wrap.hidden = (roomMode === 'file');   // mode fichier complet : pas de menu de qualité
     if (!qUI) return;
@@ -2944,7 +2967,7 @@
     if (isHost) {
       var ps = openConns().filter(function (c) { return !c.dead; });
       if (ps.length) {
-        var t = document.createElement('div'); t.className = 'q-title q-sep'; t.textContent = 'Dans la salle'; qUI.list.appendChild(t);
+        var t = document.createElement('div'); t.className = 'q-title q-sep'; t.textContent = tr('rm_title'); qUI.list.appendChild(t);
         ps.forEach(function (c) {
           var r = document.createElement('div'); r.className = 'q-peer';
           var n = document.createElement('span'); n.className = 'q-pn'; n.textContent = c.peerName || 'Un ami';
@@ -3101,7 +3124,7 @@
       }
     }, function () {
       if (gen !== yt.gen) return;
-      addMsg('', "Impossible de charger YouTube. Vérifie ta connexion internet.", 'sys');
+      addMsg('', tr('m_yt_load_fail'), 'sys');
       stopYT(true);
     });
   }
@@ -3157,15 +3180,15 @@
       top.appendChild(ico); top.appendChild(t);
       var mid = document.createElement('div'); mid.className = 'yac-mid';
       var pb = document.createElement('button'); pb.type = 'button'; pb.className = 'yac-btn'; pb.id = 'yt-audio-play';
-      pb.setAttribute('aria-label', 'Lecture / pause');
+      pb.setAttribute('aria-label', tr('pb_play'));
       var PLAY = '<svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
       var PAUSE = '<svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
       pb.innerHTML = PLAY;
       pb.addEventListener('click', function () {                 // clic de la personne : la lecture est autorisée
-        if (!yt.player) { addMsg('', 'Le lecteur YouTube se charge…', 'sys'); return; }
+        if (!yt.player) { addMsg('', tr('m_yt_loading'), 'sys'); return; }
         var st = -1; try { st = yt.player.getPlayerState(); } catch (e) {}
         if (st === 1 || st === 3) { try { yt.player.pauseVideo(); } catch (e) {} pb.innerHTML = PLAY; }
-        else { try { yt.player.playVideo(); } catch (e) { addMsg('', 'Impossible de lancer la lecture.', 'sys'); } pb.innerHTML = PAUSE; }
+        else { try { yt.player.playVideo(); } catch (e) { addMsg('', tr('m_play_fail'), 'sys'); } pb.innerHTML = PAUSE; }
       });
       var ttl = document.createElement('div'); ttl.className = 'yac-title'; ttl.id = 'yac-title';
       try { ttl.textContent = yt.player.getVideoData().title || ''; } catch (e) {}
@@ -3194,7 +3217,7 @@
     try { if (yt.player) yt.player.destroy(); } catch (e) {}
     yt.player = null; ytPoll = null; clearTimeout(ytTapTimer);
     $('yt').textContent = ''; $('yt').hidden = true; $('tap').hidden = true;
-    if (!hasVideo) { setDrop(DROP0.t, DROP0.x, true); $('fname').textContent = "Aucune vidéo pour l'instant"; }
+    if (!hasVideo) { setDrop(DROP0.t, DROP0.x, true); $('fname').textContent = tr('r_nov'); }
   }
 
   // état envoyé par un ami : on s'aligne
@@ -3367,7 +3390,7 @@
     if (!embedSrc) return;
     embedSrc = null; embedLabel = '';
     $('yt').textContent = ''; $('yt').hidden = true; $('tap').hidden = true;
-    if (!quiet && !hasVideo) { setDrop(DROP0.t, DROP0.x, true); $('fname').textContent = "Aucune vidéo pour l'instant"; }
+    if (!quiet && !hasVideo) { setDrop(DROP0.t, DROP0.x, true); $('fname').textContent = tr('r_nov'); }
   }
 
   var selPf = '';
@@ -3447,7 +3470,7 @@
     if (!spot.active) return;
     spot.active = false; spot.ctrl = null;
     $('yt').textContent = ''; $('yt').hidden = true;
-    if (!quiet && !hasVideo) { setDrop(DROP0.t, DROP0.x, true); $('fname').textContent = "Aucune vidéo pour l'instant"; }
+    if (!quiet && !hasVideo) { setDrop(DROP0.t, DROP0.x, true); $('fname').textContent = tr('r_nov'); }
   }
   var PF_NAME = { youtube: 'YouTube', youtube_audio: 'YouTube (audio seul)', dailymotion: 'Dailymotion', facebook: 'Facebook', twitch: 'Twitch', kick: 'Kick', spotify: 'Spotify' };
   var PF_HINT = {
@@ -3530,7 +3553,7 @@
       var e = want === 'youtube' ? null : parseEmbed(raw);
       if (!e || (want && e.label !== PF_NAME[want])) {
         if (want === 'facebook' && /facebook\.com\/share\//.test(raw)) { $('yt-err').textContent = "Les liens « Partager » de Facebook ne marchent pas. Sur téléphone, ouvre ce lien dans Chrome ou Safari (pas dans l'appli Facebook) : il redirige vers la vraie adresse, que tu copies depuis la barre d'adresse (celle qui contient /reel/ ou /watch)."; return; }
-        $('yt-err').textContent = want ? "Ce lien n'est pas un lien " + PF_NAME[want] + '.' : 'Lien non reconnu. Colle un lien YouTube, Dailymotion, Facebook, Twitch ou Kick.';
+        $('yt-err').textContent = want ? "Ce lien n'est pas un lien " + PF_NAME[want] + '.' : tr('m_link_bad');
         return;
       }
       closeYtPanel(); $('yt-url').value = '';
@@ -3542,7 +3565,7 @@
     closeYtPanel(); $('yt-url').value = '';
     startYT(p.id, p.start, true, { playing: true, time: p.start || 0 }, audioOnly);   // « Lire » lance la lecture tout de suite
     broadcast({ t: 'yt', id: p.id, start: p.start, name: myName, audio: audioOnly });
-    addMsg('', "Vidéo YouTube ouverte. Appuie sur lecture : tout le monde sera synchronisé.", 'sys');
+    addMsg('', tr('m_yt_open'), 'sys');
   }
   $('btn-yt').addEventListener('click', openYtPanel);
   Array.prototype.forEach.call(document.querySelectorAll('[data-quick]'), function (b) {
@@ -3559,7 +3582,7 @@
     closeYtPanel(); stopYT(true);
     if (embedSrc) { stopEmbed(true); broadcast({ t: 'embedstop' }); }
     else broadcast({ t: 'ytstop', name: myName });
-    addMsg('', 'Vidéo YouTube arrêtée.', 'sys');
+    addMsg('', tr('m_yt_stopped'), 'sys');
   });
   $('ytmodal').addEventListener('click', function (e) { if (e.target === this) closeYtPanel(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('ytmodal').hidden) closeYtPanel(); });
@@ -3581,7 +3604,7 @@
     r.onload = function () {
       applySubs(String(r.result));
       broadcast({ t: 'subs', text: subsText });
-      addMsg('', 'Sous-titres chargés et partagés.', 'sys');
+      addMsg('', tr('m_subs_loaded'), 'sys');
     };
     r.readAsText(f);
   }
@@ -3683,10 +3706,10 @@
     // enterRoom() peut être appelé plusieurs fois pour la même salle (nouvelle tentative de connexion) : un seul message par salle
     var key = roomId + '|' + roomCode;
     if ($('msgs').querySelector('.rm-info[data-room="' + key + '"]')) return;
-    addMsg('', 'Tu as rejoint la salle. Voici l\'ID et le code :', 'sys');
+    addMsg('', tr('m_joined'), 'sys');
     var m = $('msgs').lastChild; if (!m) return;
     var info = document.createElement('div'); info.className = 'rm-info'; info.setAttribute('data-room', key);
-    [['ID', fmtId(roomId), "Copier l'ID"], ['Code', roomCode, 'Copier le code']].forEach(function (x) {
+    [['ID', fmtId(roomId), tr('pin_copy_id')], ['Code', roomCode, tr('pin_copy_code')]].forEach(function (x) {
       var r = document.createElement('div'); r.className = 'rm-info-row';
       var l = document.createElement('span'); l.textContent = x[0];
       var v = document.createElement('b'); v.textContent = x[1];
@@ -3786,13 +3809,13 @@
     setTimeout(updateScreenBtn, 0);
     startPeer(peerId(roomId), function () {
       enterRoom();
-      addMsg('', "Salle créée. Envoie l'ID " + fmtId(roomId) + ' et le code ' + roomCode + ' à ton ami.', 'sys');
+      addMsg('', tr('m_created_pre') + fmtId(roomId) + tr('m_created_mid') + roomCode + tr('m_created_end'), 'sys');
       // message d'accueil : ID et code en carte, avec un bouton de copie à côté de chacun
       (function () {
         var m = $('msgs').lastChild; if (!m) return;
-        m.textContent = "Salle créée. Envoie l'ID et le code à ton ami.";
+        m.textContent = tr('m_created_full');
         var info = document.createElement('div'); info.className = 'rm-info';
-        [['ID', fmtId(roomId), "Copier l'ID"], ['Code', roomCode, 'Copier le code']].forEach(function (x) {
+        [['ID', fmtId(roomId), tr('pin_copy_id')], ['Code', roomCode, tr('pin_copy_code')]].forEach(function (x) {
           var r = document.createElement('div'); r.className = 'rm-info-row';
           var l = document.createElement('span'); l.textContent = x[0];
           var v = document.createElement('b'); v.textContent = x[1];
@@ -3809,7 +3832,7 @@
     var fixed = $('fixed-code').checked;
     var typed = cleanCode($('fixed-val').value);
     $('fixed-val').value = typed;                  // le code affiché dans la case est celui de la salle : 6 caractères
-    if (typed.length !== 6) { $('home-error').textContent = 'Ton code doit faire 6 caractères (lettres et chiffres).'; $('fixed-val').focus(); return; }
+    if (typed.length !== 6) { $('home-error').textContent = tr('m_code_len'); $('fixed-val').focus(); return; }
     isHost = true; roomMode = savedMode(); roomFixed = fixed; devTries = 0;
     roomCode = typed;
     if (fixed) saveCode(roomCode);
@@ -3836,7 +3859,7 @@
           peer = null;
           joinRoom(id, code);
         } else {
-          sysOnce('join-fail', "Connexion impossible, même par le relais. Essaie en 4G, ou quitte puis rejoins la salle.", 60000);
+          sysOnce('join-fail', tr('m_relay_fail'), 60000);
         }
       }, 10000);
     });
@@ -3923,7 +3946,7 @@
     layout.classList.toggle('pfs', pseudoFs);
     vp.classList.toggle('is-cin', on); $('vp-cin').setAttribute('aria-pressed', on ? 'true' : 'false');
     applyRot();
-    if ($('btn-full')) $('btn-full').textContent = on ? 'Quitter le plein écran' : 'Plein écran';
+    if ($('btn-full')) $('btn-full').textContent = on ? tr('u_exit_fs') : tr('pb_fs');
     // le panneau taille/zoom est déplacé dans la scène en plein écran, puis remis à sa place
     var sb = $('sizebar'), fm = $('fsmenu');
     if (on && sb.parentNode !== fm) { fm.appendChild(sb); sb.classList.add('fs-panel'); }
@@ -3949,7 +3972,7 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && pseudoFs) { pseudoFs = false; syncFs(); } });
   function toggleChat() {
     var hide = layout.classList.toggle('nochat');
-    $('btn-chat').textContent = hide ? 'Afficher le chat' : 'Masquer le chat';
+    $('btn-chat').textContent = hide ? tr('u_show_chat') : tr('r_chat_hide');
   }
 
   /* ---------- taille de la zone de chat ---------- */
@@ -4087,9 +4110,9 @@
     if (busyNow) return;
     var n = readName(); if (!n) return;
     var id = cleanId($('room-id').value);
-    if (id.length !== 9) { $('home-error').textContent = "Entre l'ID de la salle (9 chiffres)."; $('room-id').focus(); return; }
+    if (id.length !== 9) { $('home-error').textContent = tr('m_enter_id'); $('room-id').focus(); return; }
     var code = cleanCode($('code').value);
-    if (code.length !== 6) { $('home-error').textContent = "Entre le code d'accès à 6 caractères."; $('code').focus(); return; }
+    if (code.length !== 6) { $('home-error').textContent = tr('m_enter_code'); $('code').focus(); return; }
     $('room-id').value = fmtId(id); $('code').value = code;
     myName = n; setBusy(true, 'join'); joinRoom(id, code);
   });
@@ -4163,11 +4186,11 @@
   $('qfile').addEventListener('change', function (e) { addToQueue(e.target.files); e.target.value = ''; });
   if ($('btn-sub')) $('btn-sub').addEventListener('click', function () { $('subfile').click(); });   // bouton Sous-titres retiré de la barre
   $('btn-sync').addEventListener('click', function () {
-    if (yt.active) { ytEmit(); addMsg('', 'Ta position a été envoyée à tout le monde.', 'sys'); return; }
+    if (yt.active) { ytEmit(); addMsg('', tr('m_pos_sent'), 'sys'); return; }
     if (!hasVideo) return;
     applyingUntil = 0;
     emit(true);
-    addMsg('', 'Ta position a été envoyée à tout le monde.', 'sys');
+    addMsg('', tr('m_pos_sent'), 'sys');
   });
   $('file').addEventListener('change', function (e) { loadFile(e.target.files[0]); e.target.value = ''; });
   $('subfile').addEventListener('change', function (e) { loadSubs(e.target.files[0]); e.target.value = ''; });
@@ -4196,8 +4219,8 @@
     // dans l'application Android, l'adresse interne n'est pas partageable : on copie seulement le code
     var inApp = location.hostname === 'appassets.androidplatform.net';
     var link = inApp ? fmtId(roomId) + ' ' + roomCode : location.href.split('#')[0] + '#' + roomId + '-' + roomCode, btn = $('btn-copy');
-    function ok(t) { btn.textContent = t; setTimeout(function () { btn.textContent = 'Copier le lien'; }, 1800); }
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(function () { ok(inApp ? 'Code copié' : 'Lien copié'); }, function () { ok('ID ' + fmtId(roomId) + ' · code ' + roomCode); });
+    function ok(t) { btn.textContent = t; setTimeout(function () { btn.textContent = tr('r_copy'); }, 1800); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(function () { ok(inApp ? tr('u_code_copied') : tr('u_link_copied')); }, function () { ok('ID ' + fmtId(roomId) + ' · code ' + roomCode); });
     else ok('ID ' + fmtId(roomId) + ' · code ' + roomCode);
   });
 
@@ -4282,8 +4305,8 @@
   $('photo').addEventListener('change', function (e) {
     var f = e.target.files[0]; e.target.value = '';
     if (!f || !/^image\//.test(f.type)) return;
-    if (!isHost && !openConns().length) { addMsg('', "Tu n'es pas connecté au salon : photo non envoyée.", 'sys'); return; }
-    addMsg('', 'Envoi de la photo…', 'sys');
+    if (!isHost && !openConns().length) { addMsg('', tr('m_not_connected_photo'), 'sys'); return; }
+    addMsg('', tr('m_photo_sending'), 'sys');
     var sendingEl = $('msgs').lastElementChild;
     var clearSending = function () {                 // le message « Envoi… » s'efface en fondu
       var el = sendingEl; sendingEl = null;
@@ -4293,7 +4316,7 @@
     };
     compressPhoto(f, function (data) {
       clearSending();
-      if (!data) { addMsg('', 'Photo non envoyée : format non pris en charge ou image trop lourde.', 'sys'); return; }
+      if (!data) { addMsg('', tr('m_photo_bad'), 'sys'); return; }
       var mid = myCid + '-' + (++msgSeq) + '-' + Date.now().toString(36);
       seenMids[mid] = 1;
       var imgTs = Date.now();
@@ -4396,7 +4419,7 @@
      Le service de comptes (Firebase) est chargé à part ; il annonce l'utilisateur par l'événement « a2g-user ».
      Connecté : le prénom vient du compte, et l'ID de salle est calculé à partir du compte (le même sur tous les appareils). */
   /* ---------- langue de l'accueil et nom affiché ---------- */
-  var I18N = {"fr": {"lede": "Regardez une vidéo à deux, en même temps, même à distance. Choisissez une vidéo publique (YouTube, Dailymotion, Twitch, Kick, Facebook) ou un fichier que vous possédez : la lecture, la pause et la position sont synchronisées, avec un chat à côté. Les fichiers passent directement entre vous, sans être stockés sur nos serveurs.", "name": "Ton pseudo", "theme": "🎨 Thème", "login": "Se connecter", "signup": "Créer un compte", "logout": "Se déconnecter", "f1": "Regarder ensemble des vidéos Dailymotion, YouTube, Twitch, Kick et Facebook", "f2": "Partage de fichier vidéo en direct", "f3": "Lecture, pause et avance synchronisées", "f4": "Chat, émojis et photos pendant le film", "f5": "Thème et fond d'écran partagés", "f6": "Sans serveur : le fichier passe directement entre vous", "create_h": "Créer une salle", "id_label": "Ton ID de salle", "devnote": "Fixe sur cet appareil. Ton ami a besoin de cet ID et du code ci-dessous.", "fixed_chk": "Garder toujours le même code", "fixed_lbl": "Ton code (6 lettres ou chiffres, modifiable)", "random": "Aléatoire", "create_btn": "Créer la salle", "join_h": "Rejoindre une salle", "join_id_lbl": "ID de la salle (9 chiffres)", "join_code_lbl": "Code d'accès (6 caractères)", "join_btn": "Rejoindre", "f_about": "À propos", "f_privacy": "Confidentialité", "f_terms": "Conditions", "f_contact": "Contact", "consent": "Ce site utilise des cookies et le stockage de ton navigateur pour fonctionner (préférences, session de salle). Si des publicités sont affichées, Google peut aussi utiliser des cookies pour les personnaliser.", "learn": "En savoir plus", "consent_ok": "J'ai compris", "err_name": "Choisis ton pseudo avant d'entrer dans la salle.", "au_home": "Accueil", "au_login_title": "Connectez-vous à votre compte", "au_signup_title": "Créez votre compte", "au_email": "E-mail", "au_pass": "Mot de passe", "au_show": "Afficher", "au_forgot": "Mot de passe oublié ?", "au_login_btn": "Connexion", "au_google": "Continuer avec Google", "au_to_signup": "Pas de compte ? Créez-en un", "au_have": "Vous avez déjà un compte ?", "au_login_link": "Connectez-vous !", "au_first": "Prénom", "au_last": "Nom", "au_pass_hint": "6 caractères minimum", "au_create": "Créer mon compte", "note": "Dans la salle, celui qui possède la vidéo la choisit. Pour un MP4, l'autre peut lancer la lecture après quelques secondes. Pour les autres formats, il faut attendre la fin du transfert. Gardez l'onglet ouvert.", "inv_pre": "Tu es invité dans la salle", "inv_own": "Créer ma propre salle", "legal_close": "Fermer", "r_copy": "Copier le lien", "r_wait": "En attente d'un ami…", "r_leave": "Quitter", "r_drop": "Il sera envoyé à ton ami, qui pourra le regarder pendant la réception. Si c'est lui qui l'a, attends qu'il le choisisse.", "r_pick": "Choisir un fichier vidéo", "r_ytdrop": "▶ Lire depuis une plateforme", "r_qtitle": "File d'attente", "r_qadd": "Ajouter des vidéos", "r_qclear": "Vider", "r_close": "Fermer", "r_tap": "Appuie pour lancer la lecture", "r_size": "Taille", "r_chat_hide": "Masquer le chat", "r_nov": "Aucune vidéo pour l'instant", "r_sync": "Synchroniser", "r_sync_tt": "Envoie ta position à tout le monde", "r_change": "Envoyer une vidéo", "r_yt": "▶ Lecture depuis plateformes", "r_theme": "🎨 Thème", "r_sub": "Sous-titres", "r_full": "Plein écran", "r_fit_contain": "Ajuster (tout voir)", "r_fit_cover": "Remplir (rogne les bords)", "r_fit_fill": "Étirer", "r_zoom": "Zoom", "r_chat": "Chat", "r_small": "Petit", "r_medium": "Moyen", "r_large": "Grand", "r_xlarge": "Très grand", "r_msg_ph": "Écrire un message…", "r_send": "Envoyer", "r_yt_title": "Lecture depuis plateformes", "r_choose_pf": "Choisis la plateforme", "r_back_pf": "← Autres plateformes", "r_go": "Lire pour tous", "r_stop": "Arrêter la lecture", "r_ytmsg": "YouTube : lecture, pause et avance sont synchronisées entre vous.", "r_url": "Lien de la vidéo", "scr_start": "🖥 Partager l'écran", "scr_stop": "⏹ Arrêter le partage", "scr_on": "Tu partages ton écran avec ton ami.", "scr_off": "Partage d'écran arrêté.", "scr_refused": "Partage d'écran annulé.", "scr_nosupport": "Le partage d'écran marche seulement sur ordinateur.", "src_file": "Fichier vidéo", "drop_title": "Choisis ta source", "r_url_spot": "Lien Spotify (titre, album ou playlist)", "pin_copy_id": "Copier l'ID", "pin_copy_code": "Copier le code", "sp_login": "Se connecter à Spotify", "sp_logged": "Connecté à Spotify : ", "sp_noid": "Connexion Spotify pas encore configurée.", "sp_fail": "La connexion Spotify a échoué. Réessaie.", "scr_label": "Partager l'écran", "scr_stop2": "Arrêter le partage", "sp_addr": "Adresse envoyée à Spotify : ", "sp_connecting": "Connexion en cours…", "sp_opened": "Spotify ouvert.", "sp_bad_link": "Ce lien n'est pas un lien Spotify (titre, album, playlist ou épisode).", "sp_logged_in": "Connecté à Spotify : ", "pf_yt_audio": "YouTube audio seul", "yt_audio_t": "Mode audio seul", "yt_audio_s": "La vidéo est masquée. Le son continue.", "yt_audio_play": "▶ Lire", "yt_audio_pause": "⏸ Pause", "yt_audio_change": "Choisir une autre vidéo ou playlist", "yt_audio_opt": "Audio seul (masquer la vidéo)", "multi_label": "Multi-vidéo", "multi_title": "Multi-vidéo (YouTube ou Twitch)", "multi_top": "Vidéo du haut (lien)", "multi_bottom": "Vidéo du bas (lien)", "multi_go": "Lancer", "multi_cancel": "Annuler", "multi_bad": "Les deux liens doivent être YouTube ou les deux Twitch, et valides.", "multi_opened": "Multi-vidéo ouverte. Les deux vidéos sont synchronisées.", "multi_fit_all": "Tout voir", "multi_fit_fill": "Remplir l'écran", "multi_manual": "La vidéo du bas ne démarre pas toute seule : appuie sur son bouton lecture.", "mv_stuck": "Une des deux vidéos ne répond pas. Clique une fois dedans pour l'activer.", "how_h": "Comment ça marche", "how_1": "Crée une salle, ou rejoins celle de ton ami avec son ID et son code.", "how_2": "Choisis une vidéo : un lien YouTube, Dailymotion, Twitch, Kick ou Facebook, ou un fichier de ton appareil.", "how_3": "Regardez ensemble : lecture, pause et position restent synchronisées, et vous pouvez discuter dans le chat.", "how_4": "Un compte n'est pas obligatoire.", "q_link_ph": "Lien YouTube, Dailymotion, Twitch, Kick ou Facebook", "q_link_add": "Ajouter le lien", "hist_h": "Salles récentes", "src_games": "Jeux", "lconf_q": "Quitter la salle ?", "lconf_yes": "Oui", "lconf_no": "Non", "leave_wait": "Déconnexion…", "conn_wait": "Connexion…", "src_shorts": "Shorts", "shorts_loading": "Chargement des Shorts…", "shorts_empty": "Aucun Short trouvé dans tes abonnements.", "shorts_err": "Impossible de charger les Shorts. Connecte-toi avec Google et réessaie.", "shorts_host": "Seul l'hôte choisit les Shorts.", "prof_email": "E-mail", "prof_method": "Connexion par", "prof_mail": "E-mail", "prof_photo": "Photo", "prof_photo_google": "Google", "prof_photo_own": "Personnalisée", "prof_created": "Compte créé le", "prof_reset_sent": "E-mail de réinitialisation envoyé.", "prof_reset_err": "Impossible d'envoyer l'e-mail. Vérifie l'adresse et réessaie.", "prof_theme_h": "Thème", "prof_theme_open": "Choisir un thème", "prof_theme_save": "Enregistrer mon thème", "prof_theme_ok": "Thème enregistré sur ton compte.", "prof_theme_err": "Impossible d'enregistrer le thème.", "prof_signin_first": "Connecte-toi pour enregistrer ton thème.", "r_cinema": "Mode cinéma", "r_cinema_off": "Quitter le mode cinéma", "conn_1": "Connexion au serveur…", "conn_2": "Connexion sécurisée…", "conn_3": "Connexion à la salle…", "create_wait": "Création de la salle…", "conn_done": "Connexion établie…", "pl_title": "Playlist", "q_empty": "Aucune vidéo en attente. Ajoute-en : elles seront lues automatiquement l'une après l'autre.", "q_play": "Lire maintenant", "q_up": "Monter", "q_down": "Descendre", "q_remove": "Retirer", "q_link_tag": "lien", "q_bad_link": "Ce lien n'est pas reconnu. Colle un lien YouTube, Dailymotion, Twitch, Kick ou Facebook.", "yt_bad": "Lien YouTube invalide.", "yt_unplayable": "Cette vidéo ne peut pas être lue par le lecteur.", "yt_gone": "Vidéo introuvable ou privée.", "yt_noembed": "Le propriétaire de cette vidéo interdit sa lecture sur d'autres sites.", "yt_generic": "Erreur YouTube", "tw_recent": "Récemment regardés", "pl_stop": "Stop", "pl_clear": "Clear", "pb_sync": "Sync", "pb_synced": "Synchro", "pb_restart": "Revenir au début", "pb_play": "Lecture / pause", "rm_title": "Dans la salle", "rm_live": "En direct", "rm_people": "Personnes", "rm_chat": "Chat", "rm_you": "toi", "rm_creator": "Créateur de la salle", "rm_guest": "Invité", "rm_host": "Hôte", "pb_cinema": "Mode cinéma", "pb_fs": "Plein écran", "x_send": "Envoi de la vidéo à ", "x_recv": "Réception de la vidéo", "x_wait": "Connexion à la vidéo de ton ami…", "x_mbs": "Mo/s", "x_kbs": "Ko/s"}, "en": {"lede": "Watch a video together, at the same time, even from a distance. Choose a public video (YouTube, Dailymotion, Twitch, Kick, Facebook) or a file you own: play, pause and position are synced, with a chat on the side. Files go directly between you, without being stored on our servers.", "name": "Your nickname", "theme": "🎨 Theme", "login": "Log in", "signup": "Create account", "logout": "Log out", "f1": "Watch Dailymotion, YouTube, Twitch, Kick and Facebook videos together", "f2": "Live video file sharing", "f3": "Synced play, pause and seek", "f4": "Chat, emojis and photos during the movie", "f5": "Shared theme and wallpaper", "f6": "No server: the file goes directly between you", "create_h": "Create a room", "id_label": "Your room ID", "devnote": "Fixed to this device. Your friend needs this ID and the code below.", "fixed_chk": "Always keep the same code", "fixed_lbl": "Your code (6 letters or digits, editable)", "random": "Random", "create_btn": "Create room", "join_h": "Join a room", "join_id_lbl": "Room ID (9 digits)", "join_code_lbl": "Access code (6 characters)", "join_btn": "Join", "f_about": "About", "f_privacy": "Privacy", "f_terms": "Terms", "f_contact": "Contact", "consent": "This site uses cookies and your browser storage to work (preferences, room session). If ads are shown, Google may also use cookies to personalize them.", "learn": "Learn more", "consent_ok": "Got it", "err_name": "Choose your nickname before entering the room.", "au_home": "Home", "au_login_title": "Log in to your account", "au_signup_title": "Create your account", "au_email": "Email", "au_pass": "Password", "au_show": "Show", "au_forgot": "Forgot password?", "au_login_btn": "Log in", "au_google": "Continue with Google", "au_to_signup": "No account? Create one", "au_have": "Already have an account?", "au_login_link": "Log in!", "au_first": "First name", "au_last": "Last name", "au_pass_hint": "At least 6 characters", "au_create": "Create my account", "note": "In the room, whoever has the video chooses it. For an MP4, the other can start playback after a few seconds. For other formats, you have to wait until the transfer finishes. Keep the tab open.", "inv_pre": "You are invited to room", "inv_own": "Create my own room", "legal_close": "Close", "r_copy": "Copy link", "r_wait": "Waiting for a friend…", "r_leave": "Leave", "r_drop": "It will be sent to your friend, who can watch it while it arrives. If they have it, wait for them to choose it.", "r_pick": "Choose a video file", "r_ytdrop": "▶ Play from a platform", "r_qtitle": "Queue", "r_qadd": "Add videos", "r_qclear": "Clear", "r_close": "Close", "r_tap": "Tap to start playback", "r_size": "Size", "r_chat_hide": "Hide chat", "r_nov": "No video yet", "r_sync": "Sync", "r_sync_tt": "Send your position to everyone", "r_change": "Send a video", "r_yt": "▶ Play from platforms", "r_theme": "🎨 Theme", "r_sub": "Subtitles", "r_full": "Fullscreen", "r_fit_contain": "Fit (show all)", "r_fit_cover": "Fill (crop edges)", "r_fit_fill": "Stretch", "r_zoom": "Zoom", "r_chat": "Chat", "r_small": "Small", "r_medium": "Medium", "r_large": "Large", "r_xlarge": "Extra large", "r_msg_ph": "Write a message…", "r_send": "Send", "r_yt_title": "Play from platforms", "r_choose_pf": "Choose the platform", "r_back_pf": "← Other platforms", "r_go": "Play for everyone", "r_stop": "Stop playback", "r_ytmsg": "YouTube: play, pause and seek are synced between you.", "r_url": "Video link", "scr_start": "🖥 Share screen", "scr_stop": "⏹ Stop sharing", "scr_on": "You are sharing your screen with your friend.", "scr_off": "Screen sharing stopped.", "scr_refused": "Screen sharing cancelled.", "scr_nosupport": "Screen sharing only works on a computer.", "src_file": "Video file", "drop_title": "Choose your source", "r_url_spot": "Spotify link (track, album or playlist)", "pin_copy_id": "Copy ID", "pin_copy_code": "Copy code", "sp_login": "Log in to Spotify", "sp_logged": "Logged in to Spotify: ", "sp_noid": "Spotify login is not configured yet.", "sp_fail": "Spotify login failed. Try again.", "scr_label": "Share screen", "scr_stop2": "Stop sharing", "sp_addr": "Address sent to Spotify: ", "sp_connecting": "Connecting…", "sp_opened": "Spotify opened.", "sp_bad_link": "This is not a Spotify link (track, album, playlist or episode).", "sp_logged_in": "Logged in to Spotify: ", "pf_yt_audio": "YouTube audio only", "yt_audio_t": "Audio-only mode", "yt_audio_s": "The video is hidden. The sound keeps playing.", "yt_audio_play": "▶ Play", "yt_audio_pause": "⏸ Pause", "yt_audio_change": "Choose another video or playlist", "yt_audio_opt": "Audio only (hide the video)", "multi_label": "Multi-video", "multi_title": "Multi-video (YouTube or Twitch)", "multi_top": "Top video (link)", "multi_bottom": "Bottom video (link)", "multi_go": "Start", "multi_cancel": "Cancel", "multi_bad": "Both links must be YouTube, or both Twitch, and valid.", "multi_opened": "Multi-video opened. Both videos are synced.", "multi_fit_all": "Show all", "multi_fit_fill": "Fill screen", "multi_manual": "The bottom video did not start by itself: press its play button.", "mv_stuck": "One of the two videos is not responding. Click inside it once to activate it.", "how_h": "How it works", "how_1": "Create a room, or join your friend's room with their ID and code.", "how_2": "Pick a video: a YouTube, Dailymotion, Twitch, Kick or Facebook link, or a file from your device.", "how_3": "Watch together: play, pause and position stay in sync, and you can chat as you watch.", "how_4": "An account is optional.", "q_link_ph": "YouTube, Dailymotion, Twitch, Kick or Facebook link", "q_link_add": "Add link", "hist_h": "Recent rooms", "src_games": "Games", "lconf_q": "Leave the room?", "lconf_yes": "Yes", "lconf_no": "No", "leave_wait": "Signing out…", "conn_wait": "Connecting…", "src_shorts": "Shorts", "shorts_loading": "Loading Shorts…", "shorts_empty": "No Shorts found in your subscriptions.", "shorts_err": "Could not load Shorts. Sign in with Google and try again.", "shorts_host": "Only the host picks Shorts.", "prof_email": "E-mail", "prof_method": "Signed in with", "prof_mail": "E-mail", "prof_photo": "Photo", "prof_photo_google": "Google", "prof_photo_own": "Custom", "prof_created": "Account created on", "prof_reset_sent": "Password reset e-mail sent.", "prof_reset_err": "Could not send the e-mail. Check the address and try again.", "prof_theme_h": "Theme", "prof_theme_open": "Choose a theme", "prof_theme_save": "Save my theme", "prof_theme_ok": "Theme saved to your account.", "prof_theme_err": "Could not save the theme.", "prof_signin_first": "Sign in to save your theme.", "r_cinema": "Cinema mode", "r_cinema_off": "Exit cinema mode", "conn_1": "Connecting to server…", "conn_2": "Secure connection…", "conn_3": "Connecting to the room…", "create_wait": "Creating the room…", "conn_done": "Connection established…", "pl_title": "Playlist", "q_empty": "No video waiting. Add some: they will play automatically one after another.", "q_play": "Play now", "q_up": "Move up", "q_down": "Move down", "q_remove": "Remove", "q_link_tag": "link", "q_bad_link": "This link isn't recognised. Paste a YouTube, Dailymotion, Twitch, Kick or Facebook link.", "yt_bad": "Invalid YouTube link.", "yt_unplayable": "This video can't be played by the player.", "yt_gone": "Video not found or private.", "yt_noembed": "The owner doesn't allow this video to play on other sites.", "yt_generic": "YouTube error", "tw_recent": "Recently watched", "pl_stop": "Stop", "pl_clear": "Clear", "pb_sync": "Sync", "pb_synced": "Synced", "pb_restart": "Back to start", "pb_play": "Play / pause", "rm_title": "In the room", "rm_live": "Live", "rm_people": "People", "rm_chat": "Chat", "rm_you": "you", "rm_creator": "Room creator", "rm_guest": "Guest", "rm_host": "Host", "pb_cinema": "Cinema mode", "pb_fs": "Full screen", "x_send": "Sending video to ", "x_recv": "Receiving video", "x_wait": "Connecting to your friend's video…", "x_mbs": "MB/s", "x_kbs": "KB/s"}, "ar": {"lede": "شاهدوا فيديو معاً في نفس الوقت، حتى من مسافات بعيدة. اختاروا فيديو عاماً (YouTube وDailymotion وTwitch وKick وFacebook) أو ملفاً تملكونه: التشغيل والإيقاف والموضع متزامنة، مع دردشة جانبية. تنتقل الملفات مباشرة بينكم دون تخزينها على خوادمنا.", "name": "اسمك المستعار", "theme": "🎨 المظهر", "login": "تسجيل الدخول", "signup": "إنشاء حساب", "logout": "تسجيل الخروج", "f1": "شاهدوا فيديوهات Dailymotion وYouTube وTwitch وKick وFacebook معاً", "f2": "مشاركة ملف الفيديو مباشرة", "f3": "تزامن التشغيل والإيقاف والتقديم", "f4": "دردشة وإيموجي وصور أثناء الفيلم", "f5": "مظهر وخلفية مشتركان", "f6": "بدون خادم: الملف ينتقل مباشرة بينكم", "create_h": "إنشاء غرفة", "id_label": "معرّف غرفتك", "devnote": "ثابت على هذا الجهاز. يحتاج صديقك إلى هذا المعرّف والرمز أدناه.", "fixed_chk": "الاحتفاظ دائماً بالرمز نفسه", "fixed_lbl": "رمزك (6 أحرف أو أرقام، قابل للتعديل)", "random": "عشوائي", "create_btn": "إنشاء الغرفة", "join_h": "الانضمام إلى غرفة", "join_id_lbl": "معرّف الغرفة (9 أرقام)", "join_code_lbl": "رمز الدخول (6 أحرف)", "join_btn": "انضمام", "f_about": "حول الموقع", "f_privacy": "الخصوصية", "f_terms": "الشروط", "f_contact": "اتصل بنا", "consent": "يستخدم هذا الموقع ملفات تعريف الارتباط وتخزين المتصفح ليعمل (التفضيلات، جلسة الغرفة). وإذا ظهرت إعلانات، فقد تستخدم Google ملفات تعريف الارتباط لتخصيصها.", "learn": "اعرف المزيد", "consent_ok": "فهمت", "err_name": "اختر اسمك المستعار قبل الدخول إلى الغرفة.", "au_home": "الرئيسية", "au_login_title": "سجّل الدخول إلى حسابك", "au_signup_title": "أنشئ حسابك", "au_email": "البريد الإلكتروني", "au_pass": "كلمة المرور", "au_show": "إظهار", "au_forgot": "نسيت كلمة المرور؟", "au_login_btn": "تسجيل الدخول", "au_google": "المتابعة باستخدام Google", "au_to_signup": "ليس لديك حساب؟ أنشئ حساباً", "au_have": "لديك حساب بالفعل؟", "au_login_link": "سجّل الدخول!", "au_first": "الاسم الأول", "au_last": "اسم العائلة", "au_pass_hint": "6 أحرف على الأقل", "au_create": "إنشاء حسابي", "note": "داخل الغرفة، من يملك الفيديو هو من يختاره. بالنسبة لملفات MP4 يمكن للطرف الآخر بدء التشغيل بعد ثوانٍ قليلة. أما الصيغ الأخرى فيجب انتظار انتهاء النقل. أبقِ الصفحة مفتوحة.", "inv_pre": "أنت مدعو إلى الغرفة", "inv_own": "أنشئ غرفتي الخاصة", "legal_close": "إغلاق", "r_copy": "نسخ الرابط", "r_wait": "بانتظار صديق…", "r_leave": "مغادرة", "r_drop": "سيُرسل إلى صديقك، الذي يمكنه مشاهدته أثناء الاستقبال. إذا كان هو من يملكه، فانتظر أن يختاره.", "r_pick": "اختر ملف فيديو", "r_ytdrop": "▶ التشغيل من منصة", "r_qtitle": "قائمة الانتظار", "r_qadd": "إضافة فيديوهات", "r_qclear": "تفريغ", "r_close": "إغلاق", "r_tap": "اضغط لبدء التشغيل", "r_size": "الحجم", "r_chat_hide": "إخفاء الدردشة", "r_nov": "لا يوجد فيديو بعد", "r_sync": "مزامنة", "r_sync_tt": "أرسل موضعك للجميع", "r_change": "إرسال فيديو", "r_yt": "▶ التشغيل من المنصات", "r_theme": "🎨 المظهر", "r_sub": "الترجمة", "r_full": "ملء الشاشة", "r_fit_contain": "ملاءمة (عرض الكل)", "r_fit_cover": "ملء (قص الحواف)", "r_fit_fill": "تمديد", "r_zoom": "تكبير", "r_chat": "الدردشة", "r_small": "صغير", "r_medium": "متوسط", "r_large": "كبير", "r_xlarge": "كبير جداً", "r_msg_ph": "اكتب رسالة…", "r_send": "إرسال", "r_yt_title": "التشغيل من المنصات", "r_choose_pf": "اختر المنصة", "r_back_pf": "منصات أخرى →", "r_go": "تشغيل للجميع", "r_stop": "إيقاف التشغيل", "r_ytmsg": "يوتيوب: التشغيل والإيقاف والتقديم متزامنة بينكم.", "r_url": "رابط الفيديو", "scr_start": "🖥 مشاركة الشاشة", "scr_stop": "⏹ إيقاف المشاركة", "scr_on": "أنت تشارك شاشتك مع صديقك.", "scr_off": "تم إيقاف مشاركة الشاشة.", "scr_refused": "تم إلغاء مشاركة الشاشة.", "scr_nosupport": "مشاركة الشاشة متاحة فقط على الحاسوب.", "src_file": "ملف فيديو", "drop_title": "اختر مصدر الفيديو", "r_url_spot": "رابط Spotify (مقطع أو ألبوم أو قائمة)", "pin_copy_id": "نسخ المعرّف", "pin_copy_code": "نسخ الرمز", "sp_login": "تسجيل الدخول إلى Spotify", "sp_logged": "متصل بـ Spotify: ", "sp_noid": "تسجيل الدخول إلى Spotify غير مُعد بعد.", "sp_fail": "فشل تسجيل الدخول إلى Spotify. حاول مرة أخرى.", "scr_label": "مشاركة الشاشة", "scr_stop2": "إيقاف المشاركة", "sp_addr": "العنوان المُرسل إلى Spotify: ", "sp_connecting": "جارٍ الاتصال…", "sp_opened": "تم فتح Spotify.", "sp_bad_link": "هذا ليس رابط Spotify (مقطع أو ألبوم أو قائمة أو حلقة).", "sp_logged_in": "متصل بـ Spotify: ", "pf_yt_audio": "YouTube صوت فقط", "yt_audio_t": "وضع الصوت فقط", "yt_audio_s": "الفيديو مخفي والصوت مستمر.", "yt_audio_play": "▶ تشغيل", "yt_audio_pause": "⏸ إيقاف مؤقت", "yt_audio_change": "اختيار فيديو أو قائمة أخرى", "yt_audio_opt": "صوت فقط (إخفاء الفيديو)", "multi_label": "فيديو متعدد", "multi_title": "فيديو متعدد (YouTube أو Twitch)", "multi_top": "الفيديو العلوي (رابط)", "multi_bottom": "الفيديو السفلي (رابط)", "multi_go": "ابدأ", "multi_cancel": "إلغاء", "multi_bad": "يجب أن يكون الرابطان من YouTube معاً أو من Twitch معاً، وصالحين.", "multi_opened": "تم فتح الفيديو المتعدد. الفيديوهان متزامنان.", "multi_fit_all": "عرض الكل", "multi_fit_fill": "ملء الشاشة", "multi_manual": "لم يبدأ الفيديو السفلي تلقائياً: اضغط على زر التشغيل الخاص به.", "mv_stuck": "إحدى الفيديوهين لا تستجيب. اضغط داخلها مرة واحدة لتفعيلها.", "how_h": "كيف يعمل", "how_1": "أنشئ غرفة، أو انضم إلى غرفة صديقك بمعرّفها ورمزها.", "how_2": "اختر فيديو: رابطاً من YouTube أو Dailymotion أو Twitch أو Kick أو Facebook، أو ملفاً من جهازك.", "how_3": "شاهدا معاً: التشغيل والإيقاف والموضع تبقى متزامنة، ويمكنكما الدردشة أثناء المشاهدة.", "how_4": "الحساب اختياري.", "q_link_ph": "رابط YouTube أو Dailymotion أو Twitch أو Kick أو Facebook", "q_link_add": "أضف الرابط", "hist_h": "الغرف الأخيرة", "src_games": "الألعاب", "lconf_q": "هل تريد مغادرة الغرفة؟", "lconf_yes": "نعم", "lconf_no": "لا", "leave_wait": "جارٍ تسجيل الخروج…", "conn_wait": "جارٍ الاتصال…", "src_shorts": "شورتس", "shorts_loading": "جارٍ تحميل الشورتس…", "shorts_empty": "لم يُعثر على شورتس في اشتراكاتك.", "shorts_err": "تعذّر تحميل الشورتس. سجّل الدخول بحساب Google وحاول مجددًا.", "shorts_host": "المضيف وحده يختار الشورتس.", "prof_email": "البريد الإلكتروني", "prof_method": "تسجيل الدخول عبر", "prof_mail": "البريد الإلكتروني", "prof_photo": "الصورة", "prof_photo_google": "Google", "prof_photo_own": "مخصّصة", "prof_created": "أُنشئ الحساب في", "prof_reset_sent": "تم إرسال بريد إعادة تعيين كلمة المرور.", "prof_reset_err": "تعذّر إرسال البريد. تحقق من العنوان وحاول مجددًا.", "prof_theme_h": "المظهر", "prof_theme_open": "اختر مظهراً", "prof_theme_save": "احفظ مظهري", "prof_theme_ok": "تم حفظ المظهر في حسابك.", "prof_theme_err": "تعذّر حفظ المظهر.", "prof_signin_first": "سجّل الدخول لحفظ مظهرك.", "r_cinema": "وضع السينما", "r_cinema_off": "الخروج من وضع السينما", "conn_1": "جارٍ الاتصال بالخادم…", "conn_2": "اتصال آمن…", "conn_3": "جارٍ الاتصال بالغرفة…", "create_wait": "جارٍ إنشاء الغرفة…", "conn_done": "تم الاتصال…", "pl_title": "قائمة التشغيل", "q_empty": "لا توجد فيديوهات في الانتظار. أضف بعضها: ستُشغَّل تلقائياً واحداً بعد الآخر.", "q_play": "تشغيل الآن", "q_up": "تحريك للأعلى", "q_down": "تحريك للأسفل", "q_remove": "إزالة", "q_link_tag": "رابط", "q_bad_link": "هذا الرابط غير معروف. ألصق رابط YouTube أو Dailymotion أو Twitch أو Kick أو Facebook.", "yt_bad": "رابط YouTube غير صالح.", "yt_unplayable": "لا يمكن تشغيل هذا الفيديو في المشغّل.", "yt_gone": "الفيديو غير موجود أو خاص.", "yt_noembed": "صاحب الفيديو يمنع تشغيله على مواقع أخرى.", "yt_generic": "خطأ في YouTube", "tw_recent": "شوهد مؤخراً", "pl_stop": "إيقاف", "pl_clear": "مسح", "pb_sync": "مزامنة", "pb_synced": "تمت المزامنة", "pb_restart": "العودة إلى البداية", "pb_play": "تشغيل / إيقاف", "rm_title": "في الغرفة", "rm_live": "مباشر", "rm_people": "الأشخاص", "rm_chat": "الدردشة", "rm_you": "أنت", "rm_creator": "منشئ الغرفة", "rm_guest": "ضيف", "rm_host": "المضيف", "pb_cinema": "وضع السينما", "pb_fs": "ملء الشاشة", "x_send": "جارٍ إرسال الفيديو إلى ", "x_recv": "جارٍ استلام الفيديو", "x_wait": "جارٍ الاتصال بفيديو صديقك…", "x_mbs": "م.ب/ث", "x_kbs": "ك.ب/ث"}};
+  var I18N = {"fr": {"lede": "Regarde une vidéo à deux, en même temps, même à distance. Choisis une vidéo publique (YouTube, Dailymotion, Twitch, Kick, Facebook) ou un fichier que tu possèdes : la lecture, la pause et la position sont synchronisées, avec un chat à côté. Les fichiers passent directement entre vous, sans être stockés sur nos serveurs.", "name": "Ton pseudo", "theme": "🎨 Thème", "login": "Se connecter", "signup": "Créer un compte", "logout": "Se déconnecter", "f1": "Regarder ensemble des vidéos Dailymotion, YouTube, Twitch, Kick et Facebook", "f2": "Partage de fichier vidéo en direct", "f3": "Lecture, pause et avance synchronisées", "f4": "Chat, émojis et photos pendant le film", "f5": "Thème et fond d'écran partagés", "f6": "Sans serveur : le fichier passe directement entre vous", "create_h": "Créer une salle", "id_label": "Ton ID de salle", "devnote": "Fixe sur cet appareil. Ton ami a besoin de cet ID et du code ci-dessous.", "fixed_chk": "Garder toujours le même code", "fixed_lbl": "Ton code (6 lettres ou chiffres, modifiable)", "random": "Aléatoire", "create_btn": "Créer la salle", "join_h": "Rejoindre une salle", "join_id_lbl": "ID de la salle (9 chiffres)", "join_code_lbl": "Code d'accès (6 caractères)", "join_btn": "Rejoindre", "f_about": "À propos", "f_privacy": "Confidentialité", "f_terms": "Conditions", "f_contact": "Contact", "consent": "Ce site utilise des cookies et le stockage de ton navigateur pour fonctionner (préférences, session de salle). Si des publicités sont affichées, Google peut aussi utiliser des cookies pour les personnaliser.", "learn": "En savoir plus", "consent_ok": "J'ai compris", "err_name": "Choisis ton pseudo avant d'entrer dans la salle.", "au_home": "Accueil", "au_login_title": "Connecte-toi à ton compte", "au_signup_title": "Crée ton compte", "au_email": "E-mail", "au_pass": "Mot de passe", "au_show": "Afficher", "au_forgot": "Mot de passe oublié ?", "au_login_btn": "Connexion", "au_google": "Continuer avec Google", "au_to_signup": "Pas de compte ? Crée-en un", "au_have": "Tu as déjà un compte ?", "au_login_link": "Connecte-toi !", "au_first": "Prénom", "au_last": "Nom", "au_pass_hint": "6 caractères minimum", "au_create": "Créer mon compte", "note": "Dans la salle, celui qui possède la vidéo la choisit. Pour un MP4, l'autre peut lancer la lecture après quelques secondes. Pour les autres formats, il faut attendre la fin du transfert. Garde l'onglet ouvert.", "inv_pre": "Tu es invité dans la salle", "inv_own": "Créer ma propre salle", "legal_close": "Fermer", "r_copy": "Copier le lien", "r_wait": "En attente d'un ami…", "r_leave": "Quitter", "r_drop": "Il sera envoyé à ton ami, qui pourra le regarder pendant la réception. Si c'est lui qui l'a, attends qu'il le choisisse.", "r_pick": "Choisir un fichier vidéo", "r_ytdrop": "▶ Lire depuis une plateforme", "r_qtitle": "File d'attente", "r_qadd": "Ajouter des vidéos", "r_qclear": "Vider", "r_close": "Fermer", "r_tap": "Appuie pour lancer la lecture", "r_size": "Taille", "r_chat_hide": "Masquer le chat", "r_nov": "Aucune vidéo pour l'instant", "r_sync": "Synchroniser", "r_sync_tt": "Envoie ta position à tout le monde", "r_change": "Envoyer une vidéo", "r_yt": "▶ Lecture depuis plateformes", "r_theme": "🎨 Thème", "r_sub": "Sous-titres", "r_full": "Plein écran", "r_fit_contain": "Ajuster (tout voir)", "r_fit_cover": "Remplir (rogne les bords)", "r_fit_fill": "Étirer", "r_zoom": "Zoom", "r_chat": "Chat", "r_small": "Petit", "r_medium": "Moyen", "r_large": "Grand", "r_xlarge": "Très grand", "r_msg_ph": "Écrire un message…", "r_send": "Envoyer", "r_yt_title": "Lecture depuis plateformes", "r_choose_pf": "Choisis la plateforme", "r_back_pf": "← Autres plateformes", "r_go": "Lire pour tous", "r_stop": "Arrêter la lecture", "r_ytmsg": "YouTube : lecture, pause et avance sont synchronisées entre vous.", "r_url": "Lien de la vidéo", "scr_start": "🖥 Partager l'écran", "scr_stop": "⏹ Arrêter le partage", "scr_on": "Tu partages ton écran avec ton ami.", "scr_off": "Partage d'écran arrêté.", "scr_refused": "Partage d'écran annulé.", "scr_nosupport": "Le partage d'écran marche seulement sur ordinateur.", "src_file": "Fichier vidéo", "drop_title": "Choisis ta source", "r_url_spot": "Lien Spotify (titre, album ou playlist)", "pin_copy_id": "Copier l'ID", "pin_copy_code": "Copier le code", "sp_login": "Se connecter à Spotify", "sp_logged": "Connecté à Spotify : ", "sp_noid": "Connexion Spotify pas encore configurée.", "sp_fail": "La connexion Spotify a échoué. Réessaie.", "scr_label": "Partager l'écran", "scr_stop2": "Arrêter le partage", "sp_addr": "Adresse envoyée à Spotify : ", "sp_connecting": "Connexion en cours…", "sp_opened": "Spotify ouvert.", "sp_bad_link": "Ce lien n'est pas un lien Spotify (titre, album, playlist ou épisode).", "sp_logged_in": "Connecté à Spotify : ", "pf_yt_audio": "YouTube audio seul", "yt_audio_t": "Mode audio seul", "yt_audio_s": "La vidéo est masquée. Le son continue.", "yt_audio_play": "▶ Lire", "yt_audio_pause": "⏸ Pause", "yt_audio_change": "Choisir une autre vidéo ou playlist", "yt_audio_opt": "Audio seul (masquer la vidéo)", "multi_label": "Multi-vidéo", "multi_title": "Multi-vidéo (YouTube ou Twitch)", "multi_top": "Vidéo du haut (lien)", "multi_bottom": "Vidéo du bas (lien)", "multi_go": "Lancer", "multi_cancel": "Annuler", "multi_bad": "Les deux liens doivent être YouTube ou les deux Twitch, et valides.", "multi_opened": "Multi-vidéo ouverte. Les deux vidéos sont synchronisées.", "multi_fit_all": "Tout voir", "multi_fit_fill": "Remplir l'écran", "multi_manual": "La vidéo du bas ne démarre pas toute seule : appuie sur son bouton lecture.", "mv_stuck": "Une des deux vidéos ne répond pas. Clique une fois dedans pour l'activer.", "how_h": "Comment ça marche", "how_1": "Crée une salle, ou rejoins celle de ton ami avec son ID et son code.", "how_2": "Choisis une vidéo : un lien YouTube, Dailymotion, Twitch, Kick ou Facebook, ou un fichier de ton appareil.", "how_3": "Regarde ensemble : lecture, pause et position restent synchronisées, et tu peux discuter dans le chat.", "how_4": "Un compte n'est pas obligatoire.", "q_link_ph": "Lien YouTube, Dailymotion, Twitch, Kick ou Facebook", "q_link_add": "Ajouter le lien", "hist_h": "Salles récentes", "src_games": "Jeux", "lconf_q": "Quitter la salle ?", "lconf_yes": "Oui", "lconf_no": "Non", "leave_wait": "Déconnexion…", "conn_wait": "Connexion…", "src_shorts": "Shorts", "shorts_loading": "Chargement des Shorts…", "shorts_empty": "Aucun Short trouvé dans tes abonnements.", "shorts_err": "Impossible de charger les Shorts. Connecte-toi avec Google et réessaie.", "shorts_host": "Seul l'hôte choisit les Shorts.", "prof_email": "E-mail", "prof_method": "Connexion par", "prof_mail": "E-mail", "prof_photo": "Photo", "prof_photo_google": "Google", "prof_photo_own": "Personnalisée", "prof_created": "Compte créé le", "prof_reset_sent": "E-mail de réinitialisation envoyé.", "prof_reset_err": "Impossible d'envoyer l'e-mail. Vérifie l'adresse et réessaie.", "prof_theme_h": "Thème", "prof_theme_open": "Choisir un thème", "prof_theme_save": "Enregistrer mon thème", "prof_theme_ok": "Thème enregistré sur ton compte.", "prof_theme_err": "Impossible d'enregistrer le thème.", "prof_signin_first": "Connecte-toi pour enregistrer ton thème.", "r_cinema": "Mode cinéma", "r_cinema_off": "Quitter le mode cinéma", "conn_1": "Connexion au serveur…", "conn_2": "Connexion sécurisée…", "conn_3": "Connexion à la salle…", "create_wait": "Création de la salle…", "conn_done": "Connexion établie…", "pl_title": "Playlist", "q_empty": "Aucune vidéo en attente. Ajoute-en : elles seront lues automatiquement l'une après l'autre.", "q_play": "Lire maintenant", "q_up": "Monter", "q_down": "Descendre", "q_remove": "Retirer", "q_link_tag": "lien", "q_bad_link": "Ce lien n'est pas reconnu. Colle un lien YouTube, Dailymotion, Twitch, Kick ou Facebook.", "yt_bad": "Lien YouTube invalide.", "yt_unplayable": "Cette vidéo ne peut pas être lue par le lecteur.", "yt_gone": "Vidéo introuvable ou privée.", "yt_noembed": "Le propriétaire de cette vidéo interdit sa lecture sur d'autres sites.", "yt_generic": "Erreur YouTube", "tw_recent": "Récemment regardés", "pl_stop": "Stop", "pl_clear": "Clear", "pb_sync": "Sync", "pb_synced": "Synchro", "pb_restart": "Revenir au début", "pb_play": "Lecture / pause", "rm_title": "Dans la salle", "rm_live": "En direct", "rm_people": "Personnes", "rm_chat": "Chat", "rm_you": "toi", "rm_creator": "Créateur de la salle", "rm_guest": "Invité", "rm_host": "Hôte", "pb_cinema": "Mode cinéma", "pb_fs": "Plein écran", "x_send": "Envoi de la vidéo à ", "x_recv": "Réception de la vidéo", "x_wait": "Connexion à la vidéo de ton ami…", "x_mbs": "Mo/s", "x_kbs": "Ko/s", "h_title": "anything2gether : regarde des vidéos à deux", "h_my_profile": "Mon profil", "h_mode_title": "Comment envoyer cette vidéo ?", "h_mode_stream": "Diffusion en direct : rapide, qualité et son réglables", "h_mode_file": "Fichier complet : ton ami reçoit toute la vidéo, lecture synchronisée", "h_mode_remember": "Ton choix est mémorisé pour la prochaine fois.", "h_valider": "Valider", "h_room": "Salle", "h_code_sep": "· code", "h_cinema": "🎬 Cinéma", "h_music": "Musique", "h_accept": "Accepter", "h_refuse": "Refuser", "h_back": "Retour", "h_change_photo": "Changer la photo", "h_pseudo": "Pseudo", "h_change_pw": "Changer le mot de passe", "h_save": "Enregistrer", "h_theme": "Thème", "h_done": "Terminé", "h_templates": "Modèles", "h_my_colors": "Mes couleurs (dégradé)", "h_color1": "Couleur 1", "h_color2": "Couleur 2", "h_color3": "Couleur 3", "h_accent": "Accent", "h_angle": "Angle du dégradé", "h_wallpaper": "Fond d'écran", "h_pick_img": "Choisir une image", "h_remove_img": "Retirer l'image", "h_fit_aria": "Affichage de l'image", "h_dim": "Assombrir le fond", "h_opacity": "Opacité des panneaux", "h_theme_msg": "Le thème de la salle est celui de l'hôte : ses couleurs et son fond d'écran sont appliqués chez tous les amis et enregistrés sur leur appareil. Les amis ne peuvent pas le modifier pendant la session.", "h_reset": "Tout réinitialiser", "m_install_fail": "Impossible d'ouvrir la connexion d'envoi. Change de réseau (Wi-Fi ou données) ou demande à ton ami de recharger la page.", "m_send_fail_pre": "L'envoi de la vidéo à ", "m_send_fail_post": " a échoué.", "m_no_read_phone": "Ton téléphone ne peut plus lire ce fichier (souvent : vidéo stockée dans Google Photos ou Drive). Copie-la dans le stockage du téléphone, puis re-sélectionne-la.", "m_index_end": "Cette vidéo ne peut pas être lue avant la fin du transfert (son index est à la fin du fichier). Elle sera lisible dès qu'elle sera reçue.", "m_transfer_broken": "Le transfert s'est interrompu : reprise automatique en cours. Si rien ne repart, demande à l'hôte de re-sélectionner la vidéo.", "m_disk_no_storage": "Ton navigateur ne peut pas garder la vidéo sur le disque : elle sera gardée en mémoire le temps de la lecture.", "m_disk_write_fail": "Impossible d'écrire sur le disque de ton appareil : la vidéo sera gardée en mémoire le temps de la lecture.", "m_found_local": "Vidéo retrouvée sur ton appareil. La lecture est synchronisée avec ton ami.", "m_host_not_started": "L'hôte n'a pas encore commencé l'envoi. Vérifie qu'il est connecté et que la vidéo est bien sélectionnée.", "m_received_full": "Vidéo reçue en entier. La lecture est synchronisée avec ton ami.", "m_received_incomplete": "La vidéo reçue est incomplète. Demande à ton ami de la renvoyer.", "m_playing_pre": "Lecture : ", "m_waiting": " en attente", "u_connected": "Connecté", "m_p2p_fail": "La connexion directe n'a pas pu s'établir. Si ça persiste, essaie depuis un autre réseau (Wi-Fi ou 4G).", "m_other_tab": "Tu es connecté depuis un autre onglet : celui-ci est déconnecté.", "m_sent_photo": "a envoyé une photo", "m_missed_msgs": "Messages reçus pendant ton absence :", "m_your_friend": "Ton ami", "m_yt_open_rest": " a ouvert une vidéo YouTube. Appuie sur lecture : vous serez synchronisés.", "m_yt_stop_rest": " a arrêté la vidéo YouTube.", "m_host_gone": "L'hôte ne répond plus : le salon est fermé.", "m_direct_load_fail": "Impossible de charger la connexion directe. Vérifie ta connexion internet.", "m_no_room": "Aucune salle avec cet ID. Vérifie l'ID ou demande à ton ami de recréer la salle.", "m_server_unreachable": "Impossible de joindre le serveur de connexion. Vérifie ta connexion Internet.", "m_server_slow": "Le serveur de connexion ne répond pas. Réessaie dans un instant.", "m_browser_no_rtc": "Ce navigateur ne permet pas la connexion. Essaie Chrome, Firefox ou Safari récent.", "m_relay_fail": "Connexion impossible, même par le relais. Essaie en 4G, ou quitte puis rejoins la salle.", "m_pos_sent": "Ta position a été envoyée à tout le monde.", "m_joined": "Tu as rejoint la salle. Voici l'ID et le code :", "m_created_pre": "Salle créée. Envoie l'ID ", "m_created_mid": " et le code ", "m_created_end": " à ton ami.", "m_created_full": "Salle créée. Envoie l'ID et le code à ton ami.", "m_code_len": "Ton code doit faire 6 caractères (lettres et chiffres).", "m_enter_id": "Entre l'ID de la salle (9 chiffres).", "m_enter_code": "Entre le code d'accès à 6 caractères.", "u_link_copied": "Lien copié", "u_code_copied": "Code copié", "m_not_connected_photo": "Tu n'es pas connecté au salon : photo non envoyée.", "m_photo_sending": "Envoi de la photo…", "m_photo_bad": "Photo non envoyée : format non pris en charge ou image trop lourde.", "m_photo_sent": "Photo envoyée", "m_yt_open": "Vidéo YouTube ouverte. Appuie sur lecture : tout le monde sera synchronisé.", "m_yt_stopped": "Vidéo YouTube arrêtée.", "m_subs_loaded": "Sous-titres chargés et partagés.", "m_yt_loading": "Le lecteur YouTube se charge…", "m_play_fail": "Impossible de lancer la lecture.", "m_yt_load_fail": "Impossible de charger YouTube. Vérifie ta connexion internet.", "m_twitch_fail": "Impossible de charger Twitch.", "m_music_missing": "Musique introuvable : le fichier assets/game-music.mp3 doit être sur le site.", "m_music_blocked": "Musique bloquée par le téléphone : touche 🔊 une fois.", "m_image_invalid": "Ce fichier n'est pas une image valide.", "m_profile_saved": "Profil enregistré.", "m_link_bad": "Lien non reconnu. Colle un lien YouTube, Dailymotion, Facebook, Twitch ou Kick.", "u_exit_fs": "Quitter le plein écran", "u_show_chat": "Afficher le chat", "u_relay": "Connexion passée par le relais (TURN)", "u_p2p": "Connexion directe entre vous (P2P)", "u_playback_quality": "Qualité de lecture : ", "h_route_label": "Type de connexion", "h_route_auto": "Automatique", "h_route_relay": "Forcer relais", "h_route_p2p": "Forcer P2P", "m_route_confirm": "Changer ce réglage recoupe brièvement la liaison avec tes amis : ils se reconnectent tout seuls. Continuer ?"}, "en": {"lede": "Watch a video together, at the same time, even from a distance. Choose a public video (YouTube, Dailymotion, Twitch, Kick, Facebook) or a file you own: play, pause and position are synced, with a chat on the side. Files go directly between you, without being stored on our servers.", "name": "Your nickname", "theme": "🎨 Theme", "login": "Log in", "signup": "Create account", "logout": "Log out", "f1": "Watch Dailymotion, YouTube, Twitch, Kick and Facebook videos together", "f2": "Live video file sharing", "f3": "Synced play, pause and seek", "f4": "Chat, emojis and photos during the movie", "f5": "Shared theme and wallpaper", "f6": "No server: the file goes directly between you", "create_h": "Create a room", "id_label": "Your room ID", "devnote": "Fixed to this device. Your friend needs this ID and the code below.", "fixed_chk": "Always keep the same code", "fixed_lbl": "Your code (6 letters or digits, editable)", "random": "Random", "create_btn": "Create room", "join_h": "Join a room", "join_id_lbl": "Room ID (9 digits)", "join_code_lbl": "Access code (6 characters)", "join_btn": "Join", "f_about": "About", "f_privacy": "Privacy", "f_terms": "Terms", "f_contact": "Contact", "consent": "This site uses cookies and your browser storage to work (preferences, room session). If ads are shown, Google may also use cookies to personalize them.", "learn": "Learn more", "consent_ok": "Got it", "err_name": "Choose your nickname before entering the room.", "au_home": "Home", "au_login_title": "Log in to your account", "au_signup_title": "Create your account", "au_email": "Email", "au_pass": "Password", "au_show": "Show", "au_forgot": "Forgot password?", "au_login_btn": "Log in", "au_google": "Continue with Google", "au_to_signup": "No account? Create one", "au_have": "Already have an account?", "au_login_link": "Log in!", "au_first": "First name", "au_last": "Last name", "au_pass_hint": "At least 6 characters", "au_create": "Create my account", "note": "In the room, whoever has the video chooses it. For an MP4, the other can start playback after a few seconds. For other formats, you have to wait until the transfer finishes. Keep the tab open.", "inv_pre": "You are invited to room", "inv_own": "Create my own room", "legal_close": "Close", "r_copy": "Copy link", "r_wait": "Waiting for a friend…", "r_leave": "Leave", "r_drop": "It will be sent to your friend, who can watch it while it arrives. If they have it, wait for them to choose it.", "r_pick": "Choose a video file", "r_ytdrop": "▶ Play from a platform", "r_qtitle": "Queue", "r_qadd": "Add videos", "r_qclear": "Clear", "r_close": "Close", "r_tap": "Tap to start playback", "r_size": "Size", "r_chat_hide": "Hide chat", "r_nov": "No video yet", "r_sync": "Sync", "r_sync_tt": "Send your position to everyone", "r_change": "Send a video", "r_yt": "▶ Play from platforms", "r_theme": "🎨 Theme", "r_sub": "Subtitles", "r_full": "Fullscreen", "r_fit_contain": "Fit (show all)", "r_fit_cover": "Fill (crop edges)", "r_fit_fill": "Stretch", "r_zoom": "Zoom", "r_chat": "Chat", "r_small": "Small", "r_medium": "Medium", "r_large": "Large", "r_xlarge": "Extra large", "r_msg_ph": "Write a message…", "r_send": "Send", "r_yt_title": "Play from platforms", "r_choose_pf": "Choose the platform", "r_back_pf": "← Other platforms", "r_go": "Play for everyone", "r_stop": "Stop playback", "r_ytmsg": "YouTube: play, pause and seek are synced between you.", "r_url": "Video link", "scr_start": "🖥 Share screen", "scr_stop": "⏹ Stop sharing", "scr_on": "You are sharing your screen with your friend.", "scr_off": "Screen sharing stopped.", "scr_refused": "Screen sharing cancelled.", "scr_nosupport": "Screen sharing only works on a computer.", "src_file": "Video file", "drop_title": "Choose your source", "r_url_spot": "Spotify link (track, album or playlist)", "pin_copy_id": "Copy ID", "pin_copy_code": "Copy code", "sp_login": "Log in to Spotify", "sp_logged": "Logged in to Spotify: ", "sp_noid": "Spotify login is not configured yet.", "sp_fail": "Spotify login failed. Try again.", "scr_label": "Share screen", "scr_stop2": "Stop sharing", "sp_addr": "Address sent to Spotify: ", "sp_connecting": "Connecting…", "sp_opened": "Spotify opened.", "sp_bad_link": "This is not a Spotify link (track, album, playlist or episode).", "sp_logged_in": "Logged in to Spotify: ", "pf_yt_audio": "YouTube audio only", "yt_audio_t": "Audio-only mode", "yt_audio_s": "The video is hidden. The sound keeps playing.", "yt_audio_play": "▶ Play", "yt_audio_pause": "⏸ Pause", "yt_audio_change": "Choose another video or playlist", "yt_audio_opt": "Audio only (hide the video)", "multi_label": "Multi-video", "multi_title": "Multi-video (YouTube or Twitch)", "multi_top": "Top video (link)", "multi_bottom": "Bottom video (link)", "multi_go": "Start", "multi_cancel": "Cancel", "multi_bad": "Both links must be YouTube, or both Twitch, and valid.", "multi_opened": "Multi-video opened. Both videos are synced.", "multi_fit_all": "Show all", "multi_fit_fill": "Fill screen", "multi_manual": "The bottom video did not start by itself: press its play button.", "mv_stuck": "One of the two videos is not responding. Click inside it once to activate it.", "how_h": "How it works", "how_1": "Create a room, or join your friend's room with their ID and code.", "how_2": "Pick a video: a YouTube, Dailymotion, Twitch, Kick or Facebook link, or a file from your device.", "how_3": "Watch together: play, pause and position stay in sync, and you can chat as you watch.", "how_4": "An account is optional.", "q_link_ph": "YouTube, Dailymotion, Twitch, Kick or Facebook link", "q_link_add": "Add link", "hist_h": "Recent rooms", "src_games": "Games", "lconf_q": "Leave the room?", "lconf_yes": "Yes", "lconf_no": "No", "leave_wait": "Signing out…", "conn_wait": "Connecting…", "src_shorts": "Shorts", "shorts_loading": "Loading Shorts…", "shorts_empty": "No Shorts found in your subscriptions.", "shorts_err": "Could not load Shorts. Sign in with Google and try again.", "shorts_host": "Only the host picks Shorts.", "prof_email": "E-mail", "prof_method": "Signed in with", "prof_mail": "E-mail", "prof_photo": "Photo", "prof_photo_google": "Google", "prof_photo_own": "Custom", "prof_created": "Account created on", "prof_reset_sent": "Password reset e-mail sent.", "prof_reset_err": "Could not send the e-mail. Check the address and try again.", "prof_theme_h": "Theme", "prof_theme_open": "Choose a theme", "prof_theme_save": "Save my theme", "prof_theme_ok": "Theme saved to your account.", "prof_theme_err": "Could not save the theme.", "prof_signin_first": "Sign in to save your theme.", "r_cinema": "Cinema mode", "r_cinema_off": "Exit cinema mode", "conn_1": "Connecting to server…", "conn_2": "Secure connection…", "conn_3": "Connecting to the room…", "create_wait": "Creating the room…", "conn_done": "Connection established…", "pl_title": "Playlist", "q_empty": "No video waiting. Add some: they will play automatically one after another.", "q_play": "Play now", "q_up": "Move up", "q_down": "Move down", "q_remove": "Remove", "q_link_tag": "link", "q_bad_link": "This link isn't recognised. Paste a YouTube, Dailymotion, Twitch, Kick or Facebook link.", "yt_bad": "Invalid YouTube link.", "yt_unplayable": "This video can't be played by the player.", "yt_gone": "Video not found or private.", "yt_noembed": "The owner doesn't allow this video to play on other sites.", "yt_generic": "YouTube error", "tw_recent": "Recently watched", "pl_stop": "Stop", "pl_clear": "Clear", "pb_sync": "Sync", "pb_synced": "Synced", "pb_restart": "Back to start", "pb_play": "Play / pause", "rm_title": "In the room", "rm_live": "Live", "rm_people": "People", "rm_chat": "Chat", "rm_you": "you", "rm_creator": "Room creator", "rm_guest": "Guest", "rm_host": "Host", "pb_cinema": "Cinema mode", "pb_fs": "Full screen", "x_send": "Sending video to ", "x_recv": "Receiving video", "x_wait": "Connecting to your friend's video…", "x_mbs": "MB/s", "x_kbs": "KB/s", "h_title": "anything2gether: watch videos together", "h_my_profile": "My profile", "h_mode_title": "How do you want to send this video?", "h_mode_stream": "Live streaming: fast, with adjustable quality and sound", "h_mode_file": "Full file: your friend gets the whole video, synced playback", "h_mode_remember": "Your choice is remembered for next time.", "h_valider": "Confirm", "h_room": "Room", "h_code_sep": "· code", "h_cinema": "🎬 Cinema", "h_music": "Music", "h_accept": "Accept", "h_refuse": "Decline", "h_back": "Back", "h_change_photo": "Change photo", "h_pseudo": "Nickname", "h_change_pw": "Change password", "h_save": "Save", "h_theme": "Theme", "h_done": "Done", "h_templates": "Presets", "h_my_colors": "My colors (gradient)", "h_color1": "Color 1", "h_color2": "Color 2", "h_color3": "Color 3", "h_accent": "Accent", "h_angle": "Gradient angle", "h_wallpaper": "Wallpaper", "h_pick_img": "Choose an image", "h_remove_img": "Remove image", "h_fit_aria": "Image display", "h_dim": "Darken background", "h_opacity": "Panel opacity", "h_theme_msg": "The room theme is the host's: its colors and wallpaper are applied for all friends and saved on their device. Friends can't change it during the session.", "h_reset": "Reset everything", "m_install_fail": "Could not open the sending connection. Switch network (Wi-Fi or mobile data) or ask your friend to reload the page.", "m_send_fail_pre": "Sending the video to ", "m_send_fail_post": " failed.", "m_no_read_phone": "Your phone can no longer read this file (often: a video stored in Google Photos or Drive). Copy it to the phone's storage, then select it again.", "m_index_end": "This video can't play until the transfer finishes (its index is at the end of the file). It will be playable once received.", "m_transfer_broken": "The transfer was interrupted: resuming automatically. If nothing restarts, ask the host to select the video again.", "m_disk_no_storage": "Your browser can't keep the video on disk: it will be kept in memory while it plays.", "m_disk_write_fail": "Can't write to your device's disk: the video will be kept in memory while it plays.", "m_found_local": "Video found on your device. Playback is synced with your friend.", "m_host_not_started": "The host hasn't started sending yet. Check that they're connected and that the video is selected.", "m_received_full": "Full video received. Playback is synced with your friend.", "m_received_incomplete": "The received video is incomplete. Ask your friend to send it again.", "m_playing_pre": "Playing: ", "m_waiting": " waiting", "u_connected": "Connected", "m_p2p_fail": "The direct connection couldn't be established. If it persists, try another network (Wi-Fi or 4G).", "m_other_tab": "You're connected from another tab: this one is disconnected.", "m_sent_photo": "sent a photo", "m_missed_msgs": "Messages received while you were away:", "m_your_friend": "Your friend", "m_yt_open_rest": " opened a YouTube video. Press play: you'll be synced.", "m_yt_stop_rest": " stopped the YouTube video.", "m_host_gone": "The host is no longer responding: the room is closed.", "m_direct_load_fail": "Couldn't load the direct connection. Check your internet connection.", "m_no_room": "No room with this ID. Check the ID or ask your friend to create the room again.", "m_server_unreachable": "Can't reach the connection server. Check your internet connection.", "m_server_slow": "The connection server isn't responding. Try again in a moment.", "m_browser_no_rtc": "This browser can't connect. Try a recent Chrome, Firefox or Safari.", "m_relay_fail": "Connection failed, even through the relay. Try on 4G, or leave and rejoin the room.", "m_pos_sent": "Your position was sent to everyone.", "m_joined": "You joined the room. Here are the ID and the code:", "m_created_pre": "Room created. Send the ID ", "m_created_mid": " and the code ", "m_created_end": " to your friend.", "m_created_full": "Room created. Send the ID and the code to your friend.", "m_code_len": "Your code must be 6 characters (letters and digits).", "m_enter_id": "Enter the room ID (9 digits).", "m_enter_code": "Enter the 6-character access code.", "u_link_copied": "Link copied", "u_code_copied": "Code copied", "m_not_connected_photo": "You're not connected to the room: photo not sent.", "m_photo_sending": "Sending photo…", "m_photo_bad": "Photo not sent: unsupported format or image too large.", "m_photo_sent": "Photo sent", "m_yt_open": "YouTube video opened. Press play: everyone will be synced.", "m_yt_stopped": "YouTube video stopped.", "m_subs_loaded": "Subtitles loaded and shared.", "m_yt_loading": "The YouTube player is loading…", "m_play_fail": "Couldn't start playback.", "m_yt_load_fail": "Couldn't load YouTube. Check your internet connection.", "m_twitch_fail": "Couldn't load Twitch.", "m_music_missing": "Music not found: the file assets/game-music.mp3 must be on the site.", "m_music_blocked": "Music blocked by the phone: tap 🔊 once.", "m_image_invalid": "This file is not a valid image.", "m_profile_saved": "Profile saved.", "m_link_bad": "Link not recognized. Paste a YouTube, Dailymotion, Facebook, Twitch or Kick link.", "u_exit_fs": "Exit full screen", "u_show_chat": "Show chat", "u_relay": "Connection going through the relay (TURN)", "u_p2p": "Direct connection between you (P2P)", "u_playback_quality": "Playback quality: ", "h_route_label": "Connection type", "h_route_auto": "Automatic", "h_route_relay": "Force relay", "h_route_p2p": "Force P2P", "m_route_confirm": "Changing this setting briefly cuts the link with your friends: they reconnect automatically. Continue?"}, "ar": {"lede": "شاهدوا فيديو معاً في نفس الوقت، حتى من مسافات بعيدة. اختاروا فيديو عاماً (YouTube وDailymotion وTwitch وKick وFacebook) أو ملفاً تملكونه: التشغيل والإيقاف والموضع متزامنة، مع دردشة جانبية. تنتقل الملفات مباشرة بينكم دون تخزينها على خوادمنا.", "name": "اسمك المستعار", "theme": "🎨 المظهر", "login": "تسجيل الدخول", "signup": "إنشاء حساب", "logout": "تسجيل الخروج", "f1": "شاهدوا فيديوهات Dailymotion وYouTube وTwitch وKick وFacebook معاً", "f2": "مشاركة ملف الفيديو مباشرة", "f3": "تزامن التشغيل والإيقاف والتقديم", "f4": "دردشة وإيموجي وصور أثناء الفيلم", "f5": "مظهر وخلفية مشتركان", "f6": "بدون خادم: الملف ينتقل مباشرة بينكم", "create_h": "إنشاء غرفة", "id_label": "معرّف غرفتك", "devnote": "ثابت على هذا الجهاز. يحتاج صديقك إلى هذا المعرّف والرمز أدناه.", "fixed_chk": "الاحتفاظ دائماً بالرمز نفسه", "fixed_lbl": "رمزك (6 أحرف أو أرقام، قابل للتعديل)", "random": "عشوائي", "create_btn": "إنشاء الغرفة", "join_h": "الانضمام إلى غرفة", "join_id_lbl": "معرّف الغرفة (9 أرقام)", "join_code_lbl": "رمز الدخول (6 أحرف)", "join_btn": "انضمام", "f_about": "حول الموقع", "f_privacy": "الخصوصية", "f_terms": "الشروط", "f_contact": "اتصل بنا", "consent": "يستخدم هذا الموقع ملفات تعريف الارتباط وتخزين المتصفح ليعمل (التفضيلات، جلسة الغرفة). وإذا ظهرت إعلانات، فقد تستخدم Google ملفات تعريف الارتباط لتخصيصها.", "learn": "اعرف المزيد", "consent_ok": "فهمت", "err_name": "اختر اسمك المستعار قبل الدخول إلى الغرفة.", "au_home": "الرئيسية", "au_login_title": "سجّل الدخول إلى حسابك", "au_signup_title": "أنشئ حسابك", "au_email": "البريد الإلكتروني", "au_pass": "كلمة المرور", "au_show": "إظهار", "au_forgot": "نسيت كلمة المرور؟", "au_login_btn": "تسجيل الدخول", "au_google": "المتابعة باستخدام Google", "au_to_signup": "ليس لديك حساب؟ أنشئ حساباً", "au_have": "لديك حساب بالفعل؟", "au_login_link": "سجّل الدخول!", "au_first": "الاسم الأول", "au_last": "اسم العائلة", "au_pass_hint": "6 أحرف على الأقل", "au_create": "إنشاء حسابي", "note": "داخل الغرفة، من يملك الفيديو هو من يختاره. بالنسبة لملفات MP4 يمكن للطرف الآخر بدء التشغيل بعد ثوانٍ قليلة. أما الصيغ الأخرى فيجب انتظار انتهاء النقل. أبقِ الصفحة مفتوحة.", "inv_pre": "أنت مدعو إلى الغرفة", "inv_own": "أنشئ غرفتي الخاصة", "legal_close": "إغلاق", "r_copy": "نسخ الرابط", "r_wait": "بانتظار صديق…", "r_leave": "مغادرة", "r_drop": "سيُرسل إلى صديقك، الذي يمكنه مشاهدته أثناء الاستقبال. إذا كان هو من يملكه، فانتظر أن يختاره.", "r_pick": "اختر ملف فيديو", "r_ytdrop": "▶ التشغيل من منصة", "r_qtitle": "قائمة الانتظار", "r_qadd": "إضافة فيديوهات", "r_qclear": "تفريغ", "r_close": "إغلاق", "r_tap": "اضغط لبدء التشغيل", "r_size": "الحجم", "r_chat_hide": "إخفاء الدردشة", "r_nov": "لا يوجد فيديو بعد", "r_sync": "مزامنة", "r_sync_tt": "أرسل موضعك للجميع", "r_change": "إرسال فيديو", "r_yt": "▶ التشغيل من المنصات", "r_theme": "🎨 المظهر", "r_sub": "الترجمة", "r_full": "ملء الشاشة", "r_fit_contain": "ملاءمة (عرض الكل)", "r_fit_cover": "ملء (قص الحواف)", "r_fit_fill": "تمديد", "r_zoom": "تكبير", "r_chat": "الدردشة", "r_small": "صغير", "r_medium": "متوسط", "r_large": "كبير", "r_xlarge": "كبير جداً", "r_msg_ph": "اكتب رسالة…", "r_send": "إرسال", "r_yt_title": "التشغيل من المنصات", "r_choose_pf": "اختر المنصة", "r_back_pf": "منصات أخرى →", "r_go": "تشغيل للجميع", "r_stop": "إيقاف التشغيل", "r_ytmsg": "يوتيوب: التشغيل والإيقاف والتقديم متزامنة بينكم.", "r_url": "رابط الفيديو", "scr_start": "🖥 مشاركة الشاشة", "scr_stop": "⏹ إيقاف المشاركة", "scr_on": "أنت تشارك شاشتك مع صديقك.", "scr_off": "تم إيقاف مشاركة الشاشة.", "scr_refused": "تم إلغاء مشاركة الشاشة.", "scr_nosupport": "مشاركة الشاشة متاحة فقط على الحاسوب.", "src_file": "ملف فيديو", "drop_title": "اختر مصدر الفيديو", "r_url_spot": "رابط Spotify (مقطع أو ألبوم أو قائمة)", "pin_copy_id": "نسخ المعرّف", "pin_copy_code": "نسخ الرمز", "sp_login": "تسجيل الدخول إلى Spotify", "sp_logged": "متصل بـ Spotify: ", "sp_noid": "تسجيل الدخول إلى Spotify غير مُعد بعد.", "sp_fail": "فشل تسجيل الدخول إلى Spotify. حاول مرة أخرى.", "scr_label": "مشاركة الشاشة", "scr_stop2": "إيقاف المشاركة", "sp_addr": "العنوان المُرسل إلى Spotify: ", "sp_connecting": "جارٍ الاتصال…", "sp_opened": "تم فتح Spotify.", "sp_bad_link": "هذا ليس رابط Spotify (مقطع أو ألبوم أو قائمة أو حلقة).", "sp_logged_in": "متصل بـ Spotify: ", "pf_yt_audio": "YouTube صوت فقط", "yt_audio_t": "وضع الصوت فقط", "yt_audio_s": "الفيديو مخفي والصوت مستمر.", "yt_audio_play": "▶ تشغيل", "yt_audio_pause": "⏸ إيقاف مؤقت", "yt_audio_change": "اختيار فيديو أو قائمة أخرى", "yt_audio_opt": "صوت فقط (إخفاء الفيديو)", "multi_label": "فيديو متعدد", "multi_title": "فيديو متعدد (YouTube أو Twitch)", "multi_top": "الفيديو العلوي (رابط)", "multi_bottom": "الفيديو السفلي (رابط)", "multi_go": "ابدأ", "multi_cancel": "إلغاء", "multi_bad": "يجب أن يكون الرابطان من YouTube معاً أو من Twitch معاً، وصالحين.", "multi_opened": "تم فتح الفيديو المتعدد. الفيديوهان متزامنان.", "multi_fit_all": "عرض الكل", "multi_fit_fill": "ملء الشاشة", "multi_manual": "لم يبدأ الفيديو السفلي تلقائياً: اضغط على زر التشغيل الخاص به.", "mv_stuck": "إحدى الفيديوهين لا تستجيب. اضغط داخلها مرة واحدة لتفعيلها.", "how_h": "كيف يعمل", "how_1": "أنشئ غرفة، أو انضم إلى غرفة صديقك بمعرّفها ورمزها.", "how_2": "اختر فيديو: رابطاً من YouTube أو Dailymotion أو Twitch أو Kick أو Facebook، أو ملفاً من جهازك.", "how_3": "شاهدا معاً: التشغيل والإيقاف والموضع تبقى متزامنة، ويمكنكما الدردشة أثناء المشاهدة.", "how_4": "الحساب اختياري.", "q_link_ph": "رابط YouTube أو Dailymotion أو Twitch أو Kick أو Facebook", "q_link_add": "أضف الرابط", "hist_h": "الغرف الأخيرة", "src_games": "الألعاب", "lconf_q": "هل تريد مغادرة الغرفة؟", "lconf_yes": "نعم", "lconf_no": "لا", "leave_wait": "جارٍ تسجيل الخروج…", "conn_wait": "جارٍ الاتصال…", "src_shorts": "شورتس", "shorts_loading": "جارٍ تحميل الشورتس…", "shorts_empty": "لم يُعثر على شورتس في اشتراكاتك.", "shorts_err": "تعذّر تحميل الشورتس. سجّل الدخول بحساب Google وحاول مجددًا.", "shorts_host": "المضيف وحده يختار الشورتس.", "prof_email": "البريد الإلكتروني", "prof_method": "تسجيل الدخول عبر", "prof_mail": "البريد الإلكتروني", "prof_photo": "الصورة", "prof_photo_google": "Google", "prof_photo_own": "مخصّصة", "prof_created": "أُنشئ الحساب في", "prof_reset_sent": "تم إرسال بريد إعادة تعيين كلمة المرور.", "prof_reset_err": "تعذّر إرسال البريد. تحقق من العنوان وحاول مجددًا.", "prof_theme_h": "المظهر", "prof_theme_open": "اختر مظهراً", "prof_theme_save": "احفظ مظهري", "prof_theme_ok": "تم حفظ المظهر في حسابك.", "prof_theme_err": "تعذّر حفظ المظهر.", "prof_signin_first": "سجّل الدخول لحفظ مظهرك.", "r_cinema": "وضع السينما", "r_cinema_off": "الخروج من وضع السينما", "conn_1": "جارٍ الاتصال بالخادم…", "conn_2": "اتصال آمن…", "conn_3": "جارٍ الاتصال بالغرفة…", "create_wait": "جارٍ إنشاء الغرفة…", "conn_done": "تم الاتصال…", "pl_title": "قائمة التشغيل", "q_empty": "لا توجد فيديوهات في الانتظار. أضف بعضها: ستُشغَّل تلقائياً واحداً بعد الآخر.", "q_play": "تشغيل الآن", "q_up": "تحريك للأعلى", "q_down": "تحريك للأسفل", "q_remove": "إزالة", "q_link_tag": "رابط", "q_bad_link": "هذا الرابط غير معروف. ألصق رابط YouTube أو Dailymotion أو Twitch أو Kick أو Facebook.", "yt_bad": "رابط YouTube غير صالح.", "yt_unplayable": "لا يمكن تشغيل هذا الفيديو في المشغّل.", "yt_gone": "الفيديو غير موجود أو خاص.", "yt_noembed": "صاحب الفيديو يمنع تشغيله على مواقع أخرى.", "yt_generic": "خطأ في YouTube", "tw_recent": "شوهد مؤخراً", "pl_stop": "إيقاف", "pl_clear": "مسح", "pb_sync": "مزامنة", "pb_synced": "تمت المزامنة", "pb_restart": "العودة إلى البداية", "pb_play": "تشغيل / إيقاف", "rm_title": "في الغرفة", "rm_live": "مباشر", "rm_people": "الأشخاص", "rm_chat": "الدردشة", "rm_you": "أنت", "rm_creator": "منشئ الغرفة", "rm_guest": "ضيف", "rm_host": "المضيف", "pb_cinema": "وضع السينما", "pb_fs": "ملء الشاشة", "x_send": "جارٍ إرسال الفيديو إلى ", "x_recv": "جارٍ استلام الفيديو", "x_wait": "جارٍ الاتصال بفيديو صديقك…", "x_mbs": "م.ب/ث", "x_kbs": "ك.ب/ث", "h_title": "anything2gether: شاهدوا الفيديوهات معاً", "h_my_profile": "ملفي الشخصي", "h_mode_title": "كيف تريد إرسال هذا الفيديو؟", "h_mode_stream": "بث مباشر: سريع، مع جودة وصوت قابلين للتعديل", "h_mode_file": "ملف كامل: يستلم صديقك الفيديو كاملاً، والتشغيل متزامن", "h_mode_remember": "يتم حفظ اختيارك للمرة القادمة.", "h_valider": "تأكيد", "h_room": "الغرفة", "h_code_sep": "· الرمز", "h_cinema": "🎬 السينما", "h_music": "الموسيقى", "h_accept": "قبول", "h_refuse": "رفض", "h_back": "رجوع", "h_change_photo": "تغيير الصورة", "h_pseudo": "الاسم المستعار", "h_change_pw": "تغيير كلمة المرور", "h_save": "حفظ", "h_theme": "المظهر", "h_done": "تم", "h_templates": "القوالب", "h_my_colors": "ألواني (تدرج)", "h_color1": "اللون 1", "h_color2": "اللون 2", "h_color3": "اللون 3", "h_accent": "لون مميز", "h_angle": "زاوية التدرج", "h_wallpaper": "خلفية الشاشة", "h_pick_img": "اختيار صورة", "h_remove_img": "إزالة الصورة", "h_fit_aria": "عرض الصورة", "h_dim": "تعتيم الخلفية", "h_opacity": "شفافية اللوحات", "h_theme_msg": "مظهر الغرفة هو مظهر المضيف: ألوانه وخلفيته تُطبّق عند جميع الأصدقاء وتُحفظ على أجهزتهم. لا يمكن للأصدقاء تغييره أثناء الجلسة.", "h_reset": "إعادة ضبط الكل", "m_install_fail": "تعذّر فتح اتصال الإرسال. غيّر الشبكة (واي فاي أو بيانات الهاتف) أو اطلب من صديقك إعادة تحميل الصفحة.", "m_send_fail_pre": "فشل إرسال الفيديو إلى ", "m_send_fail_post": " فشل.", "m_no_read_phone": "لم يعد هاتفك قادراً على قراءة هذا الملف (غالباً: فيديو مخزّن في Google Photos أو Drive). انسخه إلى تخزين الهاتف ثم اختره مجدداً.", "m_index_end": "لا يمكن تشغيل هذا الفيديو قبل انتهاء النقل (فهرسه في نهاية الملف). سيصبح قابلاً للتشغيل بعد استلامه.", "m_transfer_broken": "انقطع النقل: جارٍ الاستئناف تلقائياً. إذا لم يبدأ شيء، اطلب من المضيف اختيار الفيديو مجدداً.", "m_disk_no_storage": "لا يستطيع متصفحك حفظ الفيديو على القرص: سيُحفظ في الذاكرة طوال مدة التشغيل.", "m_disk_write_fail": "تعذّرت الكتابة على قرص جهازك: سيُحفظ الفيديو في الذاكرة طوال مدة التشغيل.", "m_found_local": "تم العثور على الفيديو على جهازك. التشغيل متزامن مع صديقك.", "m_host_not_started": "لم يبدأ المضيف الإرسال بعد. تحقق من أنه متصل وأن الفيديو مختار.", "m_received_full": "تم استلام الفيديو كاملاً. التشغيل متزامن مع صديقك.", "m_received_incomplete": "الفيديو المستلم غير مكتمل. اطلب من صديقك إعادته.", "m_playing_pre": "التشغيل: ", "m_waiting": " في الانتظار", "u_connected": "متصل", "m_p2p_fail": "تعذّر إنشاء الاتصال المباشر. إذا استمرت المشكلة فجرّب شبكة أخرى (واي فاي أو 4G).", "m_other_tab": "أنت متصل من تبويب آخر: هذا التبويب مفصول.", "m_sent_photo": "أرسل صورة", "m_missed_msgs": "رسائل وصلت أثناء غيابك:", "m_your_friend": "صديقك", "m_yt_open_rest": " فتح فيديو يوتيوب. اضغط تشغيل: ستكونان متزامنين.", "m_yt_stop_rest": " أوقف فيديو يوتيوب.", "m_host_gone": "المضيف لم يعد يستجيب: الغرفة مغلقة.", "m_direct_load_fail": "تعذّر تحميل الاتصال المباشر. تحقق من اتصالك بالإنترنت.", "m_no_room": "لا توجد غرفة بهذا المعرّف. تحقق من المعرّف أو اطلب من صديقك إنشاء الغرفة من جديد.", "m_server_unreachable": "تعذّر الوصول إلى خادم الاتصال. تحقق من اتصالك بالإنترنت.", "m_server_slow": "خادم الاتصال لا يستجيب. أعد المحاولة بعد لحظة.", "m_browser_no_rtc": "هذا المتصفح لا يسمح بالاتصال. جرّب Chrome أو Firefox أو Safari حديثاً.", "m_relay_fail": "تعذّر الاتصال حتى عبر الخادم الوسيط. جرّب على 4G، أو اخرج ثم ادخل الغرفة مجدداً.", "m_pos_sent": "تم إرسال موضعك إلى الجميع.", "m_joined": "انضممت إلى الغرفة. هذا هو المعرّف والرمز:", "m_created_pre": "تم إنشاء الغرفة. أرسل المعرّف ", "m_created_mid": " والرمز ", "m_created_end": " إلى صديقك.", "m_created_full": "تم إنشاء الغرفة. أرسل المعرّف والرمز إلى صديقك.", "m_code_len": "يجب أن يتكون رمزك من 6 أحرف (حروف وأرقام).", "m_enter_id": "أدخل معرّف الغرفة (9 أرقام).", "m_enter_code": "أدخل رمز الدخول المكوّن من 6 أحرف.", "u_link_copied": "تم نسخ الرابط", "u_code_copied": "تم نسخ الرمز", "m_not_connected_photo": "أنت غير متصل بالغرفة: لم تُرسل الصورة.", "m_photo_sending": "جارٍ إرسال الصورة…", "m_photo_bad": "لم تُرسل الصورة: صيغة غير مدعومة أو الصورة كبيرة جداً.", "m_photo_sent": "تم إرسال الصورة", "m_yt_open": "تم فتح فيديو يوتيوب. اضغط تشغيل: سيكون الجميع متزامنين.", "m_yt_stopped": "تم إيقاف فيديو يوتيوب.", "m_subs_loaded": "تم تحميل الترجمة ومشاركتها.", "m_yt_loading": "مشغّل يوتيوب قيد التحميل…", "m_play_fail": "تعذّر بدء التشغيل.", "m_yt_load_fail": "تعذّر تحميل يوتيوب. تحقق من اتصالك بالإنترنت.", "m_twitch_fail": "تعذّر تحميل Twitch.", "m_music_missing": "الموسيقى غير موجودة: يجب أن يكون الملف assets/game-music.mp3 على الموقع.", "m_music_blocked": "الهاتف يمنع الموسيقى: اضغط 🔊 مرة واحدة.", "m_image_invalid": "هذا الملف ليس صورة صالحة.", "m_profile_saved": "تم حفظ الملف الشخصي.", "m_link_bad": "الرابط غير معروف. ألصق رابط YouTube أو Dailymotion أو Facebook أو Twitch أو Kick.", "u_exit_fs": "الخروج من ملء الشاشة", "u_show_chat": "إظهار الدردشة", "u_relay": "الاتصال يمر عبر الخادم الوسيط (TURN)", "u_p2p": "اتصال مباشر بينكما (P2P)", "u_playback_quality": "جودة التشغيل: ", "h_route_label": "نوع الاتصال", "h_route_auto": "تلقائي", "h_route_relay": "فرض الخادم الوسيط", "h_route_p2p": "فرض الاتصال المباشر", "m_route_confirm": "تغيير هذا الإعداد يقطع الرابط مع أصدقائك لفترة وجيزة، وسيعيدون الاتصال تلقائياً. هل تريد المتابعة؟"}};
   var LANG_NAMES = { fr: 'Français', en: 'English', ar: 'العربية' };
   function pickLang() {
     var s = ''; try { s = localStorage.getItem('a2g-lang') || ''; } catch (e) {}
@@ -4641,7 +4664,7 @@
           return pl;
         };
         multi.pa = mk(pa, 'mpA'); multi.pb = mk(pb, 'mpB');
-      }).catch(function () { addMsg('', 'Impossible de charger Twitch.', 'sys'); });
+      }).catch(function () { addMsg('', tr('m_twitch_fail'), 'sys'); });
     }
     addMsg('', tr('multi_opened'), 'sys');
   }
@@ -4938,13 +4961,13 @@
   $('prof-file').addEventListener('change', function () {
     var f = this.files && this.files[0]; if (!f) return;
     resizeAvatar(f).then(function (url) { profPending = url; $('prof-img').src = url; $('prof-msg').textContent = ''; })
-      .catch(function () { $('prof-msg').textContent = "Ce fichier n'est pas une image valide."; });
+      .catch(function () { $('prof-msg').textContent = tr('m_image_invalid'); });
   });
   $('prof-save').addEventListener('click', function () {
     if (!window.a2gAuth || !acctUser) return;
     var keep = acctUser.avatar && acctUser.avatar.indexOf('data:') === 0 ? acctUser.avatar : '';
     window.a2gAuth.saveProfile($('prof-name').value, profPending || keep)
-      .then(function () { profPending = null; $('prof-msg').textContent = 'Profil enregistré.'; })
+      .then(function () { profPending = null; $('prof-msg').textContent = tr('m_profile_saved'); })
       .catch(function () { $('prof-msg').textContent = "Impossible d'enregistrer. Vérifie les règles Firestore."; });
   });
   function renderAcct() {
@@ -5109,7 +5132,7 @@
     // ID et code de la salle : visibles par l'hôte ET par les invités, en haut de l'onglet Personnes
     if (roomId) {
       var info = document.createElement('div'); info.className = 'rm-info';
-      [['ID', fmtId(roomId), T.pin_copy_id || "Copier l'ID"], ['Code', roomCode, T.pin_copy_code || 'Copier le code']].forEach(function (x) {
+      [['ID', fmtId(roomId), T.pin_copy_id || tr('pin_copy_id')], ['Code', roomCode, T.pin_copy_code || tr('pin_copy_code')]].forEach(function (x) {
         var r = document.createElement('div'); r.className = 'rm-info-row';
         var l = document.createElement('span'); l.textContent = x[0];
         var c = document.createElement('button'); c.type = 'button'; c.className = 'copychip'; c.textContent = x[1]; c.title = x[2]; c.setAttribute('aria-label', x[2]);
@@ -5131,7 +5154,7 @@
       if (i === 0) { var rl = document.createElement('span'); rl.className = 'rm-role'; rl.textContent = T.rm_host || 'Hôte'; row.appendChild(rl); }
       box.appendChild(row);
     });
-    if (names.length < 2) { var w = document.createElement('div'); w.className = 'rm-wait'; w.textContent = T.r_wait || "En attente d'un ami…"; box.appendChild(w); }
+    if (names.length < 2) { var w = document.createElement('div'); w.className = 'rm-wait'; w.textContent = T.r_wait || tr('r_wait'); box.appendChild(w); }
   }
   $('tab-chat').addEventListener('click', function () { rmTab('chat'); });
   $('tab-people').addEventListener('click', function () { rmTab('people'); });
