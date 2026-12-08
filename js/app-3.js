@@ -2,30 +2,241 @@
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var video = $('video'), layout = $('layout');
-  var plyrPlayer = null;
-  if (window.Plyr) {
-    plyrPlayer = new Plyr(video, {
-      controls: ['play-large', 'play', 'progress', 'current-time', 'duration', 'mute', 'volume', 'captions', 'settings', 'fullscreen'],
-      settings: ['captions'],
-      seekTime: 10,
-      i18n: { rewind: 'Reculer de {seektime} s', fastForward: 'Avancer de {seektime} s' },
-      fullscreen: { enabled: true, fallback: true, iosNative: false },
-      captions: { active: true, update: true },
-      keyboard: { focused: true, global: false },
-      tooltips: { controls: false, seek: true }
-    });
-    // plein écran du lecteur lui-même (bouton Plyr) : même rotation automatique sur téléphone
-    plyrPlayer.on('enterfullscreen', function () {
-      if (isFs()) return;                                  // c'est la salle entière qui est en plein écran : gérée ailleurs
-      // plein écran du lecteur = vidéo seule (sans chat) ; on ne pivote en paysage que si la vidéo est en paysage
-      if (!videoLandscape()) return;
-      try { if (window.matchMedia('(pointer: coarse)').matches && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(function () {}); } catch (e) {}
-    });
-    plyrPlayer.on('exitfullscreen', function () {
-      if (isFs() || orient.want) return;
-      try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
-    });
+  // Lecteur : barre de commandes sur mesure (voir #vp dans app.html), pilotée directement par la balise <video>
+  var vp = $('vp'), vpSeek = $('vp-seek'), vpHideT = null, vpDrag = null, vpMenuOpen = false, vpSyncT = null;
+  function vpFmt(t) {
+    if (!isFinite(t) || t < 0) t = 0;
+    var h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), sec = Math.floor(t % 60);
+    return (h ? h + ':' + (m < 10 ? '0' : '') + m : (m < 10 ? '0' : '') + m) + ':' + (sec < 10 ? '0' : '') + sec;
   }
+  // temps écoulé / durée totale (ex. 00:00 / 09:56), remplissage et zone déjà chargée
+  function vpPaint(t, d) {
+    $('vp-cur').textContent = vpFmt(t); $('vp-dur').textContent = vpFmt(d);
+    var pct = d ? Math.max(0, Math.min(100, t / d * 100)) : 0;
+    vp.style.setProperty('--vp-fill', pct + '%');
+    vpSeek.setAttribute('aria-valuenow', String(Math.round(pct)));
+    vpSeek.setAttribute('aria-valuetext', vpFmt(t) + ' / ' + vpFmt(d));
+    var buf = 0;
+    try { var br = video.buffered; for (var i = 0; i < br.length; i++) if (br.start(i) <= t + 0.5 && br.end(i) > buf) buf = br.end(i); } catch (e) {}
+    vp.style.setProperty('--vp-buf', (d ? Math.min(100, buf / d * 100) : 0) + '%');
+  }
+  function vpUpdate() {
+    if (vpDrag !== null) return;
+    var d = video.duration;
+    vpPaint(video.currentTime || 0, isFinite(d) && d > 0 ? d : 0);
+  }
+  ['timeupdate', 'durationchange', 'loadedmetadata', 'progress', 'seeked', 'emptied'].forEach(function (ev) { video.addEventListener(ev, vpUpdate); });
+  // nom du fichier en haut du lecteur : seulement les premières lettres
+  function vpNameSync() {
+    var top = $('vp-top'), fn = $('fname');
+    var raw = ((fn && fn.textContent) || '').split(' · ')[0].replace(/\.[A-Za-z0-9]{2,4}$/, '').trim();
+    if (!vp.classList.contains('loaded') || !raw) { top.hidden = true; return; }
+    var max = window.matchMedia && window.matchMedia('(max-width: 860px)').matches ? 14 : 22;
+    $('vp-name').textContent = raw.length > max ? raw.slice(0, max).trim() + '…' : raw;
+    top.hidden = false;
+  }
+  if ($('fname') && window.MutationObserver) new MutationObserver(vpNameSync).observe($('fname'), { childList: true, characterData: true, subtree: true });
+  video.addEventListener('loadedmetadata', function () { vp.classList.add('loaded'); vpNameSync(); vpStack(); });
+  video.addEventListener('emptied', function () { vp.classList.remove('loaded'); vp.classList.add('is-paused', 'show'); vpNameSync(); vpStack(); });
+  // afficher / masquer la barre (même durée que l'ancienne : elle se cache 2 s après le dernier mouvement, jamais en pause)
+  function vpStack() { if (typeof plSync === 'function') plSync(); if (typeof fsSyncBar === 'function') fsSyncBar(); }
+  function vpShow() {
+    vp.classList.add('show'); clearTimeout(vpHideT);
+    if (!video.paused && vpDrag === null && !vpMenuOpen) vpHideT = setTimeout(vpHide, 2000);
+    vpStack();
+  }
+  function vpHide() {
+    if (video.paused || vpDrag !== null || vpMenuOpen) return;
+    clearTimeout(vpHideT); vp.classList.remove('show'); vpStack();
+  }
+  vp.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse') vpShow(); });
+  vp.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse' && e.target !== video) vpShow(); });
+  // passer sur l'icône Taille (posée au-dessus du lecteur) ne doit pas masquer la barre
+  vp.addEventListener('mouseleave', function (e) { var t = e.relatedTarget; if (t && t.closest && t.closest('#fsbar')) return; vpHide(); });
+  video.addEventListener('play', function () { vp.classList.remove('is-paused'); vpShow(); });
+  video.addEventListener('pause', function () { vp.classList.add('is-paused', 'show'); clearTimeout(vpHideT); vpStack(); });
+  function vpToggle() {
+    if (pv.starved) return;                 // en attente de données : le spinner reste, la lecture reprend toute seule
+    if (video.paused) { var pr = video.play(); if (pr && pr.catch) pr.catch(function () {}); } else video.pause();
+  }
+  // clic sur l'image : lecture / pause à la souris ; au toucher, un appui affiche ou masque la barre
+  video.addEventListener('click', function () {
+    var fine = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    if (fine) { vpToggle(); return; }
+    if (vp.classList.contains('show') && !video.paused) { clearTimeout(vpHideT); vp.classList.remove('show'); vpStack(); } else vpShow();
+  });
+  $('vp-play').addEventListener('click', function () { vpToggle(); vpShow(); });
+  $('vp-big').addEventListener('click', function () { vpToggle(); vpShow(); });
+  // son (ordinateur seulement : masqué sur mobile)
+  function vpVol() {
+    var v = video.muted ? 0 : video.volume;
+    vp.classList.toggle('is-muted', video.muted || video.volume === 0);
+    $('vp-vol').value = String(v); $('vp-vol').style.setProperty('--vv', (v * 100) + '%');
+  }
+  video.addEventListener('volumechange', vpVol);
+  $('vp-mute').addEventListener('click', function () { video.muted = !video.muted; if (!video.muted && video.volume === 0) video.volume = 0.5; vpShow(); });
+  $('vp-vol').addEventListener('input', function (e) { var v = +e.target.value; video.volume = v; video.muted = v === 0; vpShow(); });
+  vpVol();
+  // ---------- image de départ (poster) et vignettes au survol de la barre (sprite) ----------
+  // Tirées de la vidéo elle-même, pour les sources en fichier (pas pour le flux direct, qui n'a pas de durée).
+  var prevT = { id: 0, sheet: null, step: 0, n: 0, cols: 10, w: 160, h: 90 };
+  function buildPreviews(url) {
+    var id = ++prevT.id; prevT.sheet = null;
+    var v = document.createElement('video');
+    v.muted = true; v.preload = 'auto'; v.src = url;
+    var sheet = null, sx = null, i = 0, n = 0, step = 0, d = 0, posterPhase = false;
+    function stop() { v.removeEventListener('seeked', onSeeked); v.removeAttribute('src'); try { v.load(); } catch (e) {} }
+    function onSeeked() {
+      if (id !== prevT.id) return stop();
+      if (posterPhase) {
+        try {
+          var pw = Math.min(640, v.videoWidth || 640), ph = Math.round(pw * (v.videoHeight || 360) / (v.videoWidth || 640));
+          var pc = document.createElement('canvas'); pc.width = pw; pc.height = ph;
+          pc.getContext('2d').drawImage(v, 0, 0, pw, ph);
+          if (id === prevT.id) video.poster = pc.toDataURL('image/jpeg', 0.8);
+        } catch (e) {}
+        return stop();
+      }
+      try { sx.drawImage(v, (i % prevT.cols) * prevT.w, Math.floor(i / prevT.cols) * prevT.h, prevT.w, prevT.h); } catch (e) {}
+      i++;
+      if (i < n) { v.currentTime = Math.min(i * step, Math.max(0, d - 0.1)); return; }
+      prevT.sheet = sheet; prevT.step = step; prevT.n = n;
+      posterPhase = true; v.currentTime = Math.min(d * 0.1, 5);
+    }
+    v.addEventListener('loadedmetadata', function () {
+      if (id !== prevT.id) return stop();
+      d = v.duration;
+      if (!isFinite(d) || d <= 0) return stop();
+      n = Math.max(1, Math.min(100, Math.ceil(d / 5)));       // une vignette toutes les 5 s, 100 au maximum
+      step = d / n;
+      sheet = document.createElement('canvas');
+      sheet.width = prevT.cols * prevT.w; sheet.height = Math.ceil(n / prevT.cols) * prevT.h;
+      sx = sheet.getContext('2d');
+      v.addEventListener('seeked', onSeeked);
+      v.currentTime = 0;
+    });
+    v.addEventListener('error', stop);
+  }
+  function previewHover(e) {
+    var d = video.duration, tip = $('vp-tip');
+    if (!tip || !isFinite(d) || !d) { if (tip) tip.hidden = true; return; }
+    var r = vpSeek.getBoundingClientRect(), x = Math.max(0, Math.min(r.width, e.clientX - r.left));
+    var t = (x / (r.width || 1)) * d;
+    var half = Math.min(80, r.width / 2);
+    tip.style.left = Math.max(half * 0.7, Math.min(r.width - half * 0.7, x)) + 'px';
+    $('vp-tipt').textContent = vpFmt(t);
+    if (prevT.sheet) {
+      var k = Math.min(prevT.n - 1, Math.floor(t / prevT.step)), c = $('vp-tipc').getContext('2d');
+      c.drawImage(prevT.sheet, (k % prevT.cols) * prevT.w, Math.floor(k / prevT.cols) * prevT.h, prevT.w, prevT.h, 0, 0, $('vp-tipc').width, $('vp-tipc').height);
+    }
+    tip.hidden = false;
+  }
+  vpSeek.addEventListener('pointermove', previewHover);
+  vpSeek.addEventListener('pointerdown', previewHover);
+  vpSeek.addEventListener('pointerleave', function () { $('vp-tip').hidden = true; });
+  vpSeek.addEventListener('pointerup', function () { $('vp-tip').hidden = true; });
+
+  // barre de progression : on glisse, la position n'est envoyée qu'au relâchement (pas de rafale de synchro)
+  function vpFrac(e) { var r = vpSeek.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / (r.width || 1))); }
+  vpSeek.addEventListener('pointerdown', function (e) {
+    var d = video.duration; if (!isFinite(d) || !d) return;
+    vpDrag = vpFrac(e); try { vpSeek.setPointerCapture(e.pointerId); } catch (x) {}
+    vpPaint(vpDrag * d, d); clearTimeout(vpHideT); e.preventDefault();
+  });
+  vpSeek.addEventListener('pointermove', function (e) { if (vpDrag === null) return; vpDrag = vpFrac(e); vpPaint(vpDrag * video.duration, video.duration); });
+  function vpEndSeek(commit) {
+    if (vpDrag === null) return;
+    var f = vpDrag; vpDrag = null;
+    if (commit) { try { video.currentTime = f * video.duration; } catch (e) {} }
+    vpShow(); vpUpdate();
+  }
+  vpSeek.addEventListener('pointerup', function () { vpEndSeek(true); });
+  vpSeek.addEventListener('pointercancel', function () { vpEndSeek(false); });
+  vpSeek.addEventListener('keydown', function (e) {
+    var d = video.duration; if (!isFinite(d) || !d) return;
+    var t = video.currentTime, n = null;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') n = t + 5; else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') n = t - 5;
+    else if (e.key === 'Home') n = 0; else if (e.key === 'End') n = d;
+    if (n === null) return;
+    e.preventDefault(); video.currentTime = Math.max(0, Math.min(d, n)); vpShow();
+  });
+  // plein écran du lecteur (vidéo seule, sans chat). Sur téléphone, l'écran pivote tout seul selon la vidéo :
+  // vidéo en paysage → paysage, vidéo verticale → portrait. 1) on demande le verrouillage au système (Android / Chrome) ;
+  // 2) si l'écran reste en portrait pour une vidéo en paysage (iPhone), le lecteur pivote avec le CSS (classe « srot »).
+  var stageEl = $('stage'), sfsPseudo = false, sfsRot = false, sfsLocked = false, sfsTm = null;
+  function sfsReal() { var el = document.fullscreenElement || document.webkitFullscreenElement; return !!el && el === stageEl; }
+  function sfsOn() { return sfsReal() || sfsPseudo; }
+  function sfsApply() {
+    var on = sfsOn();
+    if (!on && stageEl.classList.contains('sfs')) { stageEl.classList.add('sfs-out'); setTimeout(function () { stageEl.classList.remove('sfs-out'); }, 500); }
+    stageEl.classList.toggle('sfs', on);
+    stageEl.classList.toggle('spfs', sfsPseudo);
+    stageEl.classList.toggle('srot', !!(on && sfsPseudo && sfsRot && devicePortrait()));
+    vp.classList.toggle('is-fs', on);
+    $('vp-fs').setAttribute('aria-pressed', on ? 'true' : 'false');
+    vpShow();
+  }
+  function sfsOrient(on) {
+    clearTimeout(sfsTm); sfsRot = false;
+    if (!on) {
+      if (sfsLocked) { try { screen.orientation.unlock(); } catch (e) {} sfsLocked = false; }
+      sfsApply(); return;
+    }
+    var wantLand = videoLandscape();
+    function settle() {
+      if (!sfsOn()) return;
+      if (wantLand && devicePortrait()) {
+        sfsRot = true;
+        if (!sfsPseudo && sfsReal()) { sfsPseudo = true; try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {} }
+      }
+      sfsApply();
+    }
+    function finish(ok, delay) { sfsLocked = !!ok; sfsTm = setTimeout(settle, delay); }
+    var pr = null;
+    try {
+      if (window.matchMedia('(pointer: coarse)').matches && screen.orientation && screen.orientation.lock) pr = screen.orientation.lock(wantLand ? 'landscape' : 'portrait');
+    } catch (e) { pr = null; }
+    if (pr && pr.then) pr.then(function () { finish(true, 700); }, function () { finish(false, 0); });   // 700 ms : le temps que l'écran pivote vraiment
+    else finish(false, 0);
+  }
+  function sfsEnter() {
+    var req = stageEl.requestFullscreen || stageEl.webkitRequestFullscreen;
+    function simulate() { sfsPseudo = true; sfsApply(); sfsOrient(true); }
+    if (!req) { simulate(); return; }
+    var pr;
+    try { pr = req.call(stageEl); } catch (e) { simulate(); return; }
+    if (pr && pr.catch) pr.catch(simulate);
+  }
+  function sfsExit() {
+    if (sfsPseudo) { sfsPseudo = false; sfsOrient(false); return; }
+    try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {}
+  }
+  function onSfsChange() {
+    if (sfsReal()) { sfsPseudo = false; sfsApply(); sfsOrient(true); }
+    else if (!sfsPseudo && stageEl.classList.contains('sfs')) sfsOrient(false);   // sortie du plein écran réel
+    else sfsApply();
+  }
+  document.addEventListener('fullscreenchange', onSfsChange);
+  document.addEventListener('webkitfullscreenchange', onSfsChange);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && sfsPseudo) sfsExit(); });
+  window.addEventListener('resize', function () { if (sfsOn()) sfsApply(); });
+  window.addEventListener('orientationchange', function () { setTimeout(function () { if (sfsOn()) sfsApply(); }, 200); });
+  // dimensions de la vidéo connues après coup (ou nouvelle vidéo) : on réévalue le sens de l'écran
+  video.addEventListener('loadedmetadata', function () { if (sfsOn()) sfsOrient(true); });
+  $('vp-fs').addEventListener('click', function () { if (sfsOn()) sfsExit(); else sfsEnter(); });
+  // mode cinéma : toute la salle (vidéo + chat) en plein écran, avec son menu du haut
+  $('vp-cin').addEventListener('click', function () { toggleCinema(); vpShow(); });
+  // bouton Sync : même action que « Synchroniser », avec un point vert quand quelqu'un est connecté
+  $('vp-sync').addEventListener('click', function () {
+    var b = $('btn-sync'); if (b) b.click();
+    var T = I18N[curLang] || I18N.fr, tx = $('vp-sync-t');
+    tx.textContent = T.pb_synced || 'Synced';
+    clearTimeout(vpSyncT); vpSyncT = setTimeout(function () { tx.textContent = (I18N[curLang] || I18N.fr).pb_sync || 'Sync'; }, 2500);
+    vpShow();
+  });
+  function vpConn() { var d = $('dot'); $('vp-sync').classList.toggle('ok', !!d && d.classList.contains('ok')); }
+  if ($('dot') && window.MutationObserver) new MutationObserver(vpConn).observe($('dot'), { attributes: true, attributeFilter: ['class'] });
+  vpConn();
   var PREFIX = 'samaraf-series-';
   var CH = 65536;                       // taille d'un morceau envoyé
   var peer = null, conns = [], isHost = false, myName = '', roomCode = '', roomId = '', myDev = '', inviteMode = false;
@@ -163,7 +374,7 @@
     var oc = openConns(); if (!oc.length) return;
     try { oc[0].send({ t: 'ready', ok: hasVideo && video.readyState >= 2 }); } catch (e) {}
   }, 1500);
-  var WINDOW = 32;   // morceaux envoyés sans accusé de réception (32 × 64 Ko = 2 Mo)
+  var WINDOW = 128;  // morceaux envoyés sans accusé de réception (128 × 64 Ko = 8 Mo)
   function mbTxt(b) { return (b / 1048576).toFixed(1) + ' Mo'; }
   // message système affiché au plus une fois par période (évite d'inonder le chat)
   var sysAt = {};
@@ -260,6 +471,18 @@
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible' && (sendsActive > 0 || rtcBroadcaster || !$('room').hidden)) holdScreen(true);
   });
+  // attend que le tampon d'envoi du canal repasse sous la limite : événement « bufferedamountlow » (pas de scrutation)
+  function waitDrain(c, high) {
+    var dc = c.dataChannel;
+    if (!dc || dc.readyState !== 'open' || dc.bufferedAmount <= high) return Promise.resolve();
+    return new Promise(function (res) {
+      var t;
+      function done() { dc.removeEventListener('bufferedamountlow', done); dc.removeEventListener('close', done); clearTimeout(t); res(); }
+      dc.bufferedAmountLowThreshold = Math.floor(high / 4);
+      dc.addEventListener('bufferedamountlow', done); dc.addEventListener('close', done);
+      t = setTimeout(done, 1000);                                                 // filet de sécurité
+    });
+  }
   function sendWholeFile(pid, tries, from) {
     tries = tries || 0; from = Math.floor((from || 0) / 65536) * 65536;
     if (!localFile || !peer || roomMode !== 'file') return;
@@ -283,10 +506,17 @@
         sysOnce('sendfail', "Impossible d'ouvrir la connexion d'envoi. Change de réseau (Wi-Fi ou données) ou demande à ton ami de recharger la page.", 60000);
       }
     }, 25000);
-    var acked = from / 65536, lastAckAt = Date.now();
+    // protocole d'envoi à la PairDrop : en-tête (« header »), morceaux de 64 Ko, « partition » de 1 Mo confirmée par l'ami
+    // (« partition-received »), progression renvoyée par l'ami (« progress »), fin confirmée (« file-transfer-complete »)
+    var acked = from, lastAckAt = Date.now(), showAck = null, partWait = false, doneSeen = false;
     c.on('data', function (d) {
       if (typeof d !== 'string') return;
-      try { var m = JSON.parse(d); if (m.k === 'ack' && m.id === id && m.n > acked) { acked = m.n; lastAckAt = Date.now(); c.actAt = lastAckAt; } } catch (e) {}
+      var m; try { m = JSON.parse(d); } catch (e) { return; }
+      if (m.id !== id) return;
+      lastAckAt = Date.now(); c.actAt = lastAckAt;
+      if (m.type === 'partition-received') partWait = false;
+      else if (m.type === 'progress') { var b = Math.round(m.progress * f.size); if (b > acked) { acked = b; if (showAck) showAck(); } }
+      else if (m.type === 'file-transfer-complete') doneSeen = true;
     });
     c.on('open', async function () {
       clearTimeout(openTimer);
@@ -297,26 +527,41 @@
         var key = pct.toFixed(1);
         if (key === lastPct) return;
         lastPct = key;
-        if (!sendHidden && !anyReady()) setDrop('Envoi de la vidéo à ' + who, f.name + ' · ' + mbTxt(bytes) + ' / ' + mbTxt(f.size) + ' · ' + pct.toFixed(1) + ' %', false, Math.floor(pct));
+        if (!sendHidden && !anyReady()) setTransfer(tx('x_send') + who, f.name, bytes, f.size);
       }
+      showAck = function () { show(Math.min(f.size, acked)); };
       try {
-        c.send(JSON.stringify({ k: 'meta', id: id, key: fileKeyOf(f), name: f.name, size: f.size, type: f.type || 'video/mp4', from: from }));
-        var SL = 65536, sent = acked;
+        c.send(JSON.stringify({ type: 'header', id: id, key: fileKeyOf(f), name: f.name, size: f.size, mime: f.type || 'video/mp4', from: from }));
+        var SL = 65536, BIG = 1048576;
         show(from);
-        for (var off = from; off < f.size; off += SL) {
+        for (var off = from; off < f.size; off += BIG) {
           if (id !== xferId || c.dead || !c.open) return;                        // autre fichier, nouvel envoi, ou ami parti
-          // on n'envoie pas plus loin que l'accusé de réception : pas de file qui gonfle en mémoire
-          while (c.open && !c.dead && (sent - acked > WINDOW || (c.dataChannel && c.dataChannel.bufferedAmount > 4194304))) {
-            if (sent - acked > WINDOW && Date.now() - lastAckAt > 30000) throw new Error('stall');
-            await sleep(20);
+          var end = Math.min(f.size, off + BIG);
+          var big = await readSlice(f, off, end);                                // relit en cas d'échec ponctuel
+          for (var p = 0; p < big.byteLength; p += SL) {
+            if (id !== xferId || c.dead || !c.open) return;
+            await waitDrain(c, 2097152);
+            if (c.dead || !c.open) return;
+            c.send(big.slice(p, Math.min(big.byteLength, p + SL)));
+            c.actAt = Date.now();
           }
-          c.send(await readSlice(f, off, Math.min(f.size, off + SL)));           // relit en cas d'échec ponctuel
-          sent++; c.actAt = Date.now();
-          show(Math.min(f.size, off + SL));
+          if (end < f.size) {
+            // fin de partition : on attend la confirmation de l'ami avant d'envoyer la suivante
+            c.send(JSON.stringify({ type: 'partition', id: id, offset: end }));
+            partWait = true;
+            while (partWait && id === xferId && c.open && !c.dead) {
+              if (Date.now() - lastAckAt > 30000) throw new Error('stall');
+              await sleep(20);
+            }
+          }
+          showAck();
         }
-        if (id === xferId && c.open && !c.dead) c.send(JSON.stringify({ k: 'end', id: id }));
-        while (c.open && !c.dead && c.dataChannel && c.dataChannel.bufferedAmount > 0) await sleep(100);
-        show(100);
+        // dernier morceau : on attend la confirmation de fin de l'ami
+        while (!doneSeen && id === xferId && c.open && !c.dead) {
+          if (Date.now() - lastAckAt > 30000) throw new Error('stall');
+          await sleep(100);
+        }
+        showAck();
         await sleep(1500);
       } catch (e) {
         console.error('[fichier]', e);
@@ -357,18 +602,18 @@
   function pvFresh() {
     return { on: false, active: false, done: false, failed: false, key: '', name: '', segs: [], batch: [], batchBytes: 0, got: 0, size: 0,
              mime: 'video/mp4', fullDur: 0, snapBytes: 0, nextProbe: 0, swapping: false, probing: false, lastSwap: 0, guard: false,
-             lastPlaying: false, waitingSince: 0 };
+             lastPlaying: false, waitingSince: 0, starved: false };
   }
   var pv = pvFresh();
-  function pvReset() { pv = pvFresh(); setXfer(''); }
+  function pvReset() { pv = pvFresh(); setXfer(''); rgStop(); }
   function pvStart(m) {
     if (!pvOpt || roomMode !== 'file' || localFile) { pv.on = false; return; }
     if (pv.on && pv.active && !pv.done && pv.key === m.key) {          // l'hôte relance l'envoi : la lecture en cours continue
-      pv.segs = []; pv.batch = []; pv.batchBytes = 0; pv.got = 0; return;
+      pv.segs = []; pv.batch = []; pv.batchBytes = 0; pv.got = m.from || 0; pv.prefix = null; pv.waitPrefix = !!m.from; return;
     }
     pvReset();
     pv.on = true; pv.key = m.key; pv.name = m.name; pv.size = m.size;
-    pv.mime = mimeFor(m.name, m.type);
+    pv.mime = mimeFor(m.name, m.mime);
     pv.nextProbe = Math.min(m.size, 4194304);
     pv.got = m.from || 0; pv.waitPrefix = !!m.from;
   }
@@ -446,7 +691,7 @@
   // nouvel instantané (plus de données), même position
   function pvSwap(t, userInit) {
     if (!pv.active || pv.done || pv.swapping) return;
-    pv.swapping = true;
+    pv.swapping = true; pv.starved = false;
     var me = pv, cur = (typeof t === 'number') ? t : video.currentTime, snap = pv.got, wasPlaying = pv.lastPlaying;
     var url = URL.createObjectURL(pvBlob());
     pvLoadSrc(url, cur, wasPlaying, function () {
@@ -454,6 +699,7 @@
       return pvAvailAt(snap);
     }, function () {
       me.swapping = false;
+      if (!pv.starved) vpSpin(false);
       if (userInit) { try { broadcast(stateMsg()); } catch (e) {} }
     });
   }
@@ -461,9 +707,10 @@
   function pvFinal(url, label, n) {
     if (pv.swapping && (n || 0) < 50) { setTimeout(function () { pvFinal(url, label, (n || 0) + 1); }, 200); return; }
     var me = pv, t = video.currentTime, wasPlaying = pv.lastPlaying || !video.paused;
-    me.done = true; me.swapping = true;
+    me.done = true; me.swapping = true; me.starved = false;
     pvLoadSrc(url, t, wasPlaying, null, function () {
       me.swapping = false; me.active = false; me.on = false; me.segs = []; me.batch = [];
+      vpSpin(false);
     });
     $('fname').textContent = label;
   }
@@ -496,31 +743,216 @@
     setTimeout(function () { pv.guard = false; }, 400);
   });
   video.addEventListener('waiting', function () { if (pv.active && !pv.done && !pv.waitingSince) pv.waitingSince = Date.now(); });
+  // spinner du lecteur : affiché quand la vidéo attend des données (fin de ce qui est déjà reçu, chargement)
+  function vpSpin(on) { vp.classList.toggle('is-loading', !!on); }
+  video.addEventListener('waiting', function () { if (!video.paused && !video.ended) vpSpin(true); });
+  ['playing', 'canplay', 'pause', 'seeked', 'ended'].forEach(function (ev) {
+    video.addEventListener(ev, function () { if (!pv.starved && !pv.swapping) vpSpin(false); });
+  });
+  // la lecture a rattrapé la fin des données reçues : le navigateur croit que le fichier est fini (« ended » et saut à la fin).
+  // On revient juste avant la fin des données, en pause, avec le spinner, jusqu'à l'arrivée de la suite (pvSwap).
+  function pvStarve() {
+    if (!pv.active || pv.done || pv.swapping || pv.starved) return;
+    pv.starved = true; pv.lastPlaying = true;
+    pv.guard = true; applyingUntil = Date.now() + 3000;
+    try { video.currentTime = Math.max(0, pvSnapAvail() - 1); } catch (e) {}
+    try { video.pause(); } catch (e) {}
+    vpSpin(true);
+    setTimeout(function () { pv.guard = false; }, 400);
+  }
+  video.addEventListener('ended', function () {
+    if (pv.active && !pv.done && pv.size && pv.got < pv.size) pvStarve();
+  });
   video.addEventListener('playing', function () { pv.waitingSince = 0; pv.lastPlaying = true; });
-  video.addEventListener('pause', function () { if (!video.ended && !pv.swapping) pv.lastPlaying = false; });
+  video.addEventListener('pause', function () { if (!video.ended && !pv.swapping && !pv.starved) pv.lastPlaying = false; });
   setInterval(function () {
     if (!pv.on || pv.done || pv.failed || localFile || pv.swapping || pv.probing || pv.waitPrefix) return;
     var now = Date.now();
     if (!pv.active) { if (pv.got >= pv.nextProbe) pvProbe(); return; }
     var fresh = pv.got - pv.snapBytes;
     if (fresh <= 0 || now - pv.lastSwap < 2500) return;
-    var stalled = video.ended || !!video.error || (pv.waitingSince && now - pv.waitingSince > 1500);
+    var stalled = video.ended || pv.starved || !!video.error || (pv.waitingSince && now - pv.waitingSince > 1500);
     if (fresh < (stalled ? 524288 : pvStep())) return;
     if (stalled || video.currentTime >= pvSnapAvail() - 20) pvSwap();
   }, 1000);
+
+  /* =====================================================
+     LECTURE À LA DEMANDE PAR PLAGES D'OCTETS (mode fichier complet, côté ami)
+     Un petit service worker (sw-a2g.js) fait passer la vidéo par une adresse virtuelle « a2g-stream/… ».
+     Quand le lecteur demande une plage d'octets :
+       - déjà sur le disque de l'ami (point de contrôle) ou fichier complet → lu en local ;
+       - sinon → demandée à l'hôte sur une connexion dédiée « range » (blocs de 1 Mo, préchargement du bloc suivant).
+     Résultat : on peut sauter n'importe où pendant la réception, sans « instantanés » ni retour en arrière,
+     même si l'index MP4 est à la fin du fichier. Le téléchargement continu en parallèle (et reste reprenable).
+     Sans service worker (navigateur non compatible) : l'ancien système d'instantanés reste utilisé.
+     ===================================================== */
+  var RG_BLK = 1048576, RG_MAX = 2097152, RG_FRAME = 61440;
+  var swOK = false, rg = null;
+  (function swInit() {
+    if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
+    navigator.serviceWorker.addEventListener('controllerchange', function () { swOK = true; });
+    navigator.serviceWorker.addEventListener('message', function (e) {
+      var m = e.data, port = e.ports && e.ports[0];
+      if (!m || m.a2g !== 'read' || !port) return;
+      var me = rg;
+      if (!me || me.sid !== m.sid) { port.postMessage({ ok: false }); return; }
+      rgRead(me, +m.a || 0, +m.b || 0).then(function (buf) {
+        port.postMessage({ ok: true, size: me.size, mime: me.mime, start: Math.max(0, +m.a || 0), data: buf }, [buf]);
+      }, function () { port.postMessage({ ok: false }); });
+    });
+    navigator.serviceWorker.register('sw-a2g.js').then(function () { return navigator.serviceWorker.ready; })
+      .then(function () { if (navigator.serviceWorker.controller) swOK = true; })
+      .catch(function () {});
+  })();
+  function rgBegin(st, m) {
+    if (rg && rg.key === m.key) { rg.st = st; return; }             // reprise du même fichier : la lecture continue
+    pvReset();                                                      // (arrête aussi une ancienne lecture à la demande)
+    var sid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    rg = { sid: sid, key: m.key, size: m.size, mime: mimeFor(m.name, m.mime), st: st, conn: null, connP: null,
+           cache: new Map(), rid: 0, full: null, dfile: null, dfileCk: -1 };
+    startVideo('a2g-stream/' + sid + '.mp4', m.name + ' · réception en cours');
+    showToast('Vidéo', 'prête : tu peux lancer la lecture pendant la réception.');
+  }
+  function rgStop() {
+    var me = rg; rg = null;
+    if (!me) return;
+    if (me.conn) { try { me.conn.close(); } catch (e) {} }
+  }
+  // transfert terminé : le fichier complet est local, on ne change pas la source de la vidéo
+  function rgFull(file, label) {
+    if (!rg) return;
+    rg.full = file; rg.cache.clear();
+    if (rg.conn) { try { rg.conn.close(); } catch (e) {} rg.conn = null; }
+    $('fname').textContent = label;
+    pv.done = true; pv.on = false;
+  }
+  async function rgRead(me, a, b) {
+    b = Math.min(me.size, b > a ? b : me.size, a + RG_MAX);
+    if (a >= b) return new ArrayBuffer(0);
+    if (me.full) return me.full.slice(a, b).arrayBuffer();
+    var st = me.st;
+
+    if (st && st.fh && st.ck >= b) {                                // zone déjà validée sur le disque
+      try {
+        if (!me.dfile || me.dfileCk !== st.ck) { me.dfile = await st.fh.getFile(); me.dfileCk = st.ck; }
+        return await me.dfile.slice(a, b).arrayBuffer();
+      } catch (e) { me.dfile = null; me.dfileCk = -1; }              // fichier modifié entre-temps : on passe par l'hôte
+    }
+    var out = new Uint8Array(b - a), pos = a;
+    while (pos < b) {
+      var bi = Math.floor(pos / RG_BLK), blk = await rgBlock(me, bi);
+      var o = pos - bi * RG_BLK, n = Math.min(blk.byteLength - o, b - pos);
+      if (n <= 0) throw new Error('bloc incomplet');
+      out.set(blk.subarray(o, o + n), pos - a); pos += n;
+    }
+    if (b < me.size) rgBlock(me, Math.floor((b - 1) / RG_BLK) + 1).catch(function () {});   // préchargement du bloc suivant
+    return out.buffer;
+  }
+  function rgBlock(me, i) {
+    var p = me.cache.get(i);
+    if (p) return p;
+    var a = i * RG_BLK, b = Math.min(me.size, a + RG_BLK);
+    if (a >= me.size) return Promise.resolve(new Uint8Array(0));
+    p = rgFetch(me, a, b).then(function (u) { return u; }, function (e) { me.cache.delete(i); throw e; });
+    me.cache.set(i, p);
+    if (me.cache.size > 24) me.cache.delete(me.cache.keys().next().value);
+    return p;
+  }
+  function rgConn(me) {
+    if (me.conn && me.conn.open) return Promise.resolve(me.conn);
+    if (me.connP) return me.connP;
+    me.connP = new Promise(function (res, rej) {
+      if (!peer) { rej(new Error('pas de connexion')); return; }
+      var c = peer.connect(peerId(roomId), { label: 'range', serialization: 'raw', reliable: true }), t;
+      c.pend = {};
+      t = setTimeout(function () { try { c.close(); } catch (e) {} rej(new Error('connexion range trop longue')); }, 15000);
+      c.on('open', function () { clearTimeout(t); me.conn = c; res(c); });
+      c.on('data', function (d) { rgData(c, d); });
+      c.on('close', function () { clearTimeout(t); rgFail(me, c); rej(new Error('fermée')); });
+      c.on('error', function () { clearTimeout(t); rgFail(me, c); rej(new Error('erreur')); });
+    }).then(function (c) { me.connP = null; return c; }, function (e) { me.connP = null; throw e; });
+    return me.connP;
+  }
+  function rgFetch(me, a, b, tries) {
+    tries = tries || 0;
+    return rgConn(me).then(function (c) {
+      return new Promise(function (res, rej) {
+        var id = ++me.rid, e = { parts: [], n: 0, res: res, rej: rej, timer: null };
+        e.arm = function () { clearTimeout(e.timer); e.timer = setTimeout(function () { delete c.pend[id]; rej(new Error('délai dépassé')); }, 20000); };
+        e.arm(); c.pend[id] = e;
+        try { c.send(JSON.stringify({ r: id, k: me.key, a: a, b: b })); } catch (x) { clearTimeout(e.timer); delete c.pend[id]; rej(x); }
+      });
+    }).catch(function (err) {
+      if (tries < 2 && rg === me) return sleep(500 * (tries + 1)).then(function () { return rgFetch(me, a, b, tries + 1); });   // coupure : nouvelle connexion
+      throw err;
+    });
+  }
+  function rgData(c, d) {
+    if (typeof d === 'string' || !d || d.byteLength < 8) return;
+    var v = new DataView(d), id = v.getUint32(0), fl = v.getUint32(4), e = c.pend && c.pend[id];
+    if (!e) return;
+    if (fl & 2) { delete c.pend[id]; clearTimeout(e.timer); e.rej(new Error('refusé par l’hôte')); return; }
+    if (d.byteLength > 8) { var u = new Uint8Array(d, 8); e.parts.push(u); e.n += u.byteLength; }
+    e.arm();
+    if (fl & 1) {
+      delete c.pend[id]; clearTimeout(e.timer);
+      var out = new Uint8Array(e.n), p = 0;
+      e.parts.forEach(function (u) { out.set(u, p); p += u.byteLength; });
+      e.res(out);
+    }
+  }
+  function rgFail(me, c) {
+    var pend = c.pend || {}; c.pend = {};
+    Object.keys(pend).forEach(function (k) { clearTimeout(pend[k].timer); pend[k].rej(new Error('connexion fermée')); });
+    if (me.conn === c) me.conn = null;
+  }
+  // hôte : sert les plages demandées par l'ami (comme un mini serveur HTTP « Range » en P2P)
+  function rgServe(c) {
+    var chain = Promise.resolve();
+    c.on('data', function (d) {
+      if (typeof d !== 'string') return;
+      var m; try { m = JSON.parse(d); } catch (e) { return; }
+      if (!m || typeof m.r !== 'number') return;
+      chain = chain.then(function () { return rgReply(c, m); }).catch(function () {});     // une demande à la fois par ami
+    });
+    c.on('error', function () {});
+  }
+  async function rgReply(c, m) {
+    function frame(flags, u8) {
+      var f = new Uint8Array(8 + (u8 ? u8.byteLength : 0)), v = new DataView(f.buffer);
+      v.setUint32(0, m.r); v.setUint32(4, flags);
+      if (u8) f.set(u8, 8);
+      return f;
+    }
+    try {
+      if (!localFile || roomMode !== 'file' || m.k !== fileKeyOf(localFile)) throw new Error('autre fichier');
+      var fc = prepareSend(localFile), f = fc.file || await fc.p;                      // même fichier (faststart) que l'envoi complet
+      var a = Math.max(0, Math.min(+m.a || 0, f.size)), b = Math.max(a, Math.min(+m.b || 0, f.size, a + 4194304));
+      if (b === a) { c.send(frame(1)); return; }
+      var buf = new Uint8Array(await readSlice(f, a, b));
+      for (var o = 0; o < buf.byteLength; o += RG_FRAME) {
+        if (!c.open) return;
+        await waitDrain(c, 1048576);
+        var e = Math.min(buf.byteLength, o + RG_FRAME);
+        c.send(frame(e >= buf.byteLength ? 1 : 0, buf.subarray(o, e)));
+      }
+    } catch (err) { try { if (c.open) c.send(frame(2)); } catch (x) {} }
+  }
+
   // progression dans la barre sous la vidéo
   function rxShow(st) {
     var now = Date.now();
     if (now - (st.shownAt || 0) < 250 && st.got < st.meta.size) return;
     st.shownAt = now;
     var pct = Math.min(100, 100 * st.got / st.meta.size);
-    if (hasVideo) {                                  // la vidéo est déjà chargée : pas d'overlay par-dessus la lecture, seulement la progression
+    if (video.readyState >= 2) st.cardDone = true;   // la vidéo a joué une fois : la carte ne revient plus pour ce fichier
+    if (st.cardDone || (hasVideo && video.readyState >= 2)) {   // ensuite : seulement la progression dans la barre (le spinner du lecteur gère les chargements)
       $('drop').hidden = true;
       setXfer('Réception ' + Math.floor(pct) + ' %');   // seulement l'état et le pourcentage
       return;
     }
     setXfer('');
-    setDrop('Réception de la vidéo', st.meta.name + ' · ' + mbTxt(st.got) + ' / ' + mbTxt(st.meta.size) + ' · ' + pct.toFixed(1) + ' %', false, Math.floor(pct));
+    setTransfer(tx('x_recv'), st.meta.name, st.got, st.meta.size);
   }
   // Réception côté ami : chaque morceau est écrit sur le disque de l'appareil (stockage privé du site),
   // au fur et à mesure. La mémoire reste faible, quelle que soit la taille du fichier.
@@ -540,15 +972,15 @@
     c.on('data', function (d) {
       if (typeof d === 'string') {
         var m; try { m = JSON.parse(d); } catch (e) { return; }
-        if (m.k === 'meta') {
+        if (m.type === 'header') {
           st.meta = m; st.id = m.id; st.total = Math.ceil(m.size / 65536); st.lastAt = Date.now();
-          pvStart(m);
-          st.from = m.from || 0; st.got = st.from; st.wbytes = st.from; st.ck = st.from; st.written = st.from / 65536;
-          if (hasVideo) $('drop').hidden = true; else setDrop('Réception de la vidéo', m.name, false, 0);   // pas d'overlay par-dessus une vidéo qui joue
+          if (swOK && roomMode === 'file' && !localFile) rgBegin(st, m); else pvStart(m);
+          st.from = m.from || 0; st.got = st.from; st.wbytes = st.from; st.ck = st.from; st.written = st.from / 65536; st.lastProg = 0;
+          if (video.readyState >= 2 || st.from > 0) $('drop').hidden = true; else setTransfer(tx('x_recv'), m.name, st.from || 0, m.size);   // carte visible au début ; masquée seulement si la vidéo joue déjà
           st.chain = st.chain.then(function () { return openDiskFor(st); });
-        } else if (m.k === 'end' && m.id === st.id && st.meta) {
-          st.done = true;
-          st.chain = st.chain.then(function () { return finishWhole(st); });
+        } else if (m.type === 'partition' && st.meta && m.id === st.id) {
+          // l'ami a reçu la partition : on confirme seulement quand tout ce qui précède est écrit
+          st.chain = st.chain.then(function () { if (!st.err && c.open) c.send(JSON.stringify({ type: 'partition-received', id: st.id, offset: m.offset })); });
         }
         return;
       }
@@ -562,8 +994,15 @@
         st.parts.push(d);                                                    // secours : pas de disque disponible
       }).then(function () {
         st.written++;
-        if (!st.err && c.open && (st.written % 16 === 0 || st.written === st.total)) {
-          c.send(JSON.stringify({ k: 'ack', id: st.id, n: st.written }));
+        var pr = st.got / st.meta.size;
+        if (!st.err && c.open && (pr - st.lastProg >= 0.005 || st.got >= st.meta.size)) {   // progression envoyée toutes les 0,5 %, comme PairDrop
+          st.lastProg = pr;
+          c.send(JSON.stringify({ type: 'progress', id: st.id, progress: pr }));
+        }
+        if (!st.err && !st.done && st.got >= st.meta.size) {                                 // tout le fichier est là
+          st.done = true;
+          if (c.open) c.send(JSON.stringify({ type: 'file-transfer-complete', id: st.id }));
+          return finishWhole(st);
         }
       }).then(function () {
         if (st.w && !st.err && !st.done && st.wbytes - st.ck >= 16777216) return checkpoint(st);
@@ -574,8 +1013,18 @@
       rxShow(st);
     });
     c.on('close', function () {
-      if (rx === st && st.meta && !st.done) sysOnce('rxclose', "Le transfert s'est arrêté avant la fin. Si l'hôte ne le relance pas, demande-lui de re-sélectionner la vidéo.", 120000);
+      if (rx === st && st.meta && !st.done) {
+        sysOnce('rxclose', "Le transfert s'est interrompu : reprise automatique en cours. Si rien ne repart, demande à l'hôte de re-sélectionner la vidéo.", 120000);
+        setTimeout(function () { rxResume(st, 0); }, 1500);
+      }
     });
+  }
+  // reprise après une coupure : on redemande la suite à l'hôte (à partir du dernier point validé sur le disque), toutes les 4 s
+  function rxResume(st, n) {
+    if (rx !== st || !st.meta || st.done || st.err) return;       // une nouvelle réception a déjà pris le relais
+    var host = openConns()[0];
+    if (host) { try { host.send({ t: 'needfile', key: st.meta.key, from: st.ck || 0 }); } catch (e) {} }
+    if (n < 12) setTimeout(function () { rxResume(st, n + 1); }, 4000);
   }
   // surveillance : si plus rien n'arrive pendant 20 s, on demande à l'hôte de renvoyer le fichier
   setInterval(function () {
@@ -697,14 +1146,16 @@
       if (st.got !== st.meta.size) throw new Error('taille incorrecte');
       if (st.w) {
         await st.w.close();                                                   // le fichier est validé sur le disque
-        writeMeta({ key: st.meta.key, name: st.meta.name, size: st.meta.size, type: st.meta.type, file: st.fname });
+        writeMeta({ key: st.meta.key, name: st.meta.name, size: st.meta.size, type: st.meta.mime, file: st.fname });
         try { localStorage.removeItem(PART_KEY); } catch (e) {}
         await pruneDisk(st.fname);
         var file = await st.fh.getFile();
-        rxPlay(URL.createObjectURL(file), st.meta.name + ' · ' + fmtSize(file.size));
+        if (rg && rg.key === st.meta.key) rgFull(file, st.meta.name + ' · ' + fmtSize(file.size));   // la lecture continue sans changer de source
+        else rxPlay(URL.createObjectURL(file), st.meta.name + ' · ' + fmtSize(file.size));
       } else {
-        var blob = new Blob(st.parts, { type: st.meta.type }); st.parts = [];
-        rxPlay(URL.createObjectURL(blob), st.meta.name + ' · ' + fmtSize(blob.size));
+        var blob = new Blob(st.parts, { type: st.meta.mime }); st.parts = [];
+        if (rg && rg.key === st.meta.key) rgFull(blob, st.meta.name + ' · ' + fmtSize(blob.size));
+        else rxPlay(URL.createObjectURL(blob), st.meta.name + ' · ' + fmtSize(blob.size));
       }
       setXfer('');
       addMsg('', 'Vidéo reçue en entier. La lecture est synchronisée avec ton ami.', 'sys');
@@ -762,47 +1213,88 @@
     if (!isHost) return;
     var raw = $('q-link').value.trim(), err = $('q-link-err');
     var f = linkEntry(raw);
-    if (!f) { err.textContent = "Ce lien n'est pas reconnu. Colle un lien YouTube, Dailymotion, Twitch, Kick ou Facebook."; return; }
+    if (!f) { err.textContent = (I18N[curLang] || I18N.fr).q_bad_link; return; }
     err.textContent = ''; $('q-link').value = '';
     queue.push(f); renderQueue();
     if (!hasVideo && !yt.active && !embedSrc) playNext();
   }
+  var QI = (function () {
+    function ic(d, fill) { return '<svg viewBox="0 0 24 24" fill="' + (fill ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; }
+    return {
+      play: ic('<path d="M8 5v14l11-7z"/>', true),
+      up: ic('<path d="M6 15l6-6 6 6"/>'),
+      down: ic('<path d="M6 9l6 6 6-6"/>'),
+      remove: ic('<path d="M6 6l12 12M18 6L6 18"/>')
+    };
+  })();
   function renderQueue() {
-    var n = queue.length, label = n ? "File d'attente (" + n + ')' : "File d'attente";
-    $('btn-queue').textContent = label; $('fs-queue').textContent = label;
+    var T = I18N[curLang] || I18N.fr; var n = queue.length, label = n ? T.r_qtitle + ' (' + n + ')' : T.r_qtitle;
+    $('btn-queue').textContent = label;
     $('qtitle').textContent = label;
     var ul = $('qlist'); ul.textContent = '';
     if (!n) {
       var p = document.createElement('li'); p.className = 'qempty';
-      p.textContent = "Aucune vidéo en attente. Ajoutes-en : elles seront lues automatiquement l'une après l'autre.";
+      p.textContent = T.q_empty;
       ul.appendChild(p); return;
     }
     queue.forEach(function (f, i) {
       var li = document.createElement('li'); li.className = 'qitem';
       var num = document.createElement('span'); num.className = 'qn'; num.textContent = (i + 1) + '.';
       var nm = document.createElement('span'); nm.className = 'qname'; var shown = f.isLink ? f.name + ' · ' + f.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 45) : f.name; nm.textContent = shown; nm.title = shown;
-      var sz = document.createElement('span'); sz.className = 'qsize'; sz.textContent = f.isLink ? 'lien' : fmtSize(f.size);
+      var sz = document.createElement('span'); sz.className = 'qsize'; sz.textContent = f.isLink ? T.q_link_tag : fmtSize(f.size);
       li.appendChild(num); li.appendChild(nm); li.appendChild(sz);
-      function mk(txt, label, fn, off) {
-        var b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.setAttribute('aria-label', label);
+      function mk(icon, label, fn, off) {
+        var b = document.createElement('button'); b.type = 'button'; b.innerHTML = icon;   // icônes SVG fixes, aucune donnée utilisateur
+        b.setAttribute('aria-label', label); b.title = label;
         if (off) b.disabled = true; else b.addEventListener('click', fn);
         li.appendChild(b);
       }
-      mk('▶', 'Lire maintenant', function () { queue.splice(i, 1); renderQueue(); startFromQueue(f); });
-      mk('▲', 'Monter', function () { var t = queue[i - 1]; queue[i - 1] = queue[i]; queue[i] = t; renderQueue(); }, i === 0);
-      mk('▼', 'Descendre', function () { var t = queue[i + 1]; queue[i + 1] = queue[i]; queue[i] = t; renderQueue(); }, i === n - 1);
-      mk('✕', 'Retirer', function () { queue.splice(i, 1); renderQueue(); });
+      mk(QI.play, T.q_play, function () { queue.splice(i, 1); renderQueue(); startFromQueue(f); });
+      mk(QI.up, T.q_up, function () { var t = queue[i - 1]; queue[i - 1] = queue[i]; queue[i] = t; renderQueue(); }, i === 0);
+      mk(QI.down, T.q_down, function () { var t = queue[i + 1]; queue[i + 1] = queue[i]; queue[i] = t; renderQueue(); }, i === n - 1);
+      mk(QI.remove, T.q_remove, function () { queue.splice(i, 1); renderQueue(); });
       ul.appendChild(li);
     });
   }
   function startFromQueue(f) {
-    if (f.isLink) startLink(f); else loadFile(f).then(function (ok) { if (ok) tryPlay(); });
+    if (f.isLink) startLink(f); else loadFile(f).then(function (ok) { if (ok) startPlayback(); });
     $('qpanel').hidden = true;
     var rest = queue.length;
     var txt = 'Lecture : ' + f.name + (rest ? ' · ' + rest + ' en attente' : '');
     addMsg('', txt, 'sys');
     broadcast({ t: 'sys', text: txt });
   }
+  // ---------- playlist en diffusion directe : lecture en attente de tout le monde ----------
+  // Tant qu'un ami est en réception (écran de chargement) ou que ma vidéo n'est pas prête, la lecture reste en pause
+  // chez tout le monde. Dès que tout le monde est prêt, la lecture part pour tous en même temps.
+  var gateOn = false, readyBy = {};
+  function startPlayback() {
+    if (roomMode !== 'stream' || !openConns().length) { tryPlay(); return; }
+    gateOn = true; readyBy = {};
+    video.pause();
+    broadcast({ t: 'state', playing: false, time: 0 });
+    broadcast({ t: 'rdyq' });                       // chaque ami répond tout de suite : prêt ou en chargement
+    gateCheck();
+  }
+  function gateCheck() {
+    if (!gateOn) return;
+    if (!isHost || !localFile || !hasVideo || roomMode !== 'stream') { gateOn = false; return; }
+    var friendsReady = openConns().every(function (c) { return !!readyBy[c.peer]; });
+    var mineReady = video.readyState >= 2;
+    if (friendsReady && mineReady) { gateOn = false; tryPlay(); broadcast(stateMsg()); }
+    else if (!video.paused) video.pause();
+  }
+  video.addEventListener('play', function () { if (gateOn && isHost) gateCheck(); });
+  setInterval(gateCheck, 500);
+  // ami : dit à l'hôte s'il est prêt (écran de réception fermé) ou encore en chargement
+  var lastRdy = null;
+  function sendRdy(force) {
+    if (isHost || !openConns().length) return;
+    var ok = !!$('drop') && $('drop').hidden;
+    if (!force && ok === lastRdy) return;
+    lastRdy = ok; broadcast({ t: 'rdy', ok: ok });
+  }
+  setInterval(function () { sendRdy(false); }, 500);
   function playNext() {
     if (!isHost || !queue.length) return false;
     var f = queue.shift(); renderQueue();
@@ -1168,10 +1660,33 @@
   }
   function pctlHide() { var el = $('pctl'), cin = $('pctl-cin'); if (el) el.classList.remove('on'); if (cin) cin.classList.remove('on'); }
   // mode cinéma = même fonction que l'ancien bouton « Plein écran » (plein écran, chat visible)
+  // MODE CINÉMA : toute la salle (vidéo + chat) en plein écran ; le bouton 🎬 est dans la barre du lecteur
   function toggleCinema() { toggleFs(); }
-  $('btn-full').addEventListener('click', toggleCinema);
+  if ($('btn-full')) $('btn-full').addEventListener('click', toggleCinema);
   $('p-cinema').addEventListener('click', toggleCinema);
   var pstage = $('pctl').parentElement;
+  // bouton playlist : apparaît au passage de la souris (ou au toucher) puis se cache
+  var plT = null;
+  // lecteur de fichiers : la pile de boutons suit exactement la barre de lecture (même moment d'apparition et de disparition)
+  function plExt() { var bx = $('yt'); return !!bx && !bx.hidden; }   // vidéo externe (YouTube…) : pas de barre de lecture
+  function plSync() {
+    var b = $('plstack'); if (!b || plExt()) return;
+    clearTimeout(plT);
+    b.classList.remove('on');   // lecteur de fichiers : playlist / clear sont maintenant dans la barre (vp-pl, vp-clr)
+  }
+  function plShow() {
+    var b = $('plstack'); if (!b || b.hidden) return;
+    if (!plExt()) return;   // lecteur de fichiers : c'est la barre qui décide
+    b.classList.add('on'); clearTimeout(plT); plT = setTimeout(function () { b.classList.remove('on'); }, 2200);
+  }
+  if (window.MutationObserver && $('yt')) new MutationObserver(function () { var b = $('plstack'); if (plExt()) { if (b) b.classList.remove('on'); } else plSync(); }).observe($('yt'), { attributes: true, attributeFilter: ['hidden'] });
+  plSync();
+  $('vp-pl').addEventListener('click', function () { toggleQueue(); vpShow(); });
+  $('vp-clr').addEventListener('click', function () { pClear(false); vpShow(); });
+  $('plbtn').addEventListener('click', function (e) { e.stopPropagation(); toggleQueue(); });
+  $('plclear').addEventListener('click', function (e) { e.stopPropagation(); pClear(false); });
+  pstage.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse') plShow(); });
+  pstage.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse') plShow(); });
   pstage.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse') pctlShow(); });
   pstage.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') { clearTimeout(pctlTimer); pctlHide(); } });
   pstage.addEventListener('pointerdown', function (e) { if (e.pointerType === 'touch' || e.pointerType === 'pen') pctlShow(); });
@@ -1241,6 +1756,7 @@
   }
   // affiche une photo dans le chat (src doit être une image base64 validée)
   function addImgMsg(who, src, cls) {
+    if (cls !== 'me') rmBump();
     var box = $('msgs'), el = document.createElement('div');
     el.className = 'msg ' + (cls || '');
     var key = (cls || 'peer') + '|' + who;
@@ -1248,11 +1764,112 @@
     if (same) el.classList.add('cont');
     else { var w = document.createElement('span'); w.className = 'who'; w.textContent = who; el.appendChild(w); }
     var im = document.createElement('img');
-    im.className = 'photo'; im.alt = 'Photo envoyée'; im.src = src; im.loading = 'lazy';
+    im.className = 'photo'; im.alt = 'Photo envoyée'; im.src = src;
     el.appendChild(im);
     box.appendChild(el);
     box.scrollTop = box.scrollHeight;
+    // la hauteur de l'image n'est connue qu'une fois chargée : on redescend à ce moment-là
+    var down = function () {
+      box.scrollTop = box.scrollHeight;
+      if (gcOpen) { var g = $('gchat-log'); if (g) g.scrollTop = g.scrollHeight; }
+    };
+    if (im.complete) down(); else { im.addEventListener('load', down); im.addEventListener('error', down); }
+    if (gcOpen) { var gl = $('gchat-log'); gl.appendChild(el.cloneNode(true)); gl.scrollTop = gl.scrollHeight; }
   }
+
+  // ---------- visionneuse de photo : clic pour agrandir, zoom, télécharger, fermer ----------
+  (function () {
+    var lb = $('lightbox'), stage = $('lb-stage'), pic = $('lb-img');
+    var sc = 1, tx = 0, ty = 0, curSrc = '', pts = {}, startDist = 0, startSc = 1, drag = null, lastTap = 0, lastPtype = '';
+    function apply() { pic.style.animation = 'none'; pic.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + sc + ')'; stage.classList.toggle('zoomed', sc > 1); }   // animation coupée : son transform final ne doit jamais écraser le zoom
+    function clampPan() {
+      var r = stage.getBoundingClientRect(), w = pic.offsetWidth * sc, h = pic.offsetHeight * sc;
+      var mx = Math.max(0, (w - r.width) / 2), my = Math.max(0, (h - r.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    }
+    function setZoom(n, cx, cy) {
+      n = Math.min(6, Math.max(1, n));
+      if (cx != null) {                                   // zoom centré sur le point visé
+        var r = stage.getBoundingClientRect(), ox = cx - (r.left + r.width / 2), oy = cy - (r.top + r.height / 2), k = n / sc;
+        tx = ox - (ox - tx) * k; ty = oy - (oy - ty) * k;
+      }
+      sc = n; if (sc === 1) { tx = 0; ty = 0; } clampPan(); apply();
+    }
+    var closeT = null;
+    function open(src) {
+      clearTimeout(closeT); lb.classList.remove('closing');
+      curSrc = src; pic.src = src; sc = 1; tx = 0; ty = 0; apply(); pic.style.animation = '';   // on rejoue l'animation d'ouverture
+      lb.hidden = false; document.body.classList.add('lb-open');
+      $('lb-close').focus();
+    }
+    function close() {
+      if (lb.hidden || lb.classList.contains('closing')) return;
+      pts = {}; drag = null;
+      lb.classList.add('closing');                       // animation de sortie, puis on masque
+      closeT = setTimeout(function () {
+        lb.hidden = true; lb.classList.remove('closing'); pic.removeAttribute('src'); document.body.classList.remove('lb-open');
+      }, 220);
+    }
+    function download() {
+      var m = /^data:image\/(\w+)/.exec(curSrc), ext = m ? (m[1] === 'jpeg' ? 'jpg' : m[1]) : 'jpg';
+      var a = document.createElement('a'); a.href = curSrc; a.download = 'photo-' + Date.now() + '.' + ext;
+      document.body.appendChild(a); a.click(); a.remove();
+    }
+    // clic sur une photo du chat (délégation : marche aussi dans le chat du jeu)
+    function onPhotoClick(e) {
+      var t = e.target;
+      if (t && t.tagName === 'IMG' && t.classList.contains('photo') && /^data:image\//.test(t.src)) open(t.src);
+    }
+    $('msgs').addEventListener('click', onPhotoClick);
+    $('gchat-log').addEventListener('click', onPhotoClick);
+    $('lb-close').addEventListener('click', close);
+    $('lb-dl').addEventListener('click', download);
+    document.addEventListener('keydown', function (e) {
+      if (lb.hidden) return;
+      if (e.key === 'Escape') close();
+      else if (e.key === '+' || e.key === '=') setZoom(sc * 1.5);
+      else if (e.key === '-') setZoom(sc / 1.5);
+    });
+    stage.addEventListener('click', function (e) { if (e.target === stage && !drag) close(); });   // clic hors de l'image = fermer
+    stage.addEventListener('wheel', function (e) { e.preventDefault(); setZoom(sc * (e.deltaY < 0 ? 1.2 : 1 / 1.2), e.clientX, e.clientY); }, { passive: false });
+    stage.addEventListener('dblclick', function (e) { if (lastPtype === 'touch') return;   // au doigt, le double-tap est déjà géré (sinon il zoome puis dézoome aussitôt)
+      if (e.target === pic) setZoom(sc > 1 ? 1 : 2.5, e.clientX, e.clientY); });
+    // doigts / souris : glisser pour déplacer, pincer pour zoomer
+    stage.addEventListener('pointerdown', function (e) {
+      if (e.target.closest && e.target.closest('.lb-bar')) return;
+      lastPtype = e.pointerType;
+      try { stage.setPointerCapture(e.pointerId); } catch (x) {}
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var ids = Object.keys(pts);
+      if (ids.length === 2) { var a = pts[ids[0]], b = pts[ids[1]]; startDist = Math.hypot(a.x - b.x, a.y - b.y); startSc = sc; drag = null; }
+      else if (ids.length === 1) {
+        drag = { x: e.clientX, y: e.clientY, tx: tx, ty: ty, moved: false };
+        if (e.pointerType === 'touch' && e.target === pic) {           // double tap = zoom
+          var now = Date.now(); if (now - lastTap < 300) { setZoom(sc > 1 ? 1 : 2.5, e.clientX, e.clientY); lastTap = 0; } else lastTap = now;
+        }
+      }
+    });
+    stage.addEventListener('pointermove', function (e) {
+      if (!pts[e.pointerId]) return;
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var ids = Object.keys(pts);
+      if (ids.length === 2 && startDist) {
+        var a = pts[ids[0]], b = pts[ids[1]];
+        setZoom(startSc * Math.hypot(a.x - b.x, a.y - b.y) / startDist, (a.x + b.x) / 2, (a.y + b.y) / 2);
+      } else if (drag && sc > 1) {
+        var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+        tx = drag.tx + dx; ty = drag.ty + dy; clampPan(); apply();
+      }
+    });
+    function up(e) {
+      delete pts[e.pointerId];
+      if (Object.keys(pts).length < 2) startDist = 0;
+      if (!Object.keys(pts).length) setTimeout(function () { drag = null; }, 0);
+    }
+    stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+  })();
+
   // réduit la photo (1024 px max, JPEG) pour qu'elle passe facilement dans la connexion
   function compressPhoto(file, cb) {
     var url = URL.createObjectURL(file), im = new Image();
@@ -1272,6 +1889,7 @@
     im.src = url;
   }
   function addMsg(who, text, cls, ts) {
+    if (cls !== 'me' && cls !== 'sys') rmBump();
     var box = $('msgs'), el = document.createElement('div');
     el.className = 'msg ' + (cls || '');
     if (cls === 'sys') {
@@ -1417,6 +2035,33 @@
     if (window.__theme) window.__theme.refresh();
     renderStore();
   }
+  // hôte uniquement : affiche si la liaison avec les amis est directe (P2P) ou passe par le relais (TURN)
+  function connKind(c, cb) {
+    var pc = c && c.peerConnection;
+    if (!pc || !pc.getStats) return cb(null);
+    pc.getStats().then(function (rep) {
+      var all = [], byId = {}, pair = null, pick = null;
+      rep.forEach(function (s) { all.push(s); byId[s.id] = s; });
+      all.forEach(function (s) { if (s.type === 'transport' && s.selectedCandidatePairId) pair = byId[s.selectedCandidatePairId] || pair; });
+      if (!pair) all.forEach(function (s) { if (s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded') pair = s; });
+      var local = pair && byId[pair.localCandidateId];
+      if (!local) return cb(null);
+      cb(local.candidateType === 'relay' ? 'relay' : 'p2p');
+    }, function () { cb(null); });
+  }
+  function updateConnKind() {
+    var el = $('conn-type'); if (!el) return;
+    var open = isHost ? openConns() : [];
+    if (!isHost || !open.length) { el.hidden = true; return; }
+    connKind(open[0], function (k) {
+      if (!k) { el.hidden = true; return; }
+      el.hidden = false;
+      el.textContent = k === 'relay' ? 'Relais' : 'P2P';
+      el.className = 'conn-type ' + k;
+      el.title = k === 'relay' ? 'Connexion passée par le relais (TURN)' : 'Connexion directe entre vous (P2P)';
+    });
+  }
+  setInterval(updateConnKind, 4000);
   // présence : l'hôte envoie le nombre de personnes toutes les 3 s (même rythme que la synchro)
   setInterval(function () {
     if (!isHost || !peer || !openConns().length) return;
@@ -1424,8 +2069,33 @@
     broadcast({ t: 'count', n: roomCount, names: memberNames() });
       if (isHost && GAME) broadcast({ t: 'gstate', g: gView() });   // la salle renvoie l'état : aucun ami ne reste bloqué
   }, 3000);
+  // écran de transfert (même carte pour l'envoi et la réception) : titre, nom du fichier, taille reçue/totale, pourcentage
+  function tx(k) { var T = I18N[curLang] || I18N.fr; return T[k] || I18N.fr[k]; }
+  var xC = 2 * Math.PI * 52, xs = { k: '', t: 0, got: 0, v: 0 };
+  function setTransfer(title, name, got, size) {
+    var d = $('drop'); d.hidden = false; d.classList.add('xfer');
+    var srcg = document.querySelector('#drop .srcgrid'); if (srcg) srcg.hidden = true;
+    $('btn-pick').hidden = true; if ($('btn-yt-drop')) $('btn-yt-drop').hidden = true;
+    var pct = size > 0 ? Math.max(0, Math.min(100, 100 * got / size)) : 0, t = pct.toFixed(1).split('.');
+    $('x-title').textContent = title; $('x-name').textContent = name || ''; $('x-name').title = name || '';
+    $('x-pct').textContent = t[0]; $('x-dec').textContent = '.' + t[1] + ' %';
+    $('x-arc').style.strokeDashoffset = String(xC * (1 - pct / 100));
+    $('x-fill').style.width = pct + '%';
+    $('x-size').textContent = size > 0 ? mbTxt(got) + ' / ' + mbTxt(size) : '';
+    $('xcard').setAttribute('aria-valuenow', String(Math.floor(pct)));
+    // vitesse de transfert (moyenne lissée)
+    var now = Date.now(), k = title + '|' + (name || '') + '|' + size;
+    if (xs.k !== k || got < xs.got || now - xs.t > 5000) { xs = { k: k, t: now, got: got, v: 0 }; }
+    else if (now - xs.t >= 500) {
+      var inst = (got - xs.got) / (now - xs.t) * 1000;
+      xs.v = xs.v ? xs.v * 0.7 + inst * 0.3 : inst; xs.t = now; xs.got = got;
+    }
+    var sp = $('x-speed');
+    sp.hidden = !(xs.v > 0 && got < size);
+    if (!sp.hidden) sp.textContent = xs.v >= 1048576 ? (xs.v / 1048576).toFixed(1) + ' ' + tx('x_mbs') : Math.max(1, Math.round(xs.v / 1024)) + ' ' + tx('x_kbs');
+  }
   function setDrop(title, text, showPick, progress) {
-    $('drop').hidden = false;
+    $('drop').hidden = false; $('drop').classList.remove('xfer');
     var srcg = document.querySelector('#drop .srcgrid'); if (srcg) srcg.hidden = !showPick;   // pendant un envoi : plus d'icônes
     $('drop-title').textContent = title;
     $('drop-text').textContent = text;
@@ -1465,6 +2135,7 @@
     if (i >= 0) conns.splice(i, 1);
     try { c.close(); } catch (e) {}
     delete typers[c.cid]; renderTyping();
+    delete readyBy[c.peer];
     updateStatus();
     if (isHost) { renderQ(); gCheckAll(); }
     if (rtcBroadcaster) rtcBroadcaster.removeViewer(c.peer);
@@ -1502,9 +2173,32 @@
     c.on('close', function () { dropConn(c); });
     c.on('error', updateStatus);
   }
-  function pushHistory(mid, name, text, cid, ts) {
-    history.push({ mid: mid, name: String(name || '').slice(0, 20), text: String(text).slice(0, 500), cid: cid, ts: ts });
+  function pushHistory(mid, name, text, cid, ts, img) {
+    var e = { mid: mid, name: String(name || '').slice(0, 20), text: String(text).slice(0, 500), cid: cid, ts: ts };
+    if (img) e.img = img;                      // photo (base64) : gardée pour l'invité qui revient
+    history.push(e);
     if (history.length > 200) history.shift();
+    if (img) trimHistoryImgs();
+  }
+  // on garde les 10 dernières photos (3 Mo max au total) ; les plus anciennes sortent de l'historique
+  function trimHistoryImgs() {
+    var n = 0, total = 0;
+    for (var i = history.length - 1; i >= 0; i--) {
+      var h = history[i]; if (!h.img) continue;
+      n++; total += h.img.length;
+      if (n > 10 || total > 3000000) { if (h.text) delete h.img; else history.splice(i, 1); }
+    }
+  }
+  // historique envoyé par paquets (~900 Ko) pour que les photos passent bien dans la connexion
+  function sendHistory(c) {
+    var msgs = history.slice(-200), batch = [], size = 0, first = true;
+    function flush() { if (!batch.length) return; c.send({ t: 'history', msgs: batch, cont: !first }); first = false; batch = []; size = 0; }
+    msgs.forEach(function (m) {
+      var n = m.img ? m.img.length : 200 + String(m.text || '').length;
+      if (batch.length && size + n > 900000) flush();
+      batch.push(m); size += n;
+    });
+    flush();
   }
   // envoyé à l'autre dès que son 'hello' est reçu (on connaît alors son identifiant et ce qu'il possède déjà)
   function welcome(c, d) {
@@ -1524,7 +2218,7 @@
     if (embedSrc) c.send({ t: 'embed', src: embedSrc, label: embedLabel, name: myName });
     if (spot.active && isHost) c.send({ t: 'spot', uri: spot.uri, name: myName });
     var thm = window.__theme && window.__theme.snapshot(); if (thm) c.send(thm);
-    if (isHost && history.length) c.send({ t: 'history', msgs: history.slice(-200) });
+    if (isHost && history.length) sendHistory(c);
   }
   function handle(d, c) {
     if (!d || !d.t) return;
@@ -1591,6 +2285,7 @@
         if (typeof d.data !== 'string' || !/^data:image\/(jpeg|png|webp|gif);base64,/.test(d.data) || d.data.length > 600000) break;
         if (d.mid) { if (seenMids[d.mid]) break; seenMids[d.mid] = 1; }
         var imName = String(d.name || '').slice(0, 20);
+        if (isHost) pushHistory(d.mid, d.name, '', d.cid, d.ts || Date.now(), d.data);
         if (!gcOpen) { gcUnread++; gcBadge(); }
         addImgMsg(imName, d.data, ''); showToast(imName, 'a envoyé une photo'); notifyNew(imName || 'Ami', '📷 Photo'); break;
       case 'history':
@@ -1598,10 +2293,14 @@
         var firstTime = !Object.keys(seenMids).length, shown = 0;
         d.msgs.slice(-200).forEach(function (m) {
           if (!m || typeof m.text !== 'string' || (m.mid && seenMids[m.mid])) return;
+          var isImg = typeof m.img === 'string';
+          if (isImg && (!/^data:image\/(jpeg|png|webp|gif);base64,/.test(m.img) || m.img.length > 600000)) return;
           if (m.mid) seenMids[m.mid] = 1;
-          if (!shown) addMsg('', firstTime ? 'Messages du salon :' : 'Messages reçus pendant ton absence :', 'sys');
+          if (!shown && !d.cont) addMsg('', firstTime ? 'Messages du salon :' : 'Messages reçus pendant ton absence :', 'sys');
           shown++;
-          addMsg(String(m.name || '').slice(0, 20), m.text.slice(0, 500), (m.cid && m.cid === myCid) ? 'me' : '', m.ts);
+          var hMine = (m.cid && m.cid === myCid) ? 'me' : '';
+          if (isImg) addImgMsg(String(m.name || '').slice(0, 20), m.img, hMine);
+          else addMsg(String(m.name || '').slice(0, 20), m.text.slice(0, 500), hMine, m.ts);
         });
         break;
       case 'source':
@@ -1617,7 +2316,7 @@
         pvReset();
         resetVideo();
         $('fname').textContent = d.name;
-        setDrop(roomMode === 'file' ? 'Réception de la vidéo' : "Connexion à la vidéo de ton ami…", d.name, false, 0);
+        if (roomMode === 'file') setTransfer(tx('x_recv'), d.name, 0, d.size); else setDrop(tx('x_wait'), d.name, false, 0);
         if (roomMode === 'file') answerSource(d, c);
         break;
       case 'subs': applySubs(d.text); break;
@@ -1644,6 +2343,8 @@
         }
         break;
       case 'state': applyState(d); break;
+      case 'rdyq': sendRdy(true); break;
+      case 'rdy': if (isHost) { readyBy[c.peer] = !!d.ok; gateCheck(); } break;
       case 'hb': onHeartbeat(d); break;
       case 'yt':
         if (!/^[\w-]{11}$/.test(String(d.id))) break;
@@ -1684,29 +2385,45 @@
       try { setupConn(peer.connect(peerId(roomId), { reliable: true })); } catch (e) {}
     }
   }
-  // barre des commandes : cachée quand une vidéo est dans le lecteur, la flèche l'affiche quelques secondes
-  // la pastille affiche ou cache la barre ; son état reste jusqu'au prochain clic
-  var barOpen = false;
+  // volet des commandes (barre de boutons + réglages sous la vidéo) : dès qu'une vidéo est dans le lecteur,
+  // il se range tout seul après 15 s sans activité dessus ; la flèche le rouvre (et relance le délai)
+  var barOpen = true, barAct = Date.now(), barDown = false, barPrevSrc = false, BAR_IDLE = 15000;
+  function barTouch() { barAct = Date.now(); }
+  ['pointerdown', 'pointermove', 'touchstart', 'touchmove', 'wheel', 'scroll', 'keydown', 'input', 'change', 'focusin', 'click'].forEach(function (ev) {
+    ['.filebar', '#sizebar', '#bar-toggle'].forEach(function (sel) {
+      var el = document.querySelector(sel); if (el) el.addEventListener(ev, barTouch, { passive: true, capture: true });
+    });
+  });
+  ['.filebar', '#sizebar', '#bar-toggle'].forEach(function (sel) {
+    var el = document.querySelector(sel); if (!el) return;
+    el.addEventListener('pointerdown', function () { barDown = true; barTouch(); }, true);   // doigt / souris maintenu (curseur de zoom…)
+  });
+  ['pointerup', 'pointercancel', 'touchend', 'touchcancel'].forEach(function (ev) {
+    document.addEventListener(ev, function () { if (barDown) { barDown = false; barTouch(); } }, true);
+  });
   function barSync() {
-    var bar = document.querySelector('.filebar'), tg = $('bar-toggle');
+    var stk = $('plstack'); if (stk) stk.hidden = !isHost;   // boutons du lecteur : hôte seulement
+    var srcNow = !!(hasVideo || yt.active || embedSrc);
+    if ($('plbtn')) $('plbtn').hidden = !srcNow;          // playlist : même règle que stop et clear (seulement pendant la lecture)
+    if ($('plclear')) $('plclear').hidden = !srcNow;
+    if ($('vp-pl')) $('vp-pl').hidden = !srcNow;   // boutons de la barre du lecteur : tout le monde
+    if ($('vp-clr')) $('vp-clr').hidden = !srcNow;
+    var bar = document.querySelector('.filebar'), sb = $('sizebar'), tg = $('bar-toggle');
     if (!bar || !tg) return;
-    tg.hidden = !hasVideo;
-    bar.classList.toggle('bar-off', !!hasVideo && !barOpen);
-    tg.classList.toggle('open', !!hasVideo && barOpen);
+    if (srcNow && !barPrevSrc) { barOpen = true; barTouch(); }          // une vidéo vient d'arriver : volet ouvert, délai de 15 s lancé
+    barPrevSrc = srcNow;
+    if (srcNow && barOpen && !barDown && Date.now() - barAct >= BAR_IDLE) barOpen = false;
+    var off = srcNow && !barOpen;
+    var lay = document.querySelector('.layout'); if (lay) lay.classList.toggle('src-on', srcNow);   // sert au volet flottant sur mobile
+    tg.hidden = !srcNow;
+    bar.classList.toggle('bar-off', off);
+    if (sb) sb.classList.toggle('bar-off', off && !sb.classList.contains('fs-panel'));   // en plein écran, le panneau Taille a son propre menu
+    tg.classList.toggle('open', srcNow && barOpen);
   }
-  $('bar-toggle').addEventListener('click', function () { barOpen = !barOpen; barSync(); });
+  $('bar-toggle').addEventListener('click', function () { barOpen = !barOpen; barTouch(); barSync(); });
   setInterval(barSync, 500);
-  // état de stockage de chacun : visible uniquement par l'hôte
-  var storeQ = document.createElement('span');
-  storeQ.id = 'storeq'; storeQ.className = 'storeq'; storeQ.hidden = true;
-  $('status-text').insertAdjacentElement('afterend', storeQ);
-  function renderStore() {
-    if (!storeQ) return;
-    if (!isHost) { storeQ.hidden = true; return; }
-    var disk = DISK_OK ? 1 : 0, ram = DISK_OK ? 0 : 1;          // moi
-    openConns().forEach(function (c) { if (c.storeMode === 'disk') disk++; else if (c.storeMode === 'ram') ram++; });
-    storeQ.hidden = false; storeQ.textContent = 'Stockage · ' + disk + ' disque · ' + ram + ' RAM';
-  }
+  // l'affichage « Stockage · disque · RAM » en haut a été supprimé ; on garde la fonction (appelée ailleurs) sans rien afficher
+  function renderStore() {}
   // réseau revenu ou changé (Wi-Fi ↔ 4G) : on rétablit tout de suite, sans attendre
   // retour au premier plan (appel téléphonique, changement d'application, réseau revenu) : on vérifie tout de suite que le lien est vivant
   function onResume() {
@@ -1809,6 +2526,7 @@
     });
     peer.on('connection', function (c) {
       if (c.label === 'file') receiveWhole(c);
+      else if (c.label === 'range') { if (isHost) rgServe(c); }
       else if (isHost) setupConn(c);
     });
     peer.on('error', function (e) {
@@ -1937,7 +2655,7 @@
   // après la fin du téléchargement, après un rechargement ou une reconnexion, au lieu de repartir de 0.
   var POS_KEY = 'a2g-pos', lastPosSave = 0;
   function savePos() {
-    if (localFile || !hasVideo || liveMode || yt.active || (pv.active && !pv.done)) return;
+    if (localFile || !hasVideo || liveMode || yt.active || (pv.active && !pv.done) || (rg && !rg.full)) return;
     var m = readMeta(); if (!m || !m.key) return;
     if (!isFinite(video.duration) || video.duration - video.currentTime < 5) return;   // presque fini : on ne reprend pas à la fin
     var now = Date.now(); if (now - lastPosSave < 2000) return; lastPosSave = now;
@@ -1951,7 +2669,7 @@
     video.addEventListener('loadedmetadata', function once() {
       video.removeEventListener('loadedmetadata', once);
       if (pendingState) { var p = pendingState; pendingState = null; applyState(p); }
-      else if (!localFile && (!pv.active || pv.done)) {                 // pas de position de l'hôte : on reprend là où on était
+      else if (!localFile && !rg && (!pv.active || pv.done)) {                 // pas de position de l'hôte : on reprend là où on était
         var mm = readMeta(), sp = mm ? savedPosFor(mm.key) : 0;
         if (sp) { try { video.currentTime = sp; } catch (e) {} }
       }
@@ -1960,6 +2678,8 @@
   function startVideo(url, label) {
     resetVideo();
     video.src = url;
+    video.poster = '';
+    if (/^blob:/.test(url)) buildPreviews(url);
     hasVideo = true;
     $('drop').hidden = true;
     $('fname').textContent = label;
@@ -2027,7 +2747,7 @@
     else if (roomMode !== 'file') addMsg('', "Envoi de la vidéo à ton ami. Si le lecteur de ton ami attend des données, utilise « Synchroniser » pour vous recaler.", 'sys');
   }
   function tryPlay() {
-    if (pv.active && !pv.done && video.ended) return;     // fin des données reçues : play() repartirait du début
+    if (pv.active && !pv.done && (video.ended || pv.starved)) return;     // fin des données reçues : on attend la suite (spinner), play() repartirait du début
     var p = video.play();
     if (p && p.catch) p.catch(function () { $('tap').hidden = false; });
   }
@@ -2049,6 +2769,7 @@
     if (!hasVideo || (!liveMode && video.readyState < 1)) { pendingState = s; return; }
     applyingUntil = Date.now() + 1200;
     if (pv.active && !pv.done) pv.lastPlaying = !!s.playing;
+    if (pv.starved) vpSpin(!!s.playing);
     if (!liveMode && Math.abs(video.currentTime - s.time) > 0.7) seekTo(s.time);
     if (pv.swapping) return;
     video.playbackRate = 1;
@@ -2068,6 +2789,7 @@
     remote = { playing: s.playing, time: s.time, at: performance.now(), known: true };
     if (s.oh) origH = s.oh;
     if (localFile) return;
+    if (pv.starved) { pv.lastPlaying = !!s.playing; vpSpin(!!s.playing); }
     if (!hasVideo || (!liveMode && video.readyState < 1)) { pendingState = s; return; }
     if (userRecent() || pv.swapping) return;
     if (liveMode) {                       // flux live : seule la lecture/pause suit l'hôte
@@ -2169,18 +2891,16 @@
 
   /* ---------- interface ---------- */
   function mountQualityUI() {
-    if (!plyrPlayer || qUI) return;
-    var ctrls = plyrPlayer.elements && plyrPlayer.elements.controls;
-    if (!ctrls) return;
+    var row = $('vp-row');
+    if (!row || qUI) return;
     var wrap = document.createElement('div');
-    wrap.className = 'plyr__menu q-menu';
+    wrap.className = 'q-menu';
     wrap.innerHTML =
-      '<button class="plyr__control q-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Qualité de lecture"><span class="q-cur">Orig.</span></button>' +
-      '<div class="plyr__menu__container q-pop" hidden><div><div role="menu" class="q-list"></div></div></div>';
-    var gear = ctrls.querySelector('.plyr__menu'), fs = ctrls.querySelector('[data-plyr="fullscreen"]');
-    ctrls.insertBefore(wrap, gear || fs || null);
+      '<button class="vp-btn q-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Qualité de lecture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="q-cur">Orig.</span></button>' +
+      '<div class="q-pop" hidden><div role="menu" class="q-list"></div></div>';
+    row.insertBefore(wrap, $('vp-sync').nextSibling);   // à droite, après « Sync »
     qUI = { wrap: wrap, btn: wrap.querySelector('.q-btn'), cur: wrap.querySelector('.q-cur'), pop: wrap.querySelector('.q-pop'), list: wrap.querySelector('.q-list') };
-    function setOpen(o) { qUI.pop.hidden = !o; qUI.btn.setAttribute('aria-expanded', o ? 'true' : 'false'); }
+    function setOpen(o, quiet) { vpMenuOpen = !!o; if (!quiet) vpShow(); qUI.pop.hidden = !o; qUI.btn.setAttribute('aria-expanded', o ? 'true' : 'false'); }
     qUI.close = function () { setOpen(false); };
     qUI.btn.addEventListener('click', function (e) { e.stopPropagation(); renderQ(); setOpen(qUI.pop.hidden); });
     qUI.list.addEventListener('click', function (e) {
@@ -2192,16 +2912,18 @@
     });
     document.addEventListener('click', function (e) { if (!qUI.pop.hidden && !wrap.contains(e.target)) setOpen(false); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !qUI.pop.hidden) setOpen(false); });
-    try { plyrPlayer.on('controlshidden', function () { setOpen(false); }); } catch (e) {}
+    // la fenêtre se ferme quand la barre se cache
+    if (window.MutationObserver) new MutationObserver(function () { if (!vp.classList.contains('show') && vpMenuOpen) setOpen(false, true); }).observe(vp, { attributes: true, attributeFilter: ['class'] });
     renderQ();
   }
+  function qCur(t) { qUI.cur.textContent = t; qUI.btn.title = 'Qualité : ' + t; qUI.btn.setAttribute('aria-label', 'Qualité de lecture : ' + t); }
   function renderQ() {
     if (qUI) qUI.wrap.hidden = (roomMode === 'file');   // mode fichier complet : pas de menu de qualité
     if (!qUI) return;
     var owner = !!localFile;
     if (roomMode === 'file' && !owner) {
       qUI.list.innerHTML = '<div class="q-title">Fichier complet : la qualité est celle du fichier reçu.</div>';
-      qUI.cur.textContent = 'Fichier';
+      qCur('Fichier');
       return;
     }
     var html = '<div class="q-title">Qualité de lecture</div>';
@@ -2214,8 +2936,8 @@
       if (k === 'orig') lab = origH ? 'Original (' + origH + 'p)' : 'Original';
       else if (tooBig) lab = 'Source (' + origH + 'p)';
       var on = (k === shown), val = '';
-      html += '<button type="button" role="menuitemradio" class="plyr__control" data-q="' + k + '" aria-checked="' + (on ? 'true' : 'false') + '"' +
-        (owner ? ' disabled' : '') + '><span>' + lab + '<span class="plyr__menu__value">' + val + '</span></span></button>';
+      html += '<button type="button" role="menuitemradio" class="q-opt" data-q="' + k + '" aria-checked="' + (on ? 'true' : 'false') + '"' +
+        (owner ? ' disabled' : '') + '><span>' + lab + '<span class="q-val">' + val + '</span></span></button>';
     });
     qUI.list.innerHTML = html;
     // hôte uniquement : qualité choisie par chaque personne de la salle
@@ -2231,38 +2953,10 @@
         });
       }
     }
-    qUI.cur.textContent = owner ? 'Ton fichier' : QUALS[shown].label;
+    qCur(owner ? 'Ton fichier' : QUALS[shown].label);
   }
-  // bouton cinéma intégré à la barre du lecteur, juste avant le plein écran (même principe que le menu de qualité)
-  var cinBtn = null, stopBtn = null, clrBtn = null;
-  function mountCinemaBtn() {
-    if (!plyrPlayer || cinBtn) return;
-    var ctrls = plyrPlayer.elements && plyrPlayer.elements.controls;
-    if (!ctrls) return;
-    var fs = ctrls.querySelector('[data-plyr="fullscreen"]');
-    cinBtn = document.createElement('button');
-    cinBtn.type = 'button'; cinBtn.className = 'plyr__control cin-btn';
-    cinBtn.setAttribute('aria-label', 'Mode cinéma'); cinBtn.title = 'Mode cinéma';
-    cinBtn.innerHTML = '<span class="cin-ico" aria-hidden="true">🎬</span>';
-    cinBtn.addEventListener('click', function (e) { e.stopPropagation(); toggleCinema(); });
-    ctrls.insertBefore(cinBtn, fs || null);
-    // Stop (hôte seulement) : juste après le bouton lecture / pause
-    stopBtn = document.createElement('button');
-    stopBtn.type = 'button'; stopBtn.className = 'plyr__control pl-stop'; stopBtn.hidden = true;
-    stopBtn.setAttribute('aria-label', 'Stop'); stopBtn.title = 'Stop';
-    stopBtn.innerHTML = '<span class="cin-ico" aria-hidden="true">■</span>';
-    stopBtn.addEventListener('click', function (e) { e.stopPropagation(); pStop(); });
-    var playBtn = ctrls.querySelector('[data-plyr="play"]');
-    ctrls.insertBefore(stopBtn, playBtn ? playBtn.nextSibling : null);
-    // Clear (hôte seulement) : dans la barre du lecteur
-    clrBtn = document.createElement('button');
-    clrBtn.type = 'button'; clrBtn.className = 'plyr__control pl-clear'; clrBtn.hidden = true;
-    clrBtn.setAttribute('aria-label', 'Clear'); clrBtn.title = 'Clear';
-    clrBtn.innerHTML = '<span class="cin-ico" aria-hidden="true">✕</span>';
-    clrBtn.addEventListener('click', function (e) { e.stopPropagation(); pClear(false); });
-    ctrls.insertBefore(clrBtn, fs || null);
-  }
-  if (plyrPlayer) { mountQualityUI(); mountCinemaBtn(); if (!qUI) { try { plyrPlayer.on('ready', mountQualityUI); } catch (e) {} } try { plyrPlayer.on('ready', mountCinemaBtn); } catch (e) {} }
+  var cinBtn = null, stopBtn = null, clrBtn = null;   // (mode cinéma, stop et clear ne sont plus dans la barre du lecteur)
+  mountQualityUI();
 
   function chooseAudio(k) {
     if (!AUDIO[k] || k === myA || localFile || roomMode === 'file') return;
@@ -2419,10 +3113,10 @@
       if (!(n.nodeType === 1 && n.id === 'yt-audio-cover')) box.removeChild(n);
     });
   }
-  // la barre de commandes Plyr (lecteur des fichiers) se cache dès qu'une vidéo externe est affichée
+  // le lecteur de fichiers se cache dès qu'une vidéo externe est affichée
   function syncPlyr() {
     var box = $('yt'); var ext = !!box && !box.hidden;
-    Array.prototype.forEach.call(document.querySelectorAll('.plyr'), function (pl) {
+    Array.prototype.forEach.call(document.querySelectorAll('#vp'), function (pl) {
       if (ext) {
         if (pl.dataset.a2gPrev === undefined) pl.dataset.a2gPrev = pl.style.display || '';
         pl.style.setProperty('display', 'none', 'important');
@@ -2548,14 +3242,9 @@
       addMsg('', 'Erreur YouTube 153. ' + ytHelp(), 'sys');
       return;
     }
-    var msgs = {
-      2: 'Lien YouTube invalide.',
-      5: 'Cette vidéo ne peut pas être lue par le lecteur.',
-      100: 'Vidéo introuvable ou privée.',
-      101: "Le propriétaire de cette vidéo interdit sa lecture sur d'autres sites.",
-      150: "Le propriétaire de cette vidéo interdit sa lecture sur d'autres sites."
-    };
-    addMsg('', msgs[e.data] || ('Erreur YouTube (' + e.data + ').'), 'sys');
+    var TT = I18N[curLang] || I18N.fr;
+    var msgs = { 2: TT.yt_bad, 5: TT.yt_unplayable, 100: TT.yt_gone, 101: TT.yt_noembed, 150: TT.yt_noembed };
+    addMsg('', msgs[e.data] || (TT.yt_generic + ' (' + e.data + ').'), 'sys');
   }
   // recalage doux : uniquement si l'écart est net, jamais pendant le chargement, et au plus une fois toutes les 4 s
   function onYtHeartbeat(d) {
@@ -2792,6 +3481,37 @@
     });
   });
   $('pf-back').addEventListener('click', showPfPick);
+  // ---------- Twitch : streameurs récents (nom et photo viennent du Worker, sans clé secrète sur le site) ----------
+  var TW_WORKER = 'https://twitch-profile.toumiachraf9.workers.dev';   // adresse du Worker « twitch-profile » : à remplacer après déploiement
+  function twLoginOf(u) { var m = /^https?:\/\/(?:www\.|m\.)?twitch\.tv\/([A-Za-z0-9_]{3,25})(?:[\/?#]|$)/i.exec(u || ''); return m ? m[1].toLowerCase() : ''; }
+  function twStored() { try { return JSON.parse(localStorage.getItem('a2g-tw') || '[]'); } catch (e) { return []; } }
+  function twSave(list) { try { localStorage.setItem('a2g-tw', JSON.stringify(list.slice(0, 4))); } catch (e) {} }
+  function twRender() {
+    var box = $('tw-recent'), lbl = $('tw-recent-lbl'); if (!box) return;
+    var list = twStored(); box.textContent = '';
+    box.hidden = !list.length; if (lbl) lbl.hidden = !list.length;
+    list.forEach(function (x) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'twchip';
+      var im = document.createElement('img'); im.alt = ''; im.src = x.avatar || 'assets/icon-05-2d954c88.png';
+      var nm = document.createElement('span'); nm.textContent = x.name || x.login;
+      b.appendChild(im); b.appendChild(nm);
+      b.addEventListener('click', function () { $('yt-url').value = 'https://www.twitch.tv/' + x.login; $('yt-go').click(); });
+      box.appendChild(b);
+    });
+  }
+  function twRemember(login) {
+    var list = twStored().filter(function (x) { return x.login !== login; });
+    list.unshift({ login: login, name: login, avatar: '' });
+    twSave(list); twRender();
+    if (!TW_WORKER || TW_WORKER.indexOf('VOTRE') === 0) return;
+    fetch(TW_WORKER + '/?login=' + encodeURIComponent(login)).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      if (!d || !d.name) return;
+      twSave(twStored().map(function (x) { return x.login === login ? { login: login, name: d.name, avatar: d.avatar || '' } : x; }));
+      twRender();
+    }).catch(function () {});
+  }
+  $('yt-go').addEventListener('click', function () { if (selPf === 'twitch') { var l = twLoginOf($('yt-url').value); if (l) twRemember(l); } });
+  twRender();
   function closeYtPanel() { $('ytmodal').hidden = true; }
   function submitYt() {
     var raw = $('yt-url').value, want = selPf;
@@ -2881,15 +3601,32 @@
   function lastJoinCode() {
     try { var c = (localStorage.getItem('a2g-last-join') || '').toUpperCase(); return /^[A-Z0-9]{6}$/.test(c) ? c : ''; } catch (e) { return ''; }
   }
+  function backBtns() { return document.querySelectorAll('.choose-back'); }
+  function showCards(which) {                 // affiche seulement la carte choisie (créer ou rejoindre)
+    $('chooser').hidden = true;
+    $('cards').hidden = false;
+    backBtns().forEach(function (b) { b.hidden = false; });
+    $('card-create').hidden = which !== 'create';
+    $('card-join').hidden = which !== 'join';
+    $('home-error').textContent = '';
+  }
+  function showChooser() {                   // retour au choix initial : codes cachés
+    $('chooser').hidden = false;
+    $('choose-load').hidden = true;
+    $('cards').hidden = true;
+    backBtns().forEach(function (b) { b.hidden = true; });
+    $('home-error').textContent = '';
+  }
   function enterInviteMode(id, code) {
     inviteMode = true;
     $('room-id').value = fmtId(id);
     $('code').value = code;
-    $('card-create').hidden = true;
+    showCards('join');
+    backBtns().forEach(function (b) { b.hidden = true; });
     $('field-id').hidden = true;
     $('field-code').hidden = true;
     $('invite').hidden = false;
-    $('lede').hidden = true;
+    if ($('lede')) $('lede').hidden = true;
     $('invite-code').textContent = fmtId(id) + ' · ' + code;
     $('btn-join').textContent = 'Entrer dans la salle';
     $('join-title').textContent = 'Choisis ton nom, puis entre';
@@ -2897,11 +3634,11 @@
   }
   function exitInviteMode() {
     inviteMode = false;
-    $('card-create').hidden = false;
+    showCards('create');
     $('field-code').hidden = false;
     $('field-id').hidden = false;
     $('invite').hidden = true;
-    $('lede').hidden = false;
+    if ($('lede')) $('lede').hidden = false;
     $('btn-join').textContent = 'Rejoindre';
     $('join-title').textContent = 'Rejoindre une salle';
     $('name-label').textContent = 'Ton prénom';
@@ -2931,17 +3668,34 @@
     holdScreen(true);
     // flèche « retour » du navigateur : dans la salle, elle fait la même chose que « Quitter » (retour à l'accueil)
     try { if (!roomPushed) { window.history.pushState({ a2gRoom: 1 }, ''); roomPushed = true; } } catch (e) {}
-    $('btn-queue').hidden = !isHost; $('fs-queue').hidden = !isHost;
+    $('btn-queue').hidden = true;    // la file se trouve maintenant dans le lecteur
     if (!isHost) { queue = []; $('qpanel').hidden = true; } else renderQueue();
     $('home').hidden = true; $('room').hidden = false;
     document.body.classList.add('in-room');
     $('room-code').textContent = roomCode;
     $('room-id-show').textContent = fmtId(roomId);
-    $('pin-id').textContent = fmtId(roomId);
-    $('pin-code').textContent = roomCode;
-    $('pin').hidden = false;
+    if (!isHost) guestWelcome();
     warmYt();
     updateStatus();
+  }
+  /* invité : ID et code aussi dans le chat, avec les mêmes boutons de copie que pour l'hôte */
+  function guestWelcome() {
+    // enterRoom() peut être appelé plusieurs fois pour la même salle (nouvelle tentative de connexion) : un seul message par salle
+    var key = roomId + '|' + roomCode;
+    if ($('msgs').querySelector('.rm-info[data-room="' + key + '"]')) return;
+    addMsg('', 'Tu as rejoint la salle. Voici l\'ID et le code :', 'sys');
+    var m = $('msgs').lastChild; if (!m) return;
+    var info = document.createElement('div'); info.className = 'rm-info'; info.setAttribute('data-room', key);
+    [['ID', fmtId(roomId), "Copier l'ID"], ['Code', roomCode, 'Copier le code']].forEach(function (x) {
+      var r = document.createElement('div'); r.className = 'rm-info-row';
+      var l = document.createElement('span'); l.textContent = x[0];
+      var v = document.createElement('b'); v.textContent = x[1];
+      var cb = document.createElement('button'); cb.type = 'button'; cb.className = 'pincp'; cb.title = x[2]; cb.setAttribute('aria-label', x[2]);
+      cb.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+      cb.addEventListener('click', function () { copyText(x[1], cb); });
+      r.appendChild(l); r.appendChild(v); r.appendChild(cb); info.appendChild(r);
+    });
+    m.appendChild(info);
   }
   /* code de salle inchangé : option « Garder toujours le même code », mémorisée sur cet appareil */
   var roomFixed = false, fixedTries = 0;
@@ -2952,8 +3706,11 @@
   function syncFixedUi() {
     var on = $('fixed-code').checked;
     try { localStorage.setItem('a2g-fixed', on ? '1' : '0'); } catch (e) {}
-    if (on) { var c = savedCode(); if (!c) { c = genCode(); saveCode(c); } $('fixed-val').value = c; }
-    $('fixed-info').hidden = !on;
+    // la case « Ton code » est toujours visible, avec l'ID de la salle : code gardé si l'option est cochée, sinon code aléatoire
+    var cur = cleanCode($('fixed-val').value);
+    if (on) { var c = savedCode(); if (!c) { c = cur.length === 6 ? cur : genCode(); saveCode(c); } $('fixed-val').value = c; }
+    else if (cur.length !== 6) $('fixed-val').value = genCode();
+    $('fixed-info').hidden = false;
   }
   function cleanCode(v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); }
   /* ---------- ID de salle (style TeamViewer) : 9 chiffres, attribué à cet appareil et gardé ---------- */
@@ -2976,11 +3733,11 @@
     if (!id) return;
     var h = readHistory().filter(function (x) { return String(x) !== String(id); });
     h.unshift(String(id));
-    try { localStorage.setItem('a2g-history', JSON.stringify(h.slice(0, 5))); } catch (e) {}
+    try { localStorage.setItem('a2g-history', JSON.stringify(h.slice(0, 2))); } catch (e) {}
   }
   function renderHistory() {
     var box = $('hist'), list = $('hist-list'); if (!box || !list) return;
-    var h = readHistory(); list.textContent = ''; box.hidden = !h.length;
+    var h = readHistory().slice(0, 2); list.textContent = ''; box.hidden = !h.length;   // seulement les 2 dernières salles
     h.forEach(function (id) {
       var b = document.createElement('button'); b.type = 'button'; b.className = 'btn small'; b.textContent = fmtId(id);
       b.addEventListener('click', function () { $('room-id').value = fmtId(id); $('home-error').textContent = ''; $('code').focus(); });
@@ -3030,17 +3787,31 @@
     startPeer(peerId(roomId), function () {
       enterRoom();
       addMsg('', "Salle créée. Envoie l'ID " + fmtId(roomId) + ' et le code ' + roomCode + ' à ton ami.', 'sys');
+      // message d'accueil : ID et code en carte, avec un bouton de copie à côté de chacun
+      (function () {
+        var m = $('msgs').lastChild; if (!m) return;
+        m.textContent = "Salle créée. Envoie l'ID et le code à ton ami.";
+        var info = document.createElement('div'); info.className = 'rm-info';
+        [['ID', fmtId(roomId), "Copier l'ID"], ['Code', roomCode, 'Copier le code']].forEach(function (x) {
+          var r = document.createElement('div'); r.className = 'rm-info-row';
+          var l = document.createElement('span'); l.textContent = x[0];
+          var v = document.createElement('b'); v.textContent = x[1];
+          var cb = document.createElement('button'); cb.type = 'button'; cb.className = 'pincp'; cb.title = x[2]; cb.setAttribute('aria-label', x[2]);
+          cb.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+          cb.addEventListener('click', function () { copyText(x[1], cb); });
+          r.appendChild(l); r.appendChild(v); r.appendChild(cb); info.appendChild(r);
+        });
+        m.appendChild(info);
+      })();
     });
   }
   function createRoom() {
     var fixed = $('fixed-code').checked;
     var typed = cleanCode($('fixed-val').value);
-    if (fixed) {                                   // code choisi par l'utilisateur : 6 caractères
-      $('fixed-val').value = typed;
-      if (typed.length !== 6) { $('home-error').textContent = 'Ton code doit faire 6 caractères (lettres et chiffres).'; $('fixed-val').focus(); return; }
-    }
+    $('fixed-val').value = typed;                  // le code affiché dans la case est celui de la salle : 6 caractères
+    if (typed.length !== 6) { $('home-error').textContent = 'Ton code doit faire 6 caractères (lettres et chiffres).'; $('fixed-val').focus(); return; }
     isHost = true; roomMode = savedMode(); roomFixed = fixed; devTries = 0;
-    roomCode = fixed ? typed : genCode();
+    roomCode = typed;
     if (fixed) saveCode(roomCode);
     roomId = myDev;
     openHost();
@@ -3125,6 +3896,7 @@
   /* menu du haut (plein écran + chat) : s'affiche à l'entrée, se range derrière la flèche après quelques secondes, et s'ouvre à la demande */
   var fsHideTm = null;
   function armFsHide(ms) {
+    return;   // plus de rangement par minuterie : c'est la barre de lecture qui décide
     clearTimeout(fsHideTm);
     fsHideTm = setTimeout(function () {
       if (!isFs()) return;
@@ -3136,16 +3908,22 @@
     clearTimeout(fsHideTm);
     $('fsbar').classList.toggle('hide', !open);
     $('fs-tab').setAttribute('aria-expanded', open ? 'true' : 'false');
-    if (open) armFsHide(3500);
+  }
+  // icônes du haut (cinéma) : elles apparaissent et disparaissent exactement comme la barre de lecture
+  function fsSyncBar() {
+    if (!isFs()) return;
+    var open = vp.classList.contains('show') || $('sizebar').classList.contains('open');
+    $('fsbar').classList.toggle('hide', !open);
   }
   function syncFs() {
     var on = isFs();
     // plein écran avec chat (bouton du dessous) : l'écran ne pivote jamais, la vidéo garde son orientation
-    if (on !== fsWas) { fsWas = on; setLandscape(false); if (on) fsMenu(true); else { clearTimeout(fsHideTm); $('fsbar').classList.remove('hide'); } }
+    if (on !== fsWas) { fsWas = on; setLandscape(false); if (on) { fsMenu(true); vpShow(); } else { clearTimeout(fsHideTm); $('fsbar').classList.remove('hide'); layout.classList.add('fs-out'); setTimeout(function () { layout.classList.remove('fs-out'); }, 600); } }
     layout.classList.toggle('fs', on);
     layout.classList.toggle('pfs', pseudoFs);
+    vp.classList.toggle('is-cin', on); $('vp-cin').setAttribute('aria-pressed', on ? 'true' : 'false');
     applyRot();
-    $('btn-full').textContent = on ? 'Quitter le plein écran' : 'Plein écran';
+    if ($('btn-full')) $('btn-full').textContent = on ? 'Quitter le plein écran' : 'Plein écran';
     // le panneau taille/zoom est déplacé dans la scène en plein écran, puis remis à sa place
     var sb = $('sizebar'), fm = $('fsmenu');
     if (on && sb.parentNode !== fm) { fm.appendChild(sb); sb.classList.add('fs-panel'); }
@@ -3172,23 +3950,86 @@
   function toggleChat() {
     var hide = layout.classList.toggle('nochat');
     $('btn-chat').textContent = hide ? 'Afficher le chat' : 'Masquer le chat';
-    $('fs-chat').textContent = hide ? 'Afficher le chat' : 'Masquer le chat';
   }
 
   /* ---------- taille de la zone de chat ---------- */
-  var CHAT_SIZES = ['Petit', 'Moyen', 'Grand', 'Très grand'], chatLvl = 1;
-  try { var sv = parseInt(localStorage.getItem('samaraf-chatsize'), 10); if (sv >= 0 && sv < CHAT_SIZES.length) chatLvl = sv; } catch (e) {}
-  function setChatLvl(n) {
+  // taille par défaut : « Très grand » (3) sur téléphone, « Moyen » (1) sur ordinateur. Clé v2 : seul un choix fait volontairement est mémorisé
+  var CHAT_SIZES = ['Petit', 'Moyen', 'Grand', 'Très grand'];
+  var phoneMq = window.matchMedia ? window.matchMedia('(max-width: 860px), (pointer: coarse) and (max-height: 520px)') : { matches: false };
+  function defaultChatLvl() { return phoneMq.matches ? 3 : 1; }
+  var chatLvl = defaultChatLvl(), chatSaved = false;
+  try { var sv = parseInt(localStorage.getItem('samaraf-chatsize-v2'), 10); if (sv >= 0 && sv < CHAT_SIZES.length) { chatLvl = sv; chatSaved = true; } } catch (e) {}
+  function setChatLvl(n, save) {
     chatLvl = n;
     layout.setAttribute('data-chat', String(n));
     $('chatsize').value = String(n);
-    try { localStorage.setItem('samaraf-chatsize', String(n)); } catch (e) {}
+    if (save) { chatSaved = true; try { localStorage.setItem('samaraf-chatsize-v2', String(n)); } catch (e) {} }
+    if (window.fitSrcGrid) window.fitSrcGrid();
   }
-  setChatLvl(chatLvl);
+  setChatLvl(chatLvl, false);
+  // sans choix de ta part, la taille suit l'appareil (ex. rotation d'un téléphone, fenêtre redimensionnée)
+  if (phoneMq.addEventListener) phoneMq.addEventListener('change', function () { if (!chatSaved) setChatLvl(defaultChatLvl(), false); });
   $('chatsize').addEventListener('change', function (e) {
     if (layout.classList.contains('nochat')) toggleChat();                 // chat masqué : choisir une taille le réaffiche
-    setChatLvl(parseInt(e.target.value, 10));
+    setChatLvl(parseInt(e.target.value, 10), true);
   });
+
+  /* ---------- écran « Choisis ta source » : les icônes s'adaptent à la zone vidéo (mobile) ---------- */
+  (function () {
+    var drop = $('drop'), inner = drop.querySelector('.drop-inner'), grid = drop.querySelector('.srcgrid'), raf = 0;
+    var mq = window.matchMedia ? window.matchMedia('(max-width: 860px)') : { matches: false };
+    function reset() { drop.classList.remove('fit', 'nolbl', 'notitle'); drop.style.removeProperty('--ico'); drop.style.removeProperty('--cols'); drop.style.removeProperty('--gy'); }
+    function visibleH(el) { return (el && !el.hidden && el.offsetParent !== null) ? el.offsetHeight : 0; }
+    function compute() {
+      raf = 0;
+      if (drop.hidden || !grid || !mq.matches) { reset(); return; }
+      var tiles = Array.prototype.filter.call(grid.children, function (t) { return !t.hidden; }).length;
+      if (!tiles) return;
+      var W = drop.clientWidth - 24, H = drop.clientHeight - 16;
+      if (W <= 0 || H <= 0) return;
+      var title = $('drop-title'), titleH = visibleH(title) || 24, gap = 8;
+      var others = 0;                                       // texte, barre de progression… hors titre et grille
+      Array.prototype.forEach.call(inner.children, function (c) { if (c !== grid && c !== title) { var h = visibleH(c); if (h) others += h + gap; } });
+      var GX = 6, GY = 8, best = null;
+      function search(withTitle, withLabel) {
+        var avail = H - others - (withTitle ? titleH + gap : 0), lblH = withLabel ? 18 : 0, list = [], top = 0;
+        for (var c = 2; c <= Math.min(tiles, 8); c++) {
+          var r = Math.ceil(tiles / c), tw = (W - (c - 1) * GX) / c;
+          var sz = Math.min(tw - 4, 56, (avail - (r - 1) * GY) / r - lblH);
+          list.push({ s: sz, c: c, fill: (tiles - (r - 1) * c) / c });
+          if (sz > top) top = sz;
+        }
+        // parmi les tailles quasi égales à la meilleure : la dernière ligne la plus remplie, puis le plus de colonnes
+        var res = null;
+        list.forEach(function (x) {
+          if (x.s < top - 2) return;
+          if (!res || x.fill > res.fill + 0.01 || (Math.abs(x.fill - res.fill) <= 0.01 && x.c > res.c)) res = x;
+        });
+        return res;
+      }
+      var opts = [[true, true], [false, true], [false, false]];   // d'abord tout garder, puis sans titre, puis sans noms
+      for (var i = 0; i < opts.length; i++) {
+        var r = search(opts[i][0], opts[i][1]);
+        if (r && (r.s >= (i === 2 ? 20 : 34) || i === 2)) { best = { s: r.s, c: r.c, t: opts[i][0], l: opts[i][1] }; break; }
+      }
+      if (!best) return;
+      drop.classList.add('fit');
+      drop.classList.toggle('notitle', !best.t);
+      drop.classList.toggle('nolbl', !best.l);
+      drop.style.setProperty('--ico', Math.max(18, Math.floor(best.s)) + 'px');
+      drop.style.setProperty('--cols', String(best.c));
+      drop.style.setProperty('--gy', GY + 'px');
+    }
+    window.fitSrcGrid = function () { if (!raf) raf = requestAnimationFrame(compute); };
+    if (window.ResizeObserver) new ResizeObserver(window.fitSrcGrid).observe(drop);
+    if (window.MutationObserver) {
+      new MutationObserver(window.fitSrcGrid).observe(inner, { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true });
+    }
+    window.addEventListener('resize', window.fitSrcGrid);
+    window.addEventListener('orientationchange', window.fitSrcGrid);
+    if (mq.addEventListener) mq.addEventListener('change', window.fitSrcGrid);
+    window.fitSrcGrid();
+  })();
 
   /* ---------- interface ---------- */
   /* ---------- page d'accueil : retour visuel, clavier ---------- */
@@ -3253,15 +4094,54 @@
     myName = n; setBusy(true, 'join'); joinRoom(id, code);
   });
   $('invite-own').addEventListener('click', exitInviteMode);
+  var chooseBusy = false;
+  function fadeOut(el, ms, next) {           // sortie animée, puis on cache l'élément et on enchaîne
+    el.classList.add('ch-out');
+    setTimeout(function () { el.classList.remove('ch-out'); el.hidden = true; next(); }, ms);
+  }
+  function chooseWithLoad(which) {           // le bouton cliqué charge sur place, l'autre s'assombrit ; ensuite la carte s'affiche
+    if (chooseBusy) return;
+    chooseBusy = true;
+    var on = $(which === 'create' ? 'choose-create' : 'choose-join');
+    var other = $(which === 'create' ? 'choose-join' : 'choose-create');
+    on.dataset.orig = on.textContent;
+    on.textContent = 'Chargement…';
+    on.classList.add('busy'); on.disabled = true;
+    other.classList.add('dimmed'); other.disabled = true;
+    setTimeout(function () {
+      on.classList.remove('busy'); on.disabled = false;
+      on.textContent = on.dataset.orig; delete on.dataset.orig;
+      other.classList.remove('dimmed'); other.disabled = false;
+      fadeOut($('chooser'), 200, function () {
+        chooseBusy = false;
+        showCards(which);
+      });
+    }, 500);
+  }
+  function backWithLoad(back) {              // la flèche cliquée charge sur place, puis la carte s'efface et le choix revient
+    if (chooseBusy) return;
+    chooseBusy = true;
+    if (back) { back.classList.add('busy'); back.disabled = true; }
+    setTimeout(function () {
+      if (back) { back.classList.remove('busy'); back.disabled = false; }
+      fadeOut($('cards'), 200, function () {
+        chooseBusy = false;
+        showChooser();
+      });
+    }, 500);
+  }
+  $('choose-create').addEventListener('click', function () { chooseWithLoad('create'); });
+  $('choose-join').addEventListener('click', function () { chooseWithLoad('join'); });
+  backBtns().forEach(function (b) { b.addEventListener('click', function () { backWithLoad(b); }); });
   try { $('fixed-code').checked = localStorage.getItem('a2g-fixed') === '1'; } catch (e) {}
   syncFixedUi();
   $('fixed-code').addEventListener('change', syncFixedUi);
   $('fixed-val').addEventListener('input', function (e) {
     var c = cleanCode(e.target.value); if (c !== e.target.value) e.target.value = c;
-    if (c.length === 6) saveCode(c);
+    if (c.length === 6 && $('fixed-code').checked) saveCode(c);
   });
   $('fixed-val').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btn-create').click(); });
-  $('fixed-new').addEventListener('click', function () { var c = genCode(); saveCode(c); $('fixed-val').value = c; });
+  $('fixed-new').addEventListener('click', function () { var c = genCode(); if ($('fixed-code').checked) saveCode(c); $('fixed-val').value = c; });
   $('code').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btn-join').click(); });
   $('room-id').addEventListener('input', function (e) { e.target.value = fmtId(cleanId(e.target.value)); });
   $('room-id').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('code').focus(); });
@@ -3277,12 +4157,11 @@
   $('mode-cancel').addEventListener('click', closeModePicker);
   $('mode-modal').addEventListener('click', function (e) { if (e.target === this) closeModePicker(); });
   $('btn-queue').addEventListener('click', toggleQueue);
-  $('fs-queue').addEventListener('click', toggleQueue);
   $('q-add').addEventListener('click', function () { $('qfile').click(); });
   $('q-close').addEventListener('click', function () { $('qpanel').hidden = true; });
   $('q-clear').addEventListener('click', function () { queue = []; renderQueue(); });
   $('qfile').addEventListener('change', function (e) { addToQueue(e.target.files); e.target.value = ''; });
-  $('btn-sub').addEventListener('click', function () { $('subfile').click(); });
+  if ($('btn-sub')) $('btn-sub').addEventListener('click', function () { $('subfile').click(); });   // bouton Sous-titres retiré de la barre
   $('btn-sync').addEventListener('click', function () {
     if (yt.active) { ytEmit(); addMsg('', 'Ta position a été envoyée à tout le monde.', 'sys'); return; }
     if (!hasVideo) return;
@@ -3305,15 +4184,13 @@
   });
   $('zoom-val').addEventListener('dblclick', function () { $('zoom').value = 100; $('zoom').dispatchEvent(new Event('input')); });
   $('btn-chat').addEventListener('click', toggleChat);
-  $('fs-chat').addEventListener('click', toggleChat);
-  $('fs-size').addEventListener('click', function () { $('sizebar').classList.toggle('open'); });
+  $('fs-size').addEventListener('click', function () { $('sizebar').classList.toggle('open'); vpShow(); fsSyncBar(); });
   $('fs-tab').addEventListener('click', function () { fsMenu($('fsbar').classList.contains('hide')); });
   // tant que l'utilisateur touche au menu, on repousse le rangement automatique
   ['pointerdown', 'pointermove', 'input', 'focusin'].forEach(function (ev) {
-    $('fsmenu').addEventListener(ev, function () { if (!$('fsbar').classList.contains('hide')) armFsHide(4000); });
+    $('fsmenu').addEventListener(ev, function () { vpShow(); });
   });
 
-  $('fs-exit').addEventListener('click', toggleFs);
   $('btn-opts').addEventListener('click', function () { $('sizebar').classList.toggle('show'); });
   $('btn-copy').addEventListener('click', function () {
     // dans l'application Android, l'adresse interne n'est pas partageable : on copie seulement le code
@@ -3407,12 +4284,22 @@
     if (!f || !/^image\//.test(f.type)) return;
     if (!isHost && !openConns().length) { addMsg('', "Tu n'es pas connecté au salon : photo non envoyée.", 'sys'); return; }
     addMsg('', 'Envoi de la photo…', 'sys');
+    var sendingEl = $('msgs').lastElementChild;
+    var clearSending = function () {                 // le message « Envoi… » s'efface en fondu
+      var el = sendingEl; sendingEl = null;
+      if (!el) return;
+      el.classList.add('msg-out');
+      setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); if (gcOpen) gcRebuild(); }, 220);
+    };
     compressPhoto(f, function (data) {
+      clearSending();
       if (!data) { addMsg('', 'Photo non envoyée : format non pris en charge ou image trop lourde.', 'sys'); return; }
       var mid = myCid + '-' + (++msgSeq) + '-' + Date.now().toString(36);
       seenMids[mid] = 1;
+      var imgTs = Date.now();
+      if (isHost) pushHistory(mid, myName, '', myCid, imgTs, data);
       addImgMsg(myName, data, 'me');
-      broadcast({ t: 'img', name: myName, data: data, cid: myCid, mid: mid });
+      broadcast({ t: 'img', name: myName, data: data, cid: myCid, mid: mid, ts: imgTs });
     });
   });
   $('send').addEventListener('submit', function (e) {
@@ -3509,7 +4396,7 @@
      Le service de comptes (Firebase) est chargé à part ; il annonce l'utilisateur par l'événement « a2g-user ».
      Connecté : le prénom vient du compte, et l'ID de salle est calculé à partir du compte (le même sur tous les appareils). */
   /* ---------- langue de l'accueil et nom affiché ---------- */
-  var I18N = {"fr": {"lede": "Regardez une vidéo à deux, en même temps, même à distance. Choisissez une vidéo publique (YouTube, Dailymotion, Twitch, Kick, Facebook) ou un fichier que vous possédez : la lecture, la pause et la position sont synchronisées, avec un chat à côté. Les fichiers passent directement entre vous, sans être stockés sur nos serveurs.", "name": "Ton pseudo", "theme": "🎨 Thème", "login": "Se connecter", "signup": "Créer un compte", "logout": "Se déconnecter", "f1": "Regarder ensemble des vidéos Dailymotion, YouTube, Twitch, Kick et Facebook", "f2": "Partage de fichier vidéo en direct", "f3": "Lecture, pause et avance synchronisées", "f4": "Chat, émojis et photos pendant le film", "f5": "Thème et fond d'écran partagés", "f6": "Sans serveur : le fichier passe directement entre vous", "create_h": "Créer une salle", "id_label": "Ton ID de salle", "devnote": "Fixe sur cet appareil. Ton ami a besoin de cet ID et du code ci-dessous.", "fixed_chk": "Garder toujours le même code", "fixed_lbl": "Ton code (6 lettres ou chiffres, modifiable)", "random": "Aléatoire", "create_btn": "Créer la salle", "join_h": "Rejoindre une salle", "join_id_lbl": "ID de la salle (9 chiffres)", "join_code_lbl": "Code d'accès (6 caractères)", "join_btn": "Rejoindre", "f_about": "À propos", "f_privacy": "Confidentialité", "f_terms": "Conditions", "f_contact": "Contact", "consent": "Ce site utilise des cookies et le stockage de ton navigateur pour fonctionner (préférences, session de salle). Si des publicités sont affichées, Google peut aussi utiliser des cookies pour les personnaliser.", "learn": "En savoir plus", "consent_ok": "J'ai compris", "err_name": "Choisis ton pseudo avant d'entrer dans la salle.", "au_home": "Accueil", "au_login_title": "Connectez-vous à votre compte", "au_signup_title": "Créez votre compte", "au_email": "E-mail", "au_pass": "Mot de passe", "au_show": "Afficher", "au_forgot": "Mot de passe oublié ?", "au_login_btn": "Connexion", "au_google": "Continuer avec Google", "au_to_signup": "Pas de compte ? Créez-en un", "au_have": "Vous avez déjà un compte ?", "au_login_link": "Connectez-vous !", "au_first": "Prénom", "au_last": "Nom", "au_pass_hint": "6 caractères minimum", "au_create": "Créer mon compte", "note": "Dans la salle, celui qui possède la vidéo la choisit. Pour un MP4, l'autre peut lancer la lecture après quelques secondes. Pour les autres formats, il faut attendre la fin du transfert. Gardez l'onglet ouvert.", "inv_pre": "Tu es invité dans la salle", "inv_own": "Créer ma propre salle", "legal_close": "Fermer", "r_copy": "Copier le lien", "r_wait": "En attente d'un ami…", "r_leave": "Quitter", "r_drop": "Il sera envoyé à ton ami, qui pourra le regarder pendant la réception. Si c'est lui qui l'a, attends qu'il le choisisse.", "r_pick": "Choisir un fichier vidéo", "r_ytdrop": "▶ Lire depuis une plateforme", "r_qtitle": "File d'attente", "r_qadd": "Ajouter des vidéos", "r_qclear": "Vider", "r_close": "Fermer", "r_tap": "Appuie pour lancer la lecture", "r_size": "Taille", "r_chat_hide": "Masquer le chat", "r_nov": "Aucune vidéo pour l'instant", "r_sync": "Synchroniser", "r_sync_tt": "Envoie ta position à tout le monde", "r_change": "Envoyer une vidéo", "r_yt": "▶ Lecture depuis plateformes", "r_theme": "🎨 Thème", "r_sub": "Sous-titres", "r_full": "Plein écran", "r_fit_contain": "Ajuster (tout voir)", "r_fit_cover": "Remplir (rogne les bords)", "r_fit_fill": "Étirer", "r_zoom": "Zoom", "r_chat": "Chat", "r_small": "Petit", "r_medium": "Moyen", "r_large": "Grand", "r_xlarge": "Très grand", "r_msg_ph": "Écrire un message…", "r_send": "Envoyer", "r_yt_title": "Lecture depuis plateformes", "r_choose_pf": "Choisis la plateforme", "r_back_pf": "← Autres plateformes", "r_go": "Lire pour tous", "r_stop": "Arrêter la lecture", "r_ytmsg": "YouTube : lecture, pause et avance sont synchronisées entre vous.", "r_url": "Lien de la vidéo", "scr_start": "🖥 Partager l'écran", "scr_stop": "⏹ Arrêter le partage", "scr_on": "Tu partages ton écran avec ton ami.", "scr_off": "Partage d'écran arrêté.", "scr_refused": "Partage d'écran annulé.", "scr_nosupport": "Le partage d'écran marche seulement sur ordinateur.", "src_file": "Fichier vidéo", "drop_title": "Choisis ta source", "r_url_spot": "Lien Spotify (titre, album ou playlist)", "pin_copy_id": "Copier l'ID", "pin_copy_code": "Copier le code", "sp_login": "Se connecter à Spotify", "sp_logged": "Connecté à Spotify : ", "sp_noid": "Connexion Spotify pas encore configurée.", "sp_fail": "La connexion Spotify a échoué. Réessaie.", "scr_label": "Partager l'écran", "scr_stop2": "Arrêter le partage", "sp_addr": "Adresse envoyée à Spotify : ", "sp_connecting": "Connexion en cours…", "sp_opened": "Spotify ouvert.", "sp_bad_link": "Ce lien n'est pas un lien Spotify (titre, album, playlist ou épisode).", "sp_logged_in": "Connecté à Spotify : ", "pf_yt_audio": "YouTube audio seul", "yt_audio_t": "Mode audio seul", "yt_audio_s": "La vidéo est masquée. Le son continue.", "yt_audio_play": "▶ Lire", "yt_audio_pause": "⏸ Pause", "yt_audio_change": "Choisir une autre vidéo ou playlist", "yt_audio_opt": "Audio seul (masquer la vidéo)", "multi_label": "Multi-vidéo", "multi_title": "Multi-vidéo (YouTube ou Twitch)", "multi_top": "Vidéo du haut (lien)", "multi_bottom": "Vidéo du bas (lien)", "multi_go": "Lancer", "multi_cancel": "Annuler", "multi_bad": "Les deux liens doivent être YouTube ou les deux Twitch, et valides.", "multi_opened": "Multi-vidéo ouverte. Les deux vidéos sont synchronisées.", "multi_fit_all": "Tout voir", "multi_fit_fill": "Remplir l'écran", "multi_manual": "La vidéo du bas ne démarre pas toute seule : appuie sur son bouton lecture.", "mv_stuck": "Une des deux vidéos ne répond pas. Clique une fois dedans pour l'activer.", "how_h": "Comment ça marche", "how_1": "Crée une salle, ou rejoins celle de ton ami avec son ID et son code.", "how_2": "Choisis une vidéo : un lien YouTube, Dailymotion, Twitch, Kick ou Facebook, ou un fichier de ton appareil.", "how_3": "Regardez ensemble : lecture, pause et position restent synchronisées, et vous pouvez discuter dans le chat.", "how_4": "Un compte n'est pas obligatoire.", "q_link_ph": "Lien YouTube, Dailymotion, Twitch, Kick ou Facebook", "q_link_add": "Ajouter le lien", "hist_h": "Salles récentes", "src_games": "Jeux", "lconf_q": "Quitter la salle ?", "lconf_yes": "Oui", "lconf_no": "Non", "leave_wait": "Déconnexion…", "conn_wait": "Connexion…", "src_shorts": "Shorts", "shorts_loading": "Chargement des Shorts…", "shorts_empty": "Aucun Short trouvé dans tes abonnements.", "shorts_err": "Impossible de charger les Shorts. Connecte-toi avec Google et réessaie.", "shorts_host": "Seul l'hôte choisit les Shorts.", "prof_email": "E-mail", "prof_method": "Connexion par", "prof_mail": "E-mail", "prof_photo": "Photo", "prof_photo_google": "Google", "prof_photo_own": "Personnalisée", "prof_created": "Compte créé le", "prof_reset_sent": "E-mail de réinitialisation envoyé.", "prof_reset_err": "Impossible d'envoyer l'e-mail. Vérifie l'adresse et réessaie.", "prof_theme_h": "Thème", "prof_theme_open": "Choisir un thème", "prof_theme_save": "Enregistrer mon thème", "prof_theme_ok": "Thème enregistré sur ton compte.", "prof_theme_err": "Impossible d'enregistrer le thème.", "prof_signin_first": "Connecte-toi pour enregistrer ton thème.", "r_cinema": "Mode cinéma", "r_cinema_off": "Quitter le mode cinéma", "conn_1": "Connexion au serveur…", "conn_2": "Connexion sécurisée…", "conn_3": "Connexion à la salle…", "create_wait": "Création de la salle…", "conn_done": "Connexion établie…"}, "en": {"lede": "Watch a video together, at the same time, even from a distance. Choose a public video (YouTube, Dailymotion, Twitch, Kick, Facebook) or a file you own: play, pause and position are synced, with a chat on the side. Files go directly between you, without being stored on our servers.", "name": "Your nickname", "theme": "🎨 Theme", "login": "Log in", "signup": "Create account", "logout": "Log out", "f1": "Watch Dailymotion, YouTube, Twitch, Kick and Facebook videos together", "f2": "Live video file sharing", "f3": "Synced play, pause and seek", "f4": "Chat, emojis and photos during the movie", "f5": "Shared theme and wallpaper", "f6": "No server: the file goes directly between you", "create_h": "Create a room", "id_label": "Your room ID", "devnote": "Fixed to this device. Your friend needs this ID and the code below.", "fixed_chk": "Always keep the same code", "fixed_lbl": "Your code (6 letters or digits, editable)", "random": "Random", "create_btn": "Create room", "join_h": "Join a room", "join_id_lbl": "Room ID (9 digits)", "join_code_lbl": "Access code (6 characters)", "join_btn": "Join", "f_about": "About", "f_privacy": "Privacy", "f_terms": "Terms", "f_contact": "Contact", "consent": "This site uses cookies and your browser storage to work (preferences, room session). If ads are shown, Google may also use cookies to personalize them.", "learn": "Learn more", "consent_ok": "Got it", "err_name": "Choose your nickname before entering the room.", "au_home": "Home", "au_login_title": "Log in to your account", "au_signup_title": "Create your account", "au_email": "Email", "au_pass": "Password", "au_show": "Show", "au_forgot": "Forgot password?", "au_login_btn": "Log in", "au_google": "Continue with Google", "au_to_signup": "No account? Create one", "au_have": "Already have an account?", "au_login_link": "Log in!", "au_first": "First name", "au_last": "Last name", "au_pass_hint": "At least 6 characters", "au_create": "Create my account", "note": "In the room, whoever has the video chooses it. For an MP4, the other can start playback after a few seconds. For other formats, you have to wait until the transfer finishes. Keep the tab open.", "inv_pre": "You are invited to room", "inv_own": "Create my own room", "legal_close": "Close", "r_copy": "Copy link", "r_wait": "Waiting for a friend…", "r_leave": "Leave", "r_drop": "It will be sent to your friend, who can watch it while it arrives. If they have it, wait for them to choose it.", "r_pick": "Choose a video file", "r_ytdrop": "▶ Play from a platform", "r_qtitle": "Queue", "r_qadd": "Add videos", "r_qclear": "Clear", "r_close": "Close", "r_tap": "Tap to start playback", "r_size": "Size", "r_chat_hide": "Hide chat", "r_nov": "No video yet", "r_sync": "Sync", "r_sync_tt": "Send your position to everyone", "r_change": "Send a video", "r_yt": "▶ Play from platforms", "r_theme": "🎨 Theme", "r_sub": "Subtitles", "r_full": "Fullscreen", "r_fit_contain": "Fit (show all)", "r_fit_cover": "Fill (crop edges)", "r_fit_fill": "Stretch", "r_zoom": "Zoom", "r_chat": "Chat", "r_small": "Small", "r_medium": "Medium", "r_large": "Large", "r_xlarge": "Extra large", "r_msg_ph": "Write a message…", "r_send": "Send", "r_yt_title": "Play from platforms", "r_choose_pf": "Choose the platform", "r_back_pf": "← Other platforms", "r_go": "Play for everyone", "r_stop": "Stop playback", "r_ytmsg": "YouTube: play, pause and seek are synced between you.", "r_url": "Video link", "scr_start": "🖥 Share screen", "scr_stop": "⏹ Stop sharing", "scr_on": "You are sharing your screen with your friend.", "scr_off": "Screen sharing stopped.", "scr_refused": "Screen sharing cancelled.", "scr_nosupport": "Screen sharing only works on a computer.", "src_file": "Video file", "drop_title": "Choose your source", "r_url_spot": "Spotify link (track, album or playlist)", "pin_copy_id": "Copy ID", "pin_copy_code": "Copy code", "sp_login": "Log in to Spotify", "sp_logged": "Logged in to Spotify: ", "sp_noid": "Spotify login is not configured yet.", "sp_fail": "Spotify login failed. Try again.", "scr_label": "Share screen", "scr_stop2": "Stop sharing", "sp_addr": "Address sent to Spotify: ", "sp_connecting": "Connecting…", "sp_opened": "Spotify opened.", "sp_bad_link": "This is not a Spotify link (track, album, playlist or episode).", "sp_logged_in": "Logged in to Spotify: ", "pf_yt_audio": "YouTube audio only", "yt_audio_t": "Audio-only mode", "yt_audio_s": "The video is hidden. The sound keeps playing.", "yt_audio_play": "▶ Play", "yt_audio_pause": "⏸ Pause", "yt_audio_change": "Choose another video or playlist", "yt_audio_opt": "Audio only (hide the video)", "multi_label": "Multi-video", "multi_title": "Multi-video (YouTube or Twitch)", "multi_top": "Top video (link)", "multi_bottom": "Bottom video (link)", "multi_go": "Start", "multi_cancel": "Cancel", "multi_bad": "Both links must be YouTube, or both Twitch, and valid.", "multi_opened": "Multi-video opened. Both videos are synced.", "multi_fit_all": "Show all", "multi_fit_fill": "Fill screen", "multi_manual": "The bottom video did not start by itself: press its play button.", "mv_stuck": "One of the two videos is not responding. Click inside it once to activate it.", "how_h": "How it works", "how_1": "Create a room, or join your friend's room with their ID and code.", "how_2": "Pick a video: a YouTube, Dailymotion, Twitch, Kick or Facebook link, or a file from your device.", "how_3": "Watch together: play, pause and position stay in sync, and you can chat as you watch.", "how_4": "An account is optional.", "q_link_ph": "YouTube, Dailymotion, Twitch, Kick or Facebook link", "q_link_add": "Add link", "hist_h": "Recent rooms", "src_games": "Games", "lconf_q": "Leave the room?", "lconf_yes": "Yes", "lconf_no": "No", "leave_wait": "Signing out…", "conn_wait": "Connecting…", "src_shorts": "Shorts", "shorts_loading": "Loading Shorts…", "shorts_empty": "No Shorts found in your subscriptions.", "shorts_err": "Could not load Shorts. Sign in with Google and try again.", "shorts_host": "Only the host picks Shorts.", "prof_email": "E-mail", "prof_method": "Signed in with", "prof_mail": "E-mail", "prof_photo": "Photo", "prof_photo_google": "Google", "prof_photo_own": "Custom", "prof_created": "Account created on", "prof_reset_sent": "Password reset e-mail sent.", "prof_reset_err": "Could not send the e-mail. Check the address and try again.", "prof_theme_h": "Theme", "prof_theme_open": "Choose a theme", "prof_theme_save": "Save my theme", "prof_theme_ok": "Theme saved to your account.", "prof_theme_err": "Could not save the theme.", "prof_signin_first": "Sign in to save your theme.", "r_cinema": "Cinema mode", "r_cinema_off": "Exit cinema mode", "conn_1": "Connecting to server…", "conn_2": "Secure connection…", "conn_3": "Connecting to the room…", "create_wait": "Creating the room…", "conn_done": "Connection established…"}, "ar": {"lede": "شاهدوا فيديو معاً في نفس الوقت، حتى من مسافات بعيدة. اختاروا فيديو عاماً (YouTube وDailymotion وTwitch وKick وFacebook) أو ملفاً تملكونه: التشغيل والإيقاف والموضع متزامنة، مع دردشة جانبية. تنتقل الملفات مباشرة بينكم دون تخزينها على خوادمنا.", "name": "اسمك المستعار", "theme": "🎨 المظهر", "login": "تسجيل الدخول", "signup": "إنشاء حساب", "logout": "تسجيل الخروج", "f1": "شاهدوا فيديوهات Dailymotion وYouTube وTwitch وKick وFacebook معاً", "f2": "مشاركة ملف الفيديو مباشرة", "f3": "تزامن التشغيل والإيقاف والتقديم", "f4": "دردشة وإيموجي وصور أثناء الفيلم", "f5": "مظهر وخلفية مشتركان", "f6": "بدون خادم: الملف ينتقل مباشرة بينكم", "create_h": "إنشاء غرفة", "id_label": "معرّف غرفتك", "devnote": "ثابت على هذا الجهاز. يحتاج صديقك إلى هذا المعرّف والرمز أدناه.", "fixed_chk": "الاحتفاظ دائماً بالرمز نفسه", "fixed_lbl": "رمزك (6 أحرف أو أرقام، قابل للتعديل)", "random": "عشوائي", "create_btn": "إنشاء الغرفة", "join_h": "الانضمام إلى غرفة", "join_id_lbl": "معرّف الغرفة (9 أرقام)", "join_code_lbl": "رمز الدخول (6 أحرف)", "join_btn": "انضمام", "f_about": "حول الموقع", "f_privacy": "الخصوصية", "f_terms": "الشروط", "f_contact": "اتصل بنا", "consent": "يستخدم هذا الموقع ملفات تعريف الارتباط وتخزين المتصفح ليعمل (التفضيلات، جلسة الغرفة). وإذا ظهرت إعلانات، فقد تستخدم Google ملفات تعريف الارتباط لتخصيصها.", "learn": "اعرف المزيد", "consent_ok": "فهمت", "err_name": "اختر اسمك المستعار قبل الدخول إلى الغرفة.", "au_home": "الرئيسية", "au_login_title": "سجّل الدخول إلى حسابك", "au_signup_title": "أنشئ حسابك", "au_email": "البريد الإلكتروني", "au_pass": "كلمة المرور", "au_show": "إظهار", "au_forgot": "نسيت كلمة المرور؟", "au_login_btn": "تسجيل الدخول", "au_google": "المتابعة باستخدام Google", "au_to_signup": "ليس لديك حساب؟ أنشئ حساباً", "au_have": "لديك حساب بالفعل؟", "au_login_link": "سجّل الدخول!", "au_first": "الاسم الأول", "au_last": "اسم العائلة", "au_pass_hint": "6 أحرف على الأقل", "au_create": "إنشاء حسابي", "note": "داخل الغرفة، من يملك الفيديو هو من يختاره. بالنسبة لملفات MP4 يمكن للطرف الآخر بدء التشغيل بعد ثوانٍ قليلة. أما الصيغ الأخرى فيجب انتظار انتهاء النقل. أبقِ الصفحة مفتوحة.", "inv_pre": "أنت مدعو إلى الغرفة", "inv_own": "أنشئ غرفتي الخاصة", "legal_close": "إغلاق", "r_copy": "نسخ الرابط", "r_wait": "بانتظار صديق…", "r_leave": "مغادرة", "r_drop": "سيُرسل إلى صديقك، الذي يمكنه مشاهدته أثناء الاستقبال. إذا كان هو من يملكه، فانتظر أن يختاره.", "r_pick": "اختر ملف فيديو", "r_ytdrop": "▶ التشغيل من منصة", "r_qtitle": "قائمة الانتظار", "r_qadd": "إضافة فيديوهات", "r_qclear": "تفريغ", "r_close": "إغلاق", "r_tap": "اضغط لبدء التشغيل", "r_size": "الحجم", "r_chat_hide": "إخفاء الدردشة", "r_nov": "لا يوجد فيديو بعد", "r_sync": "مزامنة", "r_sync_tt": "أرسل موضعك للجميع", "r_change": "إرسال فيديو", "r_yt": "▶ التشغيل من المنصات", "r_theme": "🎨 المظهر", "r_sub": "الترجمة", "r_full": "ملء الشاشة", "r_fit_contain": "ملاءمة (عرض الكل)", "r_fit_cover": "ملء (قص الحواف)", "r_fit_fill": "تمديد", "r_zoom": "تكبير", "r_chat": "الدردشة", "r_small": "صغير", "r_medium": "متوسط", "r_large": "كبير", "r_xlarge": "كبير جداً", "r_msg_ph": "اكتب رسالة…", "r_send": "إرسال", "r_yt_title": "التشغيل من المنصات", "r_choose_pf": "اختر المنصة", "r_back_pf": "منصات أخرى →", "r_go": "تشغيل للجميع", "r_stop": "إيقاف التشغيل", "r_ytmsg": "يوتيوب: التشغيل والإيقاف والتقديم متزامنة بينكم.", "r_url": "رابط الفيديو", "scr_start": "🖥 مشاركة الشاشة", "scr_stop": "⏹ إيقاف المشاركة", "scr_on": "أنت تشارك شاشتك مع صديقك.", "scr_off": "تم إيقاف مشاركة الشاشة.", "scr_refused": "تم إلغاء مشاركة الشاشة.", "scr_nosupport": "مشاركة الشاشة متاحة فقط على الحاسوب.", "src_file": "ملف فيديو", "drop_title": "اختر مصدر الفيديو", "r_url_spot": "رابط Spotify (مقطع أو ألبوم أو قائمة)", "pin_copy_id": "نسخ المعرّف", "pin_copy_code": "نسخ الرمز", "sp_login": "تسجيل الدخول إلى Spotify", "sp_logged": "متصل بـ Spotify: ", "sp_noid": "تسجيل الدخول إلى Spotify غير مُعد بعد.", "sp_fail": "فشل تسجيل الدخول إلى Spotify. حاول مرة أخرى.", "scr_label": "مشاركة الشاشة", "scr_stop2": "إيقاف المشاركة", "sp_addr": "العنوان المُرسل إلى Spotify: ", "sp_connecting": "جارٍ الاتصال…", "sp_opened": "تم فتح Spotify.", "sp_bad_link": "هذا ليس رابط Spotify (مقطع أو ألبوم أو قائمة أو حلقة).", "sp_logged_in": "متصل بـ Spotify: ", "pf_yt_audio": "YouTube صوت فقط", "yt_audio_t": "وضع الصوت فقط", "yt_audio_s": "الفيديو مخفي والصوت مستمر.", "yt_audio_play": "▶ تشغيل", "yt_audio_pause": "⏸ إيقاف مؤقت", "yt_audio_change": "اختيار فيديو أو قائمة أخرى", "yt_audio_opt": "صوت فقط (إخفاء الفيديو)", "multi_label": "فيديو متعدد", "multi_title": "فيديو متعدد (YouTube أو Twitch)", "multi_top": "الفيديو العلوي (رابط)", "multi_bottom": "الفيديو السفلي (رابط)", "multi_go": "ابدأ", "multi_cancel": "إلغاء", "multi_bad": "يجب أن يكون الرابطان من YouTube معاً أو من Twitch معاً، وصالحين.", "multi_opened": "تم فتح الفيديو المتعدد. الفيديوهان متزامنان.", "multi_fit_all": "عرض الكل", "multi_fit_fill": "ملء الشاشة", "multi_manual": "لم يبدأ الفيديو السفلي تلقائياً: اضغط على زر التشغيل الخاص به.", "mv_stuck": "إحدى الفيديوهين لا تستجيب. اضغط داخلها مرة واحدة لتفعيلها.", "how_h": "كيف يعمل", "how_1": "أنشئ غرفة، أو انضم إلى غرفة صديقك بمعرّفها ورمزها.", "how_2": "اختر فيديو: رابطاً من YouTube أو Dailymotion أو Twitch أو Kick أو Facebook، أو ملفاً من جهازك.", "how_3": "شاهدا معاً: التشغيل والإيقاف والموضع تبقى متزامنة، ويمكنكما الدردشة أثناء المشاهدة.", "how_4": "الحساب اختياري.", "q_link_ph": "رابط YouTube أو Dailymotion أو Twitch أو Kick أو Facebook", "q_link_add": "أضف الرابط", "hist_h": "الغرف الأخيرة", "src_games": "الألعاب", "lconf_q": "هل تريد مغادرة الغرفة؟", "lconf_yes": "نعم", "lconf_no": "لا", "leave_wait": "جارٍ تسجيل الخروج…", "conn_wait": "جارٍ الاتصال…", "src_shorts": "شورتس", "shorts_loading": "جارٍ تحميل الشورتس…", "shorts_empty": "لم يُعثر على شورتس في اشتراكاتك.", "shorts_err": "تعذّر تحميل الشورتس. سجّل الدخول بحساب Google وحاول مجددًا.", "shorts_host": "المضيف وحده يختار الشورتس.", "prof_email": "البريد الإلكتروني", "prof_method": "تسجيل الدخول عبر", "prof_mail": "البريد الإلكتروني", "prof_photo": "الصورة", "prof_photo_google": "Google", "prof_photo_own": "مخصّصة", "prof_created": "أُنشئ الحساب في", "prof_reset_sent": "تم إرسال بريد إعادة تعيين كلمة المرور.", "prof_reset_err": "تعذّر إرسال البريد. تحقق من العنوان وحاول مجددًا.", "prof_theme_h": "المظهر", "prof_theme_open": "اختر مظهراً", "prof_theme_save": "احفظ مظهري", "prof_theme_ok": "تم حفظ المظهر في حسابك.", "prof_theme_err": "تعذّر حفظ المظهر.", "prof_signin_first": "سجّل الدخول لحفظ مظهرك.", "r_cinema": "وضع السينما", "r_cinema_off": "الخروج من وضع السينما", "conn_1": "جارٍ الاتصال بالخادم…", "conn_2": "اتصال آمن…", "conn_3": "جارٍ الاتصال بالغرفة…", "create_wait": "جارٍ إنشاء الغرفة…", "conn_done": "تم الاتصال…"}};
+  var I18N = {"fr": {"lede": "Regardez une vidéo à deux, en même temps, même à distance. Choisissez une vidéo publique (YouTube, Dailymotion, Twitch, Kick, Facebook) ou un fichier que vous possédez : la lecture, la pause et la position sont synchronisées, avec un chat à côté. Les fichiers passent directement entre vous, sans être stockés sur nos serveurs.", "name": "Ton pseudo", "theme": "🎨 Thème", "login": "Se connecter", "signup": "Créer un compte", "logout": "Se déconnecter", "f1": "Regarder ensemble des vidéos Dailymotion, YouTube, Twitch, Kick et Facebook", "f2": "Partage de fichier vidéo en direct", "f3": "Lecture, pause et avance synchronisées", "f4": "Chat, émojis et photos pendant le film", "f5": "Thème et fond d'écran partagés", "f6": "Sans serveur : le fichier passe directement entre vous", "create_h": "Créer une salle", "id_label": "Ton ID de salle", "devnote": "Fixe sur cet appareil. Ton ami a besoin de cet ID et du code ci-dessous.", "fixed_chk": "Garder toujours le même code", "fixed_lbl": "Ton code (6 lettres ou chiffres, modifiable)", "random": "Aléatoire", "create_btn": "Créer la salle", "join_h": "Rejoindre une salle", "join_id_lbl": "ID de la salle (9 chiffres)", "join_code_lbl": "Code d'accès (6 caractères)", "join_btn": "Rejoindre", "f_about": "À propos", "f_privacy": "Confidentialité", "f_terms": "Conditions", "f_contact": "Contact", "consent": "Ce site utilise des cookies et le stockage de ton navigateur pour fonctionner (préférences, session de salle). Si des publicités sont affichées, Google peut aussi utiliser des cookies pour les personnaliser.", "learn": "En savoir plus", "consent_ok": "J'ai compris", "err_name": "Choisis ton pseudo avant d'entrer dans la salle.", "au_home": "Accueil", "au_login_title": "Connectez-vous à votre compte", "au_signup_title": "Créez votre compte", "au_email": "E-mail", "au_pass": "Mot de passe", "au_show": "Afficher", "au_forgot": "Mot de passe oublié ?", "au_login_btn": "Connexion", "au_google": "Continuer avec Google", "au_to_signup": "Pas de compte ? Créez-en un", "au_have": "Vous avez déjà un compte ?", "au_login_link": "Connectez-vous !", "au_first": "Prénom", "au_last": "Nom", "au_pass_hint": "6 caractères minimum", "au_create": "Créer mon compte", "note": "Dans la salle, celui qui possède la vidéo la choisit. Pour un MP4, l'autre peut lancer la lecture après quelques secondes. Pour les autres formats, il faut attendre la fin du transfert. Gardez l'onglet ouvert.", "inv_pre": "Tu es invité dans la salle", "inv_own": "Créer ma propre salle", "legal_close": "Fermer", "r_copy": "Copier le lien", "r_wait": "En attente d'un ami…", "r_leave": "Quitter", "r_drop": "Il sera envoyé à ton ami, qui pourra le regarder pendant la réception. Si c'est lui qui l'a, attends qu'il le choisisse.", "r_pick": "Choisir un fichier vidéo", "r_ytdrop": "▶ Lire depuis une plateforme", "r_qtitle": "File d'attente", "r_qadd": "Ajouter des vidéos", "r_qclear": "Vider", "r_close": "Fermer", "r_tap": "Appuie pour lancer la lecture", "r_size": "Taille", "r_chat_hide": "Masquer le chat", "r_nov": "Aucune vidéo pour l'instant", "r_sync": "Synchroniser", "r_sync_tt": "Envoie ta position à tout le monde", "r_change": "Envoyer une vidéo", "r_yt": "▶ Lecture depuis plateformes", "r_theme": "🎨 Thème", "r_sub": "Sous-titres", "r_full": "Plein écran", "r_fit_contain": "Ajuster (tout voir)", "r_fit_cover": "Remplir (rogne les bords)", "r_fit_fill": "Étirer", "r_zoom": "Zoom", "r_chat": "Chat", "r_small": "Petit", "r_medium": "Moyen", "r_large": "Grand", "r_xlarge": "Très grand", "r_msg_ph": "Écrire un message…", "r_send": "Envoyer", "r_yt_title": "Lecture depuis plateformes", "r_choose_pf": "Choisis la plateforme", "r_back_pf": "← Autres plateformes", "r_go": "Lire pour tous", "r_stop": "Arrêter la lecture", "r_ytmsg": "YouTube : lecture, pause et avance sont synchronisées entre vous.", "r_url": "Lien de la vidéo", "scr_start": "🖥 Partager l'écran", "scr_stop": "⏹ Arrêter le partage", "scr_on": "Tu partages ton écran avec ton ami.", "scr_off": "Partage d'écran arrêté.", "scr_refused": "Partage d'écran annulé.", "scr_nosupport": "Le partage d'écran marche seulement sur ordinateur.", "src_file": "Fichier vidéo", "drop_title": "Choisis ta source", "r_url_spot": "Lien Spotify (titre, album ou playlist)", "pin_copy_id": "Copier l'ID", "pin_copy_code": "Copier le code", "sp_login": "Se connecter à Spotify", "sp_logged": "Connecté à Spotify : ", "sp_noid": "Connexion Spotify pas encore configurée.", "sp_fail": "La connexion Spotify a échoué. Réessaie.", "scr_label": "Partager l'écran", "scr_stop2": "Arrêter le partage", "sp_addr": "Adresse envoyée à Spotify : ", "sp_connecting": "Connexion en cours…", "sp_opened": "Spotify ouvert.", "sp_bad_link": "Ce lien n'est pas un lien Spotify (titre, album, playlist ou épisode).", "sp_logged_in": "Connecté à Spotify : ", "pf_yt_audio": "YouTube audio seul", "yt_audio_t": "Mode audio seul", "yt_audio_s": "La vidéo est masquée. Le son continue.", "yt_audio_play": "▶ Lire", "yt_audio_pause": "⏸ Pause", "yt_audio_change": "Choisir une autre vidéo ou playlist", "yt_audio_opt": "Audio seul (masquer la vidéo)", "multi_label": "Multi-vidéo", "multi_title": "Multi-vidéo (YouTube ou Twitch)", "multi_top": "Vidéo du haut (lien)", "multi_bottom": "Vidéo du bas (lien)", "multi_go": "Lancer", "multi_cancel": "Annuler", "multi_bad": "Les deux liens doivent être YouTube ou les deux Twitch, et valides.", "multi_opened": "Multi-vidéo ouverte. Les deux vidéos sont synchronisées.", "multi_fit_all": "Tout voir", "multi_fit_fill": "Remplir l'écran", "multi_manual": "La vidéo du bas ne démarre pas toute seule : appuie sur son bouton lecture.", "mv_stuck": "Une des deux vidéos ne répond pas. Clique une fois dedans pour l'activer.", "how_h": "Comment ça marche", "how_1": "Crée une salle, ou rejoins celle de ton ami avec son ID et son code.", "how_2": "Choisis une vidéo : un lien YouTube, Dailymotion, Twitch, Kick ou Facebook, ou un fichier de ton appareil.", "how_3": "Regardez ensemble : lecture, pause et position restent synchronisées, et vous pouvez discuter dans le chat.", "how_4": "Un compte n'est pas obligatoire.", "q_link_ph": "Lien YouTube, Dailymotion, Twitch, Kick ou Facebook", "q_link_add": "Ajouter le lien", "hist_h": "Salles récentes", "src_games": "Jeux", "lconf_q": "Quitter la salle ?", "lconf_yes": "Oui", "lconf_no": "Non", "leave_wait": "Déconnexion…", "conn_wait": "Connexion…", "src_shorts": "Shorts", "shorts_loading": "Chargement des Shorts…", "shorts_empty": "Aucun Short trouvé dans tes abonnements.", "shorts_err": "Impossible de charger les Shorts. Connecte-toi avec Google et réessaie.", "shorts_host": "Seul l'hôte choisit les Shorts.", "prof_email": "E-mail", "prof_method": "Connexion par", "prof_mail": "E-mail", "prof_photo": "Photo", "prof_photo_google": "Google", "prof_photo_own": "Personnalisée", "prof_created": "Compte créé le", "prof_reset_sent": "E-mail de réinitialisation envoyé.", "prof_reset_err": "Impossible d'envoyer l'e-mail. Vérifie l'adresse et réessaie.", "prof_theme_h": "Thème", "prof_theme_open": "Choisir un thème", "prof_theme_save": "Enregistrer mon thème", "prof_theme_ok": "Thème enregistré sur ton compte.", "prof_theme_err": "Impossible d'enregistrer le thème.", "prof_signin_first": "Connecte-toi pour enregistrer ton thème.", "r_cinema": "Mode cinéma", "r_cinema_off": "Quitter le mode cinéma", "conn_1": "Connexion au serveur…", "conn_2": "Connexion sécurisée…", "conn_3": "Connexion à la salle…", "create_wait": "Création de la salle…", "conn_done": "Connexion établie…", "pl_title": "Playlist", "q_empty": "Aucune vidéo en attente. Ajoute-en : elles seront lues automatiquement l'une après l'autre.", "q_play": "Lire maintenant", "q_up": "Monter", "q_down": "Descendre", "q_remove": "Retirer", "q_link_tag": "lien", "q_bad_link": "Ce lien n'est pas reconnu. Colle un lien YouTube, Dailymotion, Twitch, Kick ou Facebook.", "yt_bad": "Lien YouTube invalide.", "yt_unplayable": "Cette vidéo ne peut pas être lue par le lecteur.", "yt_gone": "Vidéo introuvable ou privée.", "yt_noembed": "Le propriétaire de cette vidéo interdit sa lecture sur d'autres sites.", "yt_generic": "Erreur YouTube", "tw_recent": "Récemment regardés", "pl_stop": "Stop", "pl_clear": "Clear", "pb_sync": "Sync", "pb_synced": "Synchro", "pb_restart": "Revenir au début", "pb_play": "Lecture / pause", "rm_title": "Dans la salle", "rm_live": "En direct", "rm_people": "Personnes", "rm_chat": "Chat", "rm_you": "toi", "rm_creator": "Créateur de la salle", "rm_guest": "Invité", "rm_host": "Hôte", "pb_cinema": "Mode cinéma", "pb_fs": "Plein écran", "x_send": "Envoi de la vidéo à ", "x_recv": "Réception de la vidéo", "x_wait": "Connexion à la vidéo de ton ami…", "x_mbs": "Mo/s", "x_kbs": "Ko/s"}, "en": {"lede": "Watch a video together, at the same time, even from a distance. Choose a public video (YouTube, Dailymotion, Twitch, Kick, Facebook) or a file you own: play, pause and position are synced, with a chat on the side. Files go directly between you, without being stored on our servers.", "name": "Your nickname", "theme": "🎨 Theme", "login": "Log in", "signup": "Create account", "logout": "Log out", "f1": "Watch Dailymotion, YouTube, Twitch, Kick and Facebook videos together", "f2": "Live video file sharing", "f3": "Synced play, pause and seek", "f4": "Chat, emojis and photos during the movie", "f5": "Shared theme and wallpaper", "f6": "No server: the file goes directly between you", "create_h": "Create a room", "id_label": "Your room ID", "devnote": "Fixed to this device. Your friend needs this ID and the code below.", "fixed_chk": "Always keep the same code", "fixed_lbl": "Your code (6 letters or digits, editable)", "random": "Random", "create_btn": "Create room", "join_h": "Join a room", "join_id_lbl": "Room ID (9 digits)", "join_code_lbl": "Access code (6 characters)", "join_btn": "Join", "f_about": "About", "f_privacy": "Privacy", "f_terms": "Terms", "f_contact": "Contact", "consent": "This site uses cookies and your browser storage to work (preferences, room session). If ads are shown, Google may also use cookies to personalize them.", "learn": "Learn more", "consent_ok": "Got it", "err_name": "Choose your nickname before entering the room.", "au_home": "Home", "au_login_title": "Log in to your account", "au_signup_title": "Create your account", "au_email": "Email", "au_pass": "Password", "au_show": "Show", "au_forgot": "Forgot password?", "au_login_btn": "Log in", "au_google": "Continue with Google", "au_to_signup": "No account? Create one", "au_have": "Already have an account?", "au_login_link": "Log in!", "au_first": "First name", "au_last": "Last name", "au_pass_hint": "At least 6 characters", "au_create": "Create my account", "note": "In the room, whoever has the video chooses it. For an MP4, the other can start playback after a few seconds. For other formats, you have to wait until the transfer finishes. Keep the tab open.", "inv_pre": "You are invited to room", "inv_own": "Create my own room", "legal_close": "Close", "r_copy": "Copy link", "r_wait": "Waiting for a friend…", "r_leave": "Leave", "r_drop": "It will be sent to your friend, who can watch it while it arrives. If they have it, wait for them to choose it.", "r_pick": "Choose a video file", "r_ytdrop": "▶ Play from a platform", "r_qtitle": "Queue", "r_qadd": "Add videos", "r_qclear": "Clear", "r_close": "Close", "r_tap": "Tap to start playback", "r_size": "Size", "r_chat_hide": "Hide chat", "r_nov": "No video yet", "r_sync": "Sync", "r_sync_tt": "Send your position to everyone", "r_change": "Send a video", "r_yt": "▶ Play from platforms", "r_theme": "🎨 Theme", "r_sub": "Subtitles", "r_full": "Fullscreen", "r_fit_contain": "Fit (show all)", "r_fit_cover": "Fill (crop edges)", "r_fit_fill": "Stretch", "r_zoom": "Zoom", "r_chat": "Chat", "r_small": "Small", "r_medium": "Medium", "r_large": "Large", "r_xlarge": "Extra large", "r_msg_ph": "Write a message…", "r_send": "Send", "r_yt_title": "Play from platforms", "r_choose_pf": "Choose the platform", "r_back_pf": "← Other platforms", "r_go": "Play for everyone", "r_stop": "Stop playback", "r_ytmsg": "YouTube: play, pause and seek are synced between you.", "r_url": "Video link", "scr_start": "🖥 Share screen", "scr_stop": "⏹ Stop sharing", "scr_on": "You are sharing your screen with your friend.", "scr_off": "Screen sharing stopped.", "scr_refused": "Screen sharing cancelled.", "scr_nosupport": "Screen sharing only works on a computer.", "src_file": "Video file", "drop_title": "Choose your source", "r_url_spot": "Spotify link (track, album or playlist)", "pin_copy_id": "Copy ID", "pin_copy_code": "Copy code", "sp_login": "Log in to Spotify", "sp_logged": "Logged in to Spotify: ", "sp_noid": "Spotify login is not configured yet.", "sp_fail": "Spotify login failed. Try again.", "scr_label": "Share screen", "scr_stop2": "Stop sharing", "sp_addr": "Address sent to Spotify: ", "sp_connecting": "Connecting…", "sp_opened": "Spotify opened.", "sp_bad_link": "This is not a Spotify link (track, album, playlist or episode).", "sp_logged_in": "Logged in to Spotify: ", "pf_yt_audio": "YouTube audio only", "yt_audio_t": "Audio-only mode", "yt_audio_s": "The video is hidden. The sound keeps playing.", "yt_audio_play": "▶ Play", "yt_audio_pause": "⏸ Pause", "yt_audio_change": "Choose another video or playlist", "yt_audio_opt": "Audio only (hide the video)", "multi_label": "Multi-video", "multi_title": "Multi-video (YouTube or Twitch)", "multi_top": "Top video (link)", "multi_bottom": "Bottom video (link)", "multi_go": "Start", "multi_cancel": "Cancel", "multi_bad": "Both links must be YouTube, or both Twitch, and valid.", "multi_opened": "Multi-video opened. Both videos are synced.", "multi_fit_all": "Show all", "multi_fit_fill": "Fill screen", "multi_manual": "The bottom video did not start by itself: press its play button.", "mv_stuck": "One of the two videos is not responding. Click inside it once to activate it.", "how_h": "How it works", "how_1": "Create a room, or join your friend's room with their ID and code.", "how_2": "Pick a video: a YouTube, Dailymotion, Twitch, Kick or Facebook link, or a file from your device.", "how_3": "Watch together: play, pause and position stay in sync, and you can chat as you watch.", "how_4": "An account is optional.", "q_link_ph": "YouTube, Dailymotion, Twitch, Kick or Facebook link", "q_link_add": "Add link", "hist_h": "Recent rooms", "src_games": "Games", "lconf_q": "Leave the room?", "lconf_yes": "Yes", "lconf_no": "No", "leave_wait": "Signing out…", "conn_wait": "Connecting…", "src_shorts": "Shorts", "shorts_loading": "Loading Shorts…", "shorts_empty": "No Shorts found in your subscriptions.", "shorts_err": "Could not load Shorts. Sign in with Google and try again.", "shorts_host": "Only the host picks Shorts.", "prof_email": "E-mail", "prof_method": "Signed in with", "prof_mail": "E-mail", "prof_photo": "Photo", "prof_photo_google": "Google", "prof_photo_own": "Custom", "prof_created": "Account created on", "prof_reset_sent": "Password reset e-mail sent.", "prof_reset_err": "Could not send the e-mail. Check the address and try again.", "prof_theme_h": "Theme", "prof_theme_open": "Choose a theme", "prof_theme_save": "Save my theme", "prof_theme_ok": "Theme saved to your account.", "prof_theme_err": "Could not save the theme.", "prof_signin_first": "Sign in to save your theme.", "r_cinema": "Cinema mode", "r_cinema_off": "Exit cinema mode", "conn_1": "Connecting to server…", "conn_2": "Secure connection…", "conn_3": "Connecting to the room…", "create_wait": "Creating the room…", "conn_done": "Connection established…", "pl_title": "Playlist", "q_empty": "No video waiting. Add some: they will play automatically one after another.", "q_play": "Play now", "q_up": "Move up", "q_down": "Move down", "q_remove": "Remove", "q_link_tag": "link", "q_bad_link": "This link isn't recognised. Paste a YouTube, Dailymotion, Twitch, Kick or Facebook link.", "yt_bad": "Invalid YouTube link.", "yt_unplayable": "This video can't be played by the player.", "yt_gone": "Video not found or private.", "yt_noembed": "The owner doesn't allow this video to play on other sites.", "yt_generic": "YouTube error", "tw_recent": "Recently watched", "pl_stop": "Stop", "pl_clear": "Clear", "pb_sync": "Sync", "pb_synced": "Synced", "pb_restart": "Back to start", "pb_play": "Play / pause", "rm_title": "In the room", "rm_live": "Live", "rm_people": "People", "rm_chat": "Chat", "rm_you": "you", "rm_creator": "Room creator", "rm_guest": "Guest", "rm_host": "Host", "pb_cinema": "Cinema mode", "pb_fs": "Full screen", "x_send": "Sending video to ", "x_recv": "Receiving video", "x_wait": "Connecting to your friend's video…", "x_mbs": "MB/s", "x_kbs": "KB/s"}, "ar": {"lede": "شاهدوا فيديو معاً في نفس الوقت، حتى من مسافات بعيدة. اختاروا فيديو عاماً (YouTube وDailymotion وTwitch وKick وFacebook) أو ملفاً تملكونه: التشغيل والإيقاف والموضع متزامنة، مع دردشة جانبية. تنتقل الملفات مباشرة بينكم دون تخزينها على خوادمنا.", "name": "اسمك المستعار", "theme": "🎨 المظهر", "login": "تسجيل الدخول", "signup": "إنشاء حساب", "logout": "تسجيل الخروج", "f1": "شاهدوا فيديوهات Dailymotion وYouTube وTwitch وKick وFacebook معاً", "f2": "مشاركة ملف الفيديو مباشرة", "f3": "تزامن التشغيل والإيقاف والتقديم", "f4": "دردشة وإيموجي وصور أثناء الفيلم", "f5": "مظهر وخلفية مشتركان", "f6": "بدون خادم: الملف ينتقل مباشرة بينكم", "create_h": "إنشاء غرفة", "id_label": "معرّف غرفتك", "devnote": "ثابت على هذا الجهاز. يحتاج صديقك إلى هذا المعرّف والرمز أدناه.", "fixed_chk": "الاحتفاظ دائماً بالرمز نفسه", "fixed_lbl": "رمزك (6 أحرف أو أرقام، قابل للتعديل)", "random": "عشوائي", "create_btn": "إنشاء الغرفة", "join_h": "الانضمام إلى غرفة", "join_id_lbl": "معرّف الغرفة (9 أرقام)", "join_code_lbl": "رمز الدخول (6 أحرف)", "join_btn": "انضمام", "f_about": "حول الموقع", "f_privacy": "الخصوصية", "f_terms": "الشروط", "f_contact": "اتصل بنا", "consent": "يستخدم هذا الموقع ملفات تعريف الارتباط وتخزين المتصفح ليعمل (التفضيلات، جلسة الغرفة). وإذا ظهرت إعلانات، فقد تستخدم Google ملفات تعريف الارتباط لتخصيصها.", "learn": "اعرف المزيد", "consent_ok": "فهمت", "err_name": "اختر اسمك المستعار قبل الدخول إلى الغرفة.", "au_home": "الرئيسية", "au_login_title": "سجّل الدخول إلى حسابك", "au_signup_title": "أنشئ حسابك", "au_email": "البريد الإلكتروني", "au_pass": "كلمة المرور", "au_show": "إظهار", "au_forgot": "نسيت كلمة المرور؟", "au_login_btn": "تسجيل الدخول", "au_google": "المتابعة باستخدام Google", "au_to_signup": "ليس لديك حساب؟ أنشئ حساباً", "au_have": "لديك حساب بالفعل؟", "au_login_link": "سجّل الدخول!", "au_first": "الاسم الأول", "au_last": "اسم العائلة", "au_pass_hint": "6 أحرف على الأقل", "au_create": "إنشاء حسابي", "note": "داخل الغرفة، من يملك الفيديو هو من يختاره. بالنسبة لملفات MP4 يمكن للطرف الآخر بدء التشغيل بعد ثوانٍ قليلة. أما الصيغ الأخرى فيجب انتظار انتهاء النقل. أبقِ الصفحة مفتوحة.", "inv_pre": "أنت مدعو إلى الغرفة", "inv_own": "أنشئ غرفتي الخاصة", "legal_close": "إغلاق", "r_copy": "نسخ الرابط", "r_wait": "بانتظار صديق…", "r_leave": "مغادرة", "r_drop": "سيُرسل إلى صديقك، الذي يمكنه مشاهدته أثناء الاستقبال. إذا كان هو من يملكه، فانتظر أن يختاره.", "r_pick": "اختر ملف فيديو", "r_ytdrop": "▶ التشغيل من منصة", "r_qtitle": "قائمة الانتظار", "r_qadd": "إضافة فيديوهات", "r_qclear": "تفريغ", "r_close": "إغلاق", "r_tap": "اضغط لبدء التشغيل", "r_size": "الحجم", "r_chat_hide": "إخفاء الدردشة", "r_nov": "لا يوجد فيديو بعد", "r_sync": "مزامنة", "r_sync_tt": "أرسل موضعك للجميع", "r_change": "إرسال فيديو", "r_yt": "▶ التشغيل من المنصات", "r_theme": "🎨 المظهر", "r_sub": "الترجمة", "r_full": "ملء الشاشة", "r_fit_contain": "ملاءمة (عرض الكل)", "r_fit_cover": "ملء (قص الحواف)", "r_fit_fill": "تمديد", "r_zoom": "تكبير", "r_chat": "الدردشة", "r_small": "صغير", "r_medium": "متوسط", "r_large": "كبير", "r_xlarge": "كبير جداً", "r_msg_ph": "اكتب رسالة…", "r_send": "إرسال", "r_yt_title": "التشغيل من المنصات", "r_choose_pf": "اختر المنصة", "r_back_pf": "منصات أخرى →", "r_go": "تشغيل للجميع", "r_stop": "إيقاف التشغيل", "r_ytmsg": "يوتيوب: التشغيل والإيقاف والتقديم متزامنة بينكم.", "r_url": "رابط الفيديو", "scr_start": "🖥 مشاركة الشاشة", "scr_stop": "⏹ إيقاف المشاركة", "scr_on": "أنت تشارك شاشتك مع صديقك.", "scr_off": "تم إيقاف مشاركة الشاشة.", "scr_refused": "تم إلغاء مشاركة الشاشة.", "scr_nosupport": "مشاركة الشاشة متاحة فقط على الحاسوب.", "src_file": "ملف فيديو", "drop_title": "اختر مصدر الفيديو", "r_url_spot": "رابط Spotify (مقطع أو ألبوم أو قائمة)", "pin_copy_id": "نسخ المعرّف", "pin_copy_code": "نسخ الرمز", "sp_login": "تسجيل الدخول إلى Spotify", "sp_logged": "متصل بـ Spotify: ", "sp_noid": "تسجيل الدخول إلى Spotify غير مُعد بعد.", "sp_fail": "فشل تسجيل الدخول إلى Spotify. حاول مرة أخرى.", "scr_label": "مشاركة الشاشة", "scr_stop2": "إيقاف المشاركة", "sp_addr": "العنوان المُرسل إلى Spotify: ", "sp_connecting": "جارٍ الاتصال…", "sp_opened": "تم فتح Spotify.", "sp_bad_link": "هذا ليس رابط Spotify (مقطع أو ألبوم أو قائمة أو حلقة).", "sp_logged_in": "متصل بـ Spotify: ", "pf_yt_audio": "YouTube صوت فقط", "yt_audio_t": "وضع الصوت فقط", "yt_audio_s": "الفيديو مخفي والصوت مستمر.", "yt_audio_play": "▶ تشغيل", "yt_audio_pause": "⏸ إيقاف مؤقت", "yt_audio_change": "اختيار فيديو أو قائمة أخرى", "yt_audio_opt": "صوت فقط (إخفاء الفيديو)", "multi_label": "فيديو متعدد", "multi_title": "فيديو متعدد (YouTube أو Twitch)", "multi_top": "الفيديو العلوي (رابط)", "multi_bottom": "الفيديو السفلي (رابط)", "multi_go": "ابدأ", "multi_cancel": "إلغاء", "multi_bad": "يجب أن يكون الرابطان من YouTube معاً أو من Twitch معاً، وصالحين.", "multi_opened": "تم فتح الفيديو المتعدد. الفيديوهان متزامنان.", "multi_fit_all": "عرض الكل", "multi_fit_fill": "ملء الشاشة", "multi_manual": "لم يبدأ الفيديو السفلي تلقائياً: اضغط على زر التشغيل الخاص به.", "mv_stuck": "إحدى الفيديوهين لا تستجيب. اضغط داخلها مرة واحدة لتفعيلها.", "how_h": "كيف يعمل", "how_1": "أنشئ غرفة، أو انضم إلى غرفة صديقك بمعرّفها ورمزها.", "how_2": "اختر فيديو: رابطاً من YouTube أو Dailymotion أو Twitch أو Kick أو Facebook، أو ملفاً من جهازك.", "how_3": "شاهدا معاً: التشغيل والإيقاف والموضع تبقى متزامنة، ويمكنكما الدردشة أثناء المشاهدة.", "how_4": "الحساب اختياري.", "q_link_ph": "رابط YouTube أو Dailymotion أو Twitch أو Kick أو Facebook", "q_link_add": "أضف الرابط", "hist_h": "الغرف الأخيرة", "src_games": "الألعاب", "lconf_q": "هل تريد مغادرة الغرفة؟", "lconf_yes": "نعم", "lconf_no": "لا", "leave_wait": "جارٍ تسجيل الخروج…", "conn_wait": "جارٍ الاتصال…", "src_shorts": "شورتس", "shorts_loading": "جارٍ تحميل الشورتس…", "shorts_empty": "لم يُعثر على شورتس في اشتراكاتك.", "shorts_err": "تعذّر تحميل الشورتس. سجّل الدخول بحساب Google وحاول مجددًا.", "shorts_host": "المضيف وحده يختار الشورتس.", "prof_email": "البريد الإلكتروني", "prof_method": "تسجيل الدخول عبر", "prof_mail": "البريد الإلكتروني", "prof_photo": "الصورة", "prof_photo_google": "Google", "prof_photo_own": "مخصّصة", "prof_created": "أُنشئ الحساب في", "prof_reset_sent": "تم إرسال بريد إعادة تعيين كلمة المرور.", "prof_reset_err": "تعذّر إرسال البريد. تحقق من العنوان وحاول مجددًا.", "prof_theme_h": "المظهر", "prof_theme_open": "اختر مظهراً", "prof_theme_save": "احفظ مظهري", "prof_theme_ok": "تم حفظ المظهر في حسابك.", "prof_theme_err": "تعذّر حفظ المظهر.", "prof_signin_first": "سجّل الدخول لحفظ مظهرك.", "r_cinema": "وضع السينما", "r_cinema_off": "الخروج من وضع السينما", "conn_1": "جارٍ الاتصال بالخادم…", "conn_2": "اتصال آمن…", "conn_3": "جارٍ الاتصال بالغرفة…", "create_wait": "جارٍ إنشاء الغرفة…", "conn_done": "تم الاتصال…", "pl_title": "قائمة التشغيل", "q_empty": "لا توجد فيديوهات في الانتظار. أضف بعضها: ستُشغَّل تلقائياً واحداً بعد الآخر.", "q_play": "تشغيل الآن", "q_up": "تحريك للأعلى", "q_down": "تحريك للأسفل", "q_remove": "إزالة", "q_link_tag": "رابط", "q_bad_link": "هذا الرابط غير معروف. ألصق رابط YouTube أو Dailymotion أو Twitch أو Kick أو Facebook.", "yt_bad": "رابط YouTube غير صالح.", "yt_unplayable": "لا يمكن تشغيل هذا الفيديو في المشغّل.", "yt_gone": "الفيديو غير موجود أو خاص.", "yt_noembed": "صاحب الفيديو يمنع تشغيله على مواقع أخرى.", "yt_generic": "خطأ في YouTube", "tw_recent": "شوهد مؤخراً", "pl_stop": "إيقاف", "pl_clear": "مسح", "pb_sync": "مزامنة", "pb_synced": "تمت المزامنة", "pb_restart": "العودة إلى البداية", "pb_play": "تشغيل / إيقاف", "rm_title": "في الغرفة", "rm_live": "مباشر", "rm_people": "الأشخاص", "rm_chat": "الدردشة", "rm_you": "أنت", "rm_creator": "منشئ الغرفة", "rm_guest": "ضيف", "rm_host": "المضيف", "pb_cinema": "وضع السينما", "pb_fs": "ملء الشاشة", "x_send": "جارٍ إرسال الفيديو إلى ", "x_recv": "جارٍ استلام الفيديو", "x_wait": "جارٍ الاتصال بفيديو صديقك…", "x_mbs": "م.ب/ث", "x_kbs": "ك.ب/ث"}};
   var LANG_NAMES = { fr: 'Français', en: 'English', ar: 'العربية' };
   function pickLang() {
     var s = ''; try { s = localStorage.getItem('a2g-lang') || ''; } catch (e) {}
@@ -3537,6 +4424,9 @@
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-title]'), function (el) {
       var k = el.getAttribute('data-i18n-title'); if (L[k] != null) el.title = L[k];
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-aria]'), function (el) {
+      var k = el.getAttribute('data-i18n-aria'); if (L[k] != null) el.setAttribute('aria-label', L[k]);
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-ph]'), function (el) {
       var k = el.getAttribute('data-i18n-ph'); if (L[k] != null) el.placeholder = L[k];
@@ -3605,8 +4495,6 @@
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fallback);
     else fallback();
   }
-  $('pin-copy-id').addEventListener('click', function () { copyText($('pin-id').textContent.trim(), this); });
-  $('pin-copy-code').addEventListener('click', function () { copyText($('pin-code').textContent.trim(), this); });
   // ---------- connexion au compte Spotify (PKCE, sans secret) ----------
   var SPOTIFY_CLIENT_ID = 'bd08f8e0767b43d3bfb9bc4f3b10be20';                       // ← colle ici l'identifiant de ton application Spotify
   var SPOTIFY_SCOPES = 'user-read-private user-read-email';
@@ -4015,7 +4903,7 @@
     $('prof-img').src = acctUser.avatar || '';
     fillProfInfo(); $('prof-reset-msg').textContent = '';
   }
-  $('acct-profile').addEventListener('click', openProfile);
+  $('acct-profile').addEventListener('click', function () { location.href = 'profile.html'; });   // « Mon profil » est une page à part
   $('au-prof-back').addEventListener('click', function () { closeAuth(); });
   $('prof-theme-open').addEventListener('click', function () { $('tmodal').hidden = false; });
   $('prof-theme-save').addEventListener('click', function () {
@@ -4192,6 +5080,62 @@
     A.reset(em).then(function () { $('li-err').textContent = 'E-mail de réinitialisation envoyé (vérifie aussi les indésirables).'; }, function (e) { $('li-err').textContent = auErr(e); });
   });
   } catch (e) { console.error('[comptes-ui]', e); }
+
+  /* ---------- menu « Dans la salle » : onglets Personnes / Chat ---------- */
+  var rmUnread = 0, rmSig = '';
+  var rmBackT = null;   // onglet Personnes : retour automatique au chat après 1 minute
+  function rmTab(name) {
+    var chat = name === 'chat';
+    clearTimeout(rmBackT); rmBackT = null;
+    $('pane-chat').hidden = !chat; $('rm-list').hidden = chat;
+    $('tab-chat').setAttribute('aria-selected', chat ? 'true' : 'false'); $('tab-people').setAttribute('aria-selected', chat ? 'false' : 'true');
+    if (chat) { rmUnread = 0; $('rm-unread').hidden = true; var mb = $('msgs'); mb.scrollTop = mb.scrollHeight; }
+    else { rmRender(true); rmBackT = setTimeout(function () { rmBackT = null; rmTab('chat'); }, 60000); }
+  }
+  function rmBump() {
+    if (!$('pane-chat') || !$('pane-chat').hidden) return;   // le chat est visible : rien n'est « non lu »
+    rmUnread++; var b = $('rm-unread'); b.textContent = rmUnread > 9 ? '9+' : String(rmUnread); b.hidden = false;
+  }
+  function rmNames() { return isHost ? memberNames() : (roomNames.length ? roomNames.slice() : [myName]); }
+  function rmRender(force) {
+    var box = $('rm-list'); if (!box) return;
+    var T = I18N[curLang] || I18N.fr, names = rmNames().filter(Boolean);
+    if (!names.length) names = [myName || '…'];
+    $('rm-n').textContent = String(names.length);
+    var lv = $('rm-live'), dt = $('dot'); if (lv) lv.classList.toggle('on', !!dt && dt.classList.contains('ok'));
+    var sig = [curLang, isHost ? 1 : 0, roomId, roomCode, myName, names.join('\u0001')].join('|');
+    if (sig === rmSig && !force) return;
+    rmSig = sig; box.textContent = '';
+    // ID et code de la salle : visibles par l'hôte ET par les invités, en haut de l'onglet Personnes
+    if (roomId) {
+      var info = document.createElement('div'); info.className = 'rm-info';
+      [['ID', fmtId(roomId), T.pin_copy_id || "Copier l'ID"], ['Code', roomCode, T.pin_copy_code || 'Copier le code']].forEach(function (x) {
+        var r = document.createElement('div'); r.className = 'rm-info-row';
+        var l = document.createElement('span'); l.textContent = x[0];
+        var c = document.createElement('button'); c.type = 'button'; c.className = 'copychip'; c.textContent = x[1]; c.title = x[2]; c.setAttribute('aria-label', x[2]);
+        c.addEventListener('click', function () { copyText(x[1], c); });
+        r.appendChild(l); r.appendChild(c); info.appendChild(r);
+      });
+      box.appendChild(info);
+    }
+    var meDone = false;
+    names.forEach(function (n, i) {
+      var me = isHost ? i === 0 : (!meDone && n === myName); if (me && !isHost) meDone = true;
+      var row = document.createElement('div'); row.className = 'rm-p';
+      row.style.setProperty('--i', String(i));   // les cartes apparaissent l'une après l'autre
+      var av = document.createElement('div'); av.className = 'rm-av'; av.textContent = (i + 1 < 10 ? '0' : '') + (i + 1);
+      var pn = document.createElement('div'); pn.className = 'rm-pn';
+      var nb = document.createElement('b'); nb.textContent = n + (me ? ' (' + (T.rm_you || 'toi') + ')' : '');
+      var sm = document.createElement('small'); sm.textContent = i === 0 ? (T.rm_creator || 'Créateur de la salle') : (T.rm_guest || 'Invité');
+      pn.appendChild(nb); pn.appendChild(sm); row.appendChild(av); row.appendChild(pn);
+      if (i === 0) { var rl = document.createElement('span'); rl.className = 'rm-role'; rl.textContent = T.rm_host || 'Hôte'; row.appendChild(rl); }
+      box.appendChild(row);
+    });
+    if (names.length < 2) { var w = document.createElement('div'); w.className = 'rm-wait'; w.textContent = T.r_wait || "En attente d'un ami…"; box.appendChild(w); }
+  }
+  $('tab-chat').addEventListener('click', function () { rmTab('chat'); });
+  $('tab-people').addEventListener('click', function () { rmTab('people'); });
+  setInterval(rmRender, 1500); rmRender(true);
 
   /* ---------- démarrage ---------- */
   // téléphone : un filtre « vidéo » fait ouvrir la galerie (sélecteur de photos), dont les fichiers sont parfois illisibles.
