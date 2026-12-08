@@ -111,6 +111,9 @@
   .home-wrap .app-icon { width: 72px; height: 72px; margin: 0 auto 14px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
   .topbar .app-icon { width: 22px; height: 22px; }
   .topbar .logo span { color: var(--accent); }
+  /* hôte : bande passante utilisée en direct (envoi / réception) */
+  .bw { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; font: 600 11px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: nowrap; border: 1px solid var(--line); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .bw[hidden] { display: none; }
   /* hôte : type de connexion (P2P ou relais), à côté du statut */
   .conn-type { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; font: 600 11px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; border: 1px solid var(--line); color: var(--muted); }
   .conn-type.p2p { color: #4ade80; border-color: rgba(74, 222, 128, .45); }
@@ -1353,6 +1356,8 @@
     </div>
     <div class="status"><span class="dot wait" id="dot"></span><span id="status-text" data-i18n="r_wait">En attente d'un ami…</span></div>
     <span class="conn-type" id="conn-type" hidden></span>
+    <span class="bw" id="bw" hidden></span>
+    <span class="bw" id="send-prog" hidden></span>
     <select class="lang-sel" id="route-sel" aria-label="Type de connexion" data-i18n-aria="h_route_label" hidden><option value="auto" data-i18n="h_route_auto">Automatique</option><option value="relay" data-i18n="h_route_relay">Forcer relais</option><option value="p2p" data-i18n="h_route_p2p">Forcer P2P</option></select>
     <button class="btn small" id="btn-leave" type="button" data-i18n="r_leave" style="margin-left:auto">Quitter</button>
   </header>
