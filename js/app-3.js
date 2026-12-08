@@ -2939,7 +2939,7 @@
     if (window.MutationObserver) new MutationObserver(function () { if (!vp.classList.contains('show') && vpMenuOpen) setOpen(false, true); }).observe(vp, { attributes: true, attributeFilter: ['class'] });
     renderQ();
   }
-  function qCur(t) { qUI.cur.textContent = t; qUI.btn.title = 'Qualité : ' + t; qUI.btn.setAttribute('aria-label', tr('u_playback_quality') + t); }
+  function qCur(t) { qUI.cur.textContent = t; qUI.btn.title = 'Qualité : ' + t; qUI.btn.setAttribute('aria-label', tr('u_playback_quality', 'Qualité de lecture : ') + t); }
   function renderQ() {
     if (qUI) qUI.wrap.hidden = (roomMode === 'file');   // mode fichier complet : pas de menu de qualité
     if (!qUI) return;
@@ -4432,9 +4432,11 @@
     b.innerHTML = 'anything<span>2</span>gether';
   }
   var curLang = 'fr';
-  function tr(k) {
-    var L = I18N[curLang] || I18N.fr;
-    return L[k] != null ? L[k] : (I18N.fr[k] || k);
+  // tr() peut être appelée avant que le dictionnaire soit chargé (l'initialisation du lecteur) : aucune erreur, on prend le texte de secours
+  function tr(k, fb) {
+    var T = (typeof I18N !== 'undefined' && I18N) || {};
+    var L = T[curLang] || T.fr || {};
+    return L[k] != null ? L[k] : ((T.fr && T.fr[k]) || fb || k);
   }
   function applyLang(code) {
     if (!I18N[code]) code = 'fr';
