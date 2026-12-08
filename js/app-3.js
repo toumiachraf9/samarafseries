@@ -4720,7 +4720,8 @@
     }
     // PC (grand écran + souris) : pas de clavier virtuel, donc aucune hauteur n'est réservée et la salle ne rétrécit pas
     function isDesk() { try { return window.matchMedia('(min-width: 861px) and (pointer: fine)').matches; } catch (e) { return false; } }
-    function isText(el) { return el && el.tagName === 'INPUT' && (el.type === 'text' || el.type === 'search' || el.type === 'url'); }
+    // champ de saisie du chat (textarea) : le clavier doit être détecté comme pour un champ texte
+    function isText(el) { return !!el && ((el.tagName === 'INPUT' && (el.type === 'text' || el.type === 'search' || el.type === 'url')) || el.id === 'msg'); }
     function fit() {
       var h = vv ? vv.height : window.innerHeight, t = vv ? vv.offsetTop : 0;
       var zoomed = !!(vv && vv.scale > 1.05), cur = Math.min(window.innerHeight, h);
@@ -4745,7 +4746,10 @@
       if (!isText(e.target)) return;
       clearTimeout(tBlur); clearTimeout(tSettle);
       focused = true; settled = false; fit();
-      tSettle = setTimeout(function () { settled = true; fit(); }, 600);   // on laisse au clavier le temps de redimensionner la page
+      tSettle = setTimeout(function () {                                  // on laisse au clavier le temps de redimensionner la page
+        settled = true; fit();
+        if (e.target.id === 'msg') { var mb = $('msgs'); if (mb) mb.scrollTop = mb.scrollHeight; }   // le dernier message reste visible au-dessus du clavier
+      }, 600);
     });
     document.addEventListener('focusout', function (e) {
       if (!isText(e.target)) return;
