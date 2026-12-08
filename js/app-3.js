@@ -1772,7 +1772,7 @@
     var key = (cls || 'peer') + '|' + who;
     var same = (lastWho === key); lastWho = key;
     if (same) el.classList.add('cont');
-    else { var w = document.createElement('span'); w.className = 'who'; w.textContent = who; el.appendChild(w); }
+    else { var w = document.createElement('span'); w.className = 'who'; w.textContent = who; paintWho(w, who, cls); el.appendChild(w); }
     var im = document.createElement('img');
     im.className = 'photo'; im.alt = tr('m_photo_sent'); im.src = src;
     el.appendChild(im);
@@ -1916,7 +1916,7 @@
       if (same) el.classList.add('cont');
       else {
         var head = document.createElement('div'); head.className = 'mhead';   // nom + heure sur la même ligne
-        var w = document.createElement('span'); w.className = 'who'; w.textContent = who;
+        var w = document.createElement('span'); w.className = 'who'; w.textContent = who; paintWho(w, who, cls);
         head.appendChild(w);
         var tm = document.createElement('span'); tm.className = 'time';
         tm.textContent = new Date(msgTs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -4360,7 +4360,7 @@
   });
   // ---------- compositeur du chat : réglages, bouton dynamique (envoi / micro), photos multiples, vocal, réponses ----------
   var CHAT_CFG_KEY = 'a2g-chat-cfg';
-  var chatCfg = { sound: true, enter: 'enter', quality: 'normal', font: 'm', times: true, typing: true };
+  var chatCfg = { sound: true, enter: 'enter', quality: 'normal', font: 'm', times: true, typing: true, colors: true };
   try {
     var savedCfg = JSON.parse(localStorage.getItem(CHAT_CFG_KEY) || '{}');
     if (savedCfg && typeof savedCfg === 'object') Object.keys(chatCfg).forEach(function (k) { if (savedCfg[k] !== undefined) chatCfg[k] = savedCfg[k]; });
@@ -4372,6 +4372,19 @@
     m.classList.remove('fs-s', 'fs-m', 'fs-l');
     m.classList.add('fs-' + chatCfg.font);
     $('typing').hidden = !chatCfg.typing;
+  }
+  // pseudo en couleur : une couleur stable par personne (d'après son nom), sauf pour soi-même
+  var NAME_COLORS = ['#6ec6ff', '#b69cff', '#7bd389', '#ff8fab', '#5eead4', '#f9c74f', '#90be6d', '#f28482'];
+  function nameColor(name) {
+    var h = 0; name = String(name || '');
+    for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+    return NAME_COLORS[h % NAME_COLORS.length];
+  }
+  function paintWho(w, name, cls) {
+    w.style.color = (chatCfg.colors && cls !== 'me') ? nameColor(name) : '';
+  }
+  function paintAllWho() {
+    msgsBox.querySelectorAll('.msg:not(.me) .who').forEach(function (w) { paintWho(w, w.textContent, ''); });
   }
   var AUDIO_RE = /^data:audio\/(webm|ogg|mp4|mpeg|wav)(;[\w=.,-]+)*;base64,/;
   var msgsBox = $('msgs'), jumpBtn = $('jump'), jumpN = $('jump-n'), paneChat = $('pane-chat');
@@ -4408,7 +4421,7 @@
     if (same) el.classList.add('cont');
     else {
       var head = document.createElement('div'); head.className = 'mhead';
-      var w = document.createElement('span'); w.className = 'who'; w.textContent = who; head.appendChild(w);
+      var w = document.createElement('span'); w.className = 'who'; w.textContent = who; paintWho(w, who, cls); head.appendChild(w);
       var tm = document.createElement('span'); tm.className = 'time'; tm.textContent = new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); head.appendChild(tm);
       el.appendChild(head);
     }
@@ -4510,9 +4523,19 @@
   msgsBox.addEventListener('click', function (e) { if (longFired) { longFired = false; e.stopPropagation(); e.preventDefault(); } }, true);
 
   // envoi : texte, photos en attente, ou rien (le bouton micro gère le vocal)
+  // même animation que l'appui souris/doigt, aussi quand on envoie avec Entrée
+  function flashSend() {
+    var abs = getComputedStyle(sendBtn).position === 'absolute';
+    sendBtn.classList.remove('pressed', 'pressed-abs');
+    void sendBtn.offsetWidth;   // relance l'animation si elle était déjà en cours
+    sendBtn.classList.add(abs ? 'pressed-abs' : 'pressed');
+    clearTimeout(flashSend.t);
+    flashSend.t = setTimeout(function () { sendBtn.classList.remove('pressed', 'pressed-abs'); }, 160);
+  }
   function sendComposed() {
     var text = msgIn.value.trim();
     if (!text && !pendingPhotos.length) return;
+    flashSend();
     if (!isHost && !openConns().length) { lastTry = 0; guestLink(); return; }
     var photos = pendingPhotos.slice(); pendingPhotos = []; renderPending();
     photos.forEach(sendPhotoNow);
@@ -4548,13 +4571,27 @@
     if (took) e.preventDefault();
   });
 
+  // panneau d'émojis : un clic en dehors (ou Échap) le referme
+  document.addEventListener('click', function (e) {
+    var pk = $('picker'), be = $('btn-emoji');
+    if (pk.hidden || pk.contains(e.target) || be.contains(e.target)) return;
+    pk.hidden = true; placeJump();
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('picker').hidden) { $('picker').hidden = true; placeJump(); } });
   // menu « + » : galerie, caméra, émojis
   var plus = $('btn-plus'), amenu = $('attach-menu');
   function setMenu(open) { amenu.hidden = !open; plus.setAttribute('aria-expanded', String(open)); plus.classList.toggle('open', open); }
   plus.addEventListener('click', function (e) { e.stopPropagation(); setMenu(amenu.hidden); });
   $('btn-photo').addEventListener('click', function () { setMenu(false); $('photo').click(); });
   $('btn-cam').addEventListener('click', function () { setMenu(false); $('photo-cam').click(); });
-  $('btn-emoji').addEventListener('click', function () { setMenu(false); $('picker').hidden = !$('picker').hidden; });
+  $('btn-emoji').addEventListener('click', function () {
+    setMenu(false);
+    var opening = $('picker').hidden;
+    // le panneau remplace le clavier : on referme le clavier d'abord, pour éviter qu'il se redimensionne pendant l'ouverture
+    if (opening && document.activeElement === msgIn) msgIn.blur();
+    $('picker').hidden = !opening;
+    placeJump();
+  });
   document.addEventListener('click', function (e) { if (!amenu.hidden && !amenu.contains(e.target) && e.target !== plus) setMenu(false); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setMenu(false); });
   function pickedFiles(input) { var files = Array.prototype.slice.call(input.files || []); input.value = ''; files.forEach(stagePhoto); }
@@ -4651,10 +4688,12 @@
   document.addEventListener('click', function (e) { if (!cfgPop.hidden && !cfgPop.contains(e.target) && e.target !== cfgBtn) setCfg(false); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setCfg(false); });
   $('cfg-sound').checked = !!chatCfg.sound;
+  $('cfg-colors').checked = !!chatCfg.colors;
   document.querySelectorAll('input[name="cfg-enter"]').forEach(function (r) { r.checked = r.value === chatCfg.enter; });
   $('cfg-quality').value = chatCfg.quality; $('cfg-font').value = chatCfg.font;
   $('cfg-times').checked = !!chatCfg.times; $('cfg-typing').checked = !!chatCfg.typing;
   $('cfg-sound').addEventListener('change', function () { chatCfg.sound = this.checked; saveChatCfg(); });
+  $('cfg-colors').addEventListener('change', function () { chatCfg.colors = this.checked; saveChatCfg(); paintAllWho(); });
   document.querySelectorAll('input[name="cfg-enter"]').forEach(function (r) { r.addEventListener('change', function () { chatCfg.enter = r.value; saveChatCfg(); }); });
   $('cfg-quality').addEventListener('change', function () { chatCfg.quality = this.value; saveChatCfg(); });
   $('cfg-font').addEventListener('change', function () { chatCfg.font = this.value; saveChatCfg(); applyChatCfg(); });

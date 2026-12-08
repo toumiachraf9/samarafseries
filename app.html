@@ -1251,7 +1251,9 @@
 .jump[hidden]{display:none}
 .jump #jump-n{font-size:12px;color:var(--accent);margin-left:6px;font-weight:700}
 .jump #jump-n:empty{display:none}
-.cfg-btn{position:absolute;top:6px;right:8px;z-index:4;width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:color-mix(in srgb,var(--panel) 85%,transparent);color:var(--muted);cursor:pointer;font-size:14px;padding:0;line-height:1}
+.cfg-btn{position:absolute;top:6px;right:8px;z-index:4;width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:color-mix(in srgb,var(--panel) 85%,transparent);color:var(--muted);cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.cfg-btn:hover,.cfg-btn[aria-expanded="true"]{color:var(--accent);border-color:var(--accent)}
+.cfg-btn svg{display:block}
 .cfg-pop{position:absolute;top:40px;right:8px;z-index:7;width:min(290px,calc(100% - 16px));background:#24212f;border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;box-shadow:0 8px 24px rgba(0,0,0,.4);font-size:13px;color:var(--fg)}
 .cfg-pop[hidden]{display:none}
 .cfg-row{display:flex;align-items:center;gap:8px}
@@ -1270,6 +1272,8 @@
 .rhover{position:absolute;z-index:5;width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:#24212f;color:var(--fg);cursor:pointer;font-size:14px;line-height:1;padding:0;box-shadow:0 2px 8px rgba(0,0,0,.35)}
 .rhover[hidden]{display:none}
 .rhover:hover{color:var(--accent);border-color:var(--accent)}
+.send .btn.primary.send-ico.pressed { transform: scale(.92); }
+.send .btn.primary.send-ico.pressed-abs { transform: translateY(-50%) scale(.9); }
 </style>
 </head>
 <body>
@@ -1550,10 +1554,11 @@
       <div class="rm-pane" id="pane-chat" role="tabpanel">
       <div class="msgs" id="msgs" aria-live="polite"></div>
       <button class="jump" id="jump" type="button" hidden aria-label="Aller au dernier message">↓<span id="jump-n"></span></button>
-      <button class="cfg-btn" id="cfg-btn" type="button" aria-label="Réglages du chat" aria-expanded="false" title="Réglages du chat">⚙</button>
+      <button class="cfg-btn" id="cfg-btn" type="button" aria-label="Réglages du chat" aria-expanded="false" title="Réglages du chat"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="15" cy="7" r="2.6" fill="currentColor"/><circle cx="9" cy="17" r="2.6" fill="currentColor"/></svg></button>
       <button class="rhover" id="rhover" type="button" aria-label="Répondre" title="Répondre" hidden>↩</button>
       <div class="cfg-pop" id="cfg-pop" hidden role="dialog" aria-label="Réglages du chat">
         <label class="cfg-row"><input type="checkbox" id="cfg-sound"> Son des nouveaux messages</label>
+        <label class="cfg-row"><input type="checkbox" id="cfg-colors"> Pseudos en couleur</label>
         <div class="cfg-lbl">Envoyer avec</div>
         <label class="cfg-row"><input type="radio" name="cfg-enter" value="enter"> Entrée (Maj + Entrée = saut de ligne)</label>
         <label class="cfg-row"><input type="radio" name="cfg-enter" value="ctrl"> Ctrl + Entrée (Entrée = saut de ligne)</label>
