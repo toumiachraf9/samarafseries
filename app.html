@@ -1218,6 +1218,54 @@
     .qpanel .qlink { flex-wrap: nowrap; }
   }
 </style>
+<style id="chat-v2">
+#pane-chat{position:relative}
+.msg{-webkit-touch-callout:none}
+.pending{display:flex;gap:8px;padding:8px 12px 0;overflow-x:auto}
+.pending[hidden]{display:none}
+.pending .pt{position:relative;flex:none;width:56px;height:56px;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+.pending .pt img{width:100%;height:100%;object-fit:cover;display:block}
+.pending .pt button{position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:11px;line-height:20px;padding:0;cursor:pointer}
+.replychip{display:flex;align-items:center;gap:8px;margin:6px 12px 0;padding:6px 10px;border-left:3px solid var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent);border-radius:8px;font-size:12px;color:var(--muted)}
+.replychip[hidden]{display:none}
+.replychip span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.replychip button{border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:14px;padding:2px 4px}
+.send{position:relative}
+.send{align-items:center}
+.send textarea#msg{flex:1 1 0;min-width:0;box-sizing:border-box;resize:none;height:44px;min-height:44px;max-height:none;overflow-y:hidden;line-height:1.35;font:inherit;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--fg)}
+.send #tools-x{display:none}
+#btn-plus{transition:transform .2s ease}
+#btn-plus.open{transform:rotate(45deg)}
+.attach-menu{position:absolute;left:8px;bottom:100%;margin-bottom:6px;background:#24212f;border:1px solid var(--line);border-radius:12px;padding:6px;display:flex;flex-direction:column;gap:2px;z-index:6;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.attach-menu[hidden]{display:none}
+.am-item{display:flex;align-items:center;gap:10px;border:0;background:transparent;color:var(--fg);padding:8px 12px;border-radius:8px;font:500 14px system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.am-item:hover{background:rgba(255,255,255,.06)}
+.am-item span{font-size:16px}
+.recbar{display:none;flex:1;align-items:center;gap:8px;min-height:38px;padding:0 12px;border-radius:10px;background:color-mix(in srgb,#e5484d 14%,transparent);color:var(--fg);font-size:13px}
+.rec-dot{width:9px;height:9px;border-radius:50%;background:#e5484d;animation:recPulse 1s infinite}
+@keyframes recPulse{50%{opacity:.25}}
+.rec-hint{color:var(--muted);font-size:12px;margin-left:auto}
+.send.recording #msg,.send.recording .tools,.send.recording .attach-menu{display:none}
+.send.recording .recbar{display:flex}
+.jump{position:absolute;right:14px;bottom:90px;z-index:4;min-width:36px;height:36px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:#24212f;color:var(--fg);cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);font-size:16px}
+.jump[hidden]{display:none}
+.jump #jump-n{font-size:12px;color:var(--accent);margin-left:6px;font-weight:700}
+.jump #jump-n:empty{display:none}
+.cfg-btn{position:absolute;top:6px;right:8px;z-index:4;width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:color-mix(in srgb,var(--panel) 85%,transparent);color:var(--muted);cursor:pointer;font-size:14px;padding:0;line-height:1}
+.cfg-pop{position:absolute;top:40px;right:8px;z-index:7;width:min(290px,calc(100% - 16px));background:#24212f;border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;box-shadow:0 8px 24px rgba(0,0,0,.4);font-size:13px;color:var(--fg)}
+.cfg-pop[hidden]{display:none}
+.cfg-row{display:flex;align-items:center;gap:8px}
+.cfg-row select{margin-left:auto}
+.cfg-lbl{color:var(--muted);font-size:12px;margin-top:2px}
+.cfg-pop .btn{align-self:flex-start}
+.msgs.no-times .time{display:none}
+.msgs.fs-s .msg .txt{font-size:13px}
+.msgs.fs-l .msg .txt{font-size:17px}
+.dsep{align-self:center;margin:8px 0 2px;font-size:11px;color:var(--muted);background:color-mix(in srgb,var(--panel) 80%,transparent);padding:3px 10px;border-radius:999px}
+.msg .rq{font-size:12px;color:var(--muted);border-left:2px solid var(--accent);padding:2px 8px;margin:2px 0 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.msg audio{width:min(240px,100%);height:36px;margin-top:4px}
+#pane-chat.drop .msgs{outline:2px dashed var(--accent);outline-offset:-6px}
+</style>
 </head>
 <body>
 
@@ -1496,19 +1544,40 @@
       <div class="rm-people" id="rm-list" role="tabpanel" hidden></div>
       <div class="rm-pane" id="pane-chat" role="tabpanel">
       <div class="msgs" id="msgs" aria-live="polite"></div>
+      <button class="jump" id="jump" type="button" hidden aria-label="Aller au dernier message">↓<span id="jump-n"></span></button>
+      <button class="cfg-btn" id="cfg-btn" type="button" aria-label="Réglages du chat" aria-expanded="false" title="Réglages du chat">⚙</button>
+      <div class="cfg-pop" id="cfg-pop" hidden role="dialog" aria-label="Réglages du chat">
+        <label class="cfg-row"><input type="checkbox" id="cfg-sound"> Son des nouveaux messages</label>
+        <div class="cfg-lbl">Envoyer avec</div>
+        <label class="cfg-row"><input type="radio" name="cfg-enter" value="enter"> Entrée (Maj + Entrée = saut de ligne)</label>
+        <label class="cfg-row"><input type="radio" name="cfg-enter" value="ctrl"> Ctrl + Entrée (Entrée = saut de ligne)</label>
+        <label class="cfg-row">Qualité des photos <select id="cfg-quality"><option value="normal">Normale</option><option value="high">Haute</option></select></label>
+        <label class="cfg-row">Taille du texte <select id="cfg-font"><option value="s">Petit</option><option value="m">Moyen</option><option value="l">Grand</option></select></label>
+        <label class="cfg-row"><input type="checkbox" id="cfg-times"> Afficher les heures</label>
+        <label class="cfg-row"><input type="checkbox" id="cfg-typing"> Afficher « écrit… »</label>
+        <button class="btn small" id="cfg-clear" type="button">Effacer les messages affichés sur cet écran</button>
+      </div>
       <div class="typing" id="typing"></div>
+      <div class="pending" id="pending" hidden></div>
+      <div class="replychip" id="replychip" hidden><span id="reply-txt"></span><button type="button" id="reply-x" aria-label="Annuler la réponse">✕</button></div>
       <form class="send" id="send" autocomplete="off">
         <div class="picker" id="picker" hidden>
           <div class="ptabs" id="ptabs"></div>
           <div class="pgrid" id="pgrid"></div>
         </div>
-        <div class="tools">
-        <button class="btn tool-btn" id="btn-emoji" type="button" aria-label="Emotes">😊</button>
-        <button class="btn tool-btn" id="btn-photo" type="button" aria-label="Envoyer une photo" title="Envoyer une photo">📷</button>
-        <input type="file" id="photo" accept="image/*" hidden>
+        <div class="attach-menu" id="attach-menu" hidden>
+          <button class="am-item" id="btn-photo" type="button"><span>🖼️</span> Galerie</button>
+          <button class="am-item" id="btn-cam" type="button"><span>📸</span> Caméra</button>
+          <button class="am-item" id="btn-emoji" type="button"><span>😊</span> Émojis</button>
         </div>
-        <input type="text" id="msg" maxlength="500" placeholder="Écrire un message…" data-i18n-ph="r_msg_ph">
-        <button class="btn primary send-ico" type="submit" data-i18n-title="r_send" aria-label="Envoyer" title="Envoyer"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M19.6 5.1 4.1 11.2c-.4.2-.4.7.1.9l4 1.2 1.5 4.4c.2.5.7.6 1 .2l2.2-2.6 3.5 2.6c.4.3.9.1 1-.3l2.2-12.9c.1-.5-.4-.9-.9-.6z" fill="currentColor"/></svg></button>
+        <div class="tools">
+          <button class="btn tool-btn" id="btn-plus" type="button" aria-label="Ajouter" aria-expanded="false" title="Ajouter">+</button>
+        </div>
+        <div class="recbar"><span class="rec-dot"></span><span id="rec-time">0:00</span><span class="rec-hint">Relâche pour envoyer</span></div>
+        <textarea id="msg" rows="1" maxlength="500" placeholder="Écrire un message…" data-i18n-ph="r_msg_ph"></textarea>
+        <input type="file" id="photo" accept="image/*" multiple hidden>
+        <input type="file" id="photo-cam" accept="image/*" capture="environment" hidden>
+        <button class="btn primary send-ico" id="send-btn" type="submit" data-i18n-title="r_send" aria-label="Envoyer" title="Envoyer"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M19.6 5.1 4.1 11.2c-.4.2-.4.7.1.9l4 1.2 1.5 4.4c.2.5.7.6 1 .2l2.2-2.6 3.5 2.6c.4.3.9.1 1-.3l2.2-12.9c.1-.5-.4-.9-.9-.6z" fill="currentColor"/></svg></button>
       </form>
       </div>
     </aside>

@@ -1767,7 +1767,7 @@
   // affiche une photo dans le chat (src doit être une image base64 validée)
   function addImgMsg(who, src, cls) {
     if (cls !== 'me') rmBump();
-    var box = $('msgs'), el = document.createElement('div');
+    var box = $('msgs'), el = document.createElement('div'), atBottom = isNearBottom(box);
     el.className = 'msg ' + (cls || '');
     var key = (cls || 'peer') + '|' + who;
     var same = (lastWho === key); lastWho = key;
@@ -1776,11 +1776,12 @@
     var im = document.createElement('img');
     im.className = 'photo'; im.alt = tr('m_photo_sent'); im.src = src;
     el.appendChild(im);
+    dayMark(Date.now());
     box.appendChild(el);
-    box.scrollTop = box.scrollHeight;
+    if (atBottom || cls === 'me') box.scrollTop = box.scrollHeight;
     // la hauteur de l'image n'est connue qu'une fois chargée : on redescend à ce moment-là
     var down = function () {
-      box.scrollTop = box.scrollHeight;
+      if (atBottom || cls === 'me') box.scrollTop = box.scrollHeight;
       if (gcOpen) { var g = $('gchat-log'); if (g) g.scrollTop = g.scrollHeight; }
     };
     if (im.complete) down(); else { im.addEventListener('load', down); im.addEventListener('error', down); }
@@ -1884,23 +1885,23 @@
   function compressPhoto(file, cb) {
     var url = URL.createObjectURL(file), im = new Image();
     im.onload = function () {
-      var w = im.naturalWidth, h = im.naturalHeight, sc = Math.min(1, 1024 / Math.max(w, h));
+      var w = im.naturalWidth, h = im.naturalHeight, sc = Math.min(1, (chatCfg.quality === 'high' ? 1600 : 1024) / Math.max(w, h));
       var cv = document.createElement('canvas');
       cv.width = Math.max(1, Math.round(w * sc)); cv.height = Math.max(1, Math.round(h * sc));
       var ctx = cv.getContext('2d');
       ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
       ctx.drawImage(im, 0, 0, cv.width, cv.height);
-      var out = cv.toDataURL('image/jpeg', 0.8);
-      if (out.length > 380000) out = cv.toDataURL('image/jpeg', 0.6);
+      var out = cv.toDataURL('image/jpeg', chatCfg.quality === 'high' ? 0.9 : 0.8);
+      if (out.length > (chatCfg.quality === 'high' ? 560000 : 380000)) out = cv.toDataURL('image/jpeg', 0.6);
       URL.revokeObjectURL(url);
-      cb(out.length > 450000 ? null : out);
+      cb(out.length > (chatCfg.quality === 'high' ? 590000 : 450000) ? null : out);
     };
     im.onerror = function () { URL.revokeObjectURL(url); cb(null); };
     im.src = url;
   }
   function addMsg(who, text, cls, ts) {
     if (cls !== 'me' && cls !== 'sys') rmBump();
-    var box = $('msgs'), el = document.createElement('div');
+    var box = $('msgs'), el = document.createElement('div'), atBottom = isNearBottom(box);
     el.className = 'msg ' + (cls || '');
     if (cls === 'sys') {
       lastWho = null;
@@ -1908,6 +1909,7 @@
     } else {
       var key = (cls || 'peer') + '|' + who;
       var msgTs = (ts && isFinite(+ts)) ? +ts : Date.now();
+      dayMark(msgTs);
       // même personne et moins de 2 minutes depuis son dernier message : pas de nom ni d'heure
       var same = (lastWho === key) && (msgTs - lastWhoTs) < 120000;
       lastWho = key; lastWhoTs = msgTs;
@@ -1926,7 +1928,7 @@
       el.appendChild(t);
     }
     box.appendChild(el);
-    box.scrollTop = box.scrollHeight;
+    if (atBottom || cls === 'me') box.scrollTop = box.scrollHeight;
     if (gcOpen) { var gl = $('gchat-log'); gl.appendChild(el.cloneNode(true)); gl.scrollTop = gl.scrollHeight; }
   }
   // notifications : son + notification système + titre de l'onglet, seulement si la page n'est pas au premier plan
@@ -1953,7 +1955,7 @@
   function notifyNew(who, text) {
     if (!pageInBackground()) return;
     unread++; document.title = '(' + unread + ') ' + baseTitle;
-    playPing();
+    if (chatCfg.sound) playPing();
     if ('Notification' in window && Notification.permission === 'granted') {
       try {
         var n = new Notification(who + ' · Samaraf séries', { body: text, tag: 'samaraf-chat', icon: $('app-icon').href });
@@ -2333,7 +2335,7 @@
         if (d.mid) { if (seenMids[d.mid]) break; seenMids[d.mid] = 1; }
         if (isHost) pushHistory(d.mid, d.name, d.text, d.cid, d.ts);
         if (!gcOpen) { gcUnread++; gcBadge(); }
-        addMsg(String(d.name || '').slice(0, 20), d.text.slice(0, 500), '', d.ts); tagMsg(d.mid); showToast(String(d.name || '').slice(0, 20), d.text.slice(0, 500)); notifyNew(String(d.name || 'Ami').slice(0, 20), d.text.slice(0, 120)); break;
+        addMsg(String(d.name || '').slice(0, 20), d.text.slice(0, 500), '', d.ts); attachQuote($('msgs').lastElementChild, d.rq); tagMsg(d.mid); showToast(String(d.name || '').slice(0, 20), d.text.slice(0, 500)); notifyNew(String(d.name || 'Ami').slice(0, 20), d.text.slice(0, 120)); break;
       case 'img':
         if (typeof d.data !== 'string' || !/^data:image\/(jpeg|png|webp|gif);base64,/.test(d.data) || d.data.length > 600000) break;
         if (d.mid) { if (seenMids[d.mid]) break; seenMids[d.mid] = 1; }
@@ -2341,6 +2343,12 @@
         if (isHost) pushHistory(d.mid, d.name, '', d.cid, d.ts || Date.now(), d.data);
         if (!gcOpen) { gcUnread++; gcBadge(); }
         addImgMsg(imName, d.data, ''); showToast(imName, tr('m_sent_photo')); notifyNew(imName || 'Ami', '📷 Photo'); break;
+      case 'audio':
+        if (typeof d.data !== 'string' || !AUDIO_RE.test(d.data) || d.data.length > 590000) break;
+        if (d.mid) { if (seenMids[d.mid]) break; seenMids[d.mid] = 1; }
+        var auName = String(d.name || '').slice(0, 20);
+        if (!gcOpen) { gcUnread++; gcBadge(); }
+        addAudioMsg(auName, d.data, ''); tagMsg(d.mid); notifyNew(auName || 'Ami', '🎤 Message vocal'); break;
       case 'history':
         if (isHost || !Array.isArray(d.msgs)) break;
         var firstTime = !Object.keys(seenMids).length, shown = 0;
@@ -4350,51 +4358,317 @@
       if (now - lastTypingSent > 2000) { lastTypingSent = now; broadcast({ t: 'typing', cid: myCid, name: myName }); }
     }, 300);
   });
-  $('btn-emoji').addEventListener('click', function () { $('picker').hidden = !$('picker').hidden; });
-  $('btn-photo').addEventListener('click', function () { $('photo').click(); });
-  $('photo').addEventListener('change', function (e) {
-    var f = e.target.files[0]; e.target.value = '';
-    if (!f || !/^image\//.test(f.type)) return;
-    if (!isHost && !openConns().length) { addMsg('', tr('m_not_connected_photo'), 'sys'); return; }
-    addMsg('', tr('m_photo_sending'), 'sys');
-    var sendingEl = $('msgs').lastElementChild;
-    var clearSending = function () {                 // le message « Envoi… » s'efface en fondu
-      var el = sendingEl; sendingEl = null;
-      if (!el) return;
-      el.classList.add('msg-out');
-      setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); if (gcOpen) gcRebuild(); }, 220);
-    };
-    compressPhoto(f, function (data) {
-      clearSending();
-      if (!data) { addMsg('', tr('m_photo_bad'), 'sys'); return; }
-      var mid = myCid + '-' + (++msgSeq) + '-' + Date.now().toString(36);
-      seenMids[mid] = 1;
-      var imgTs = Date.now();
-      if (isHost) pushHistory(mid, myName, '', myCid, imgTs, data);
-      addImgMsg(myName, data, 'me');
-      broadcast({ t: 'img', name: myName, data: data, cid: myCid, mid: mid, ts: imgTs });
-    });
-  });
-  $('send').addEventListener('submit', function (e) {
-    e.preventDefault();
-    var inp = $('msg'), text = inp.value.trim();
-    if (!text) return;
-    // invité sans lien avec l'hôte : le message ne partirait nulle part, on le dit au lieu de faire semblant
-    if (!isHost && !openConns().length) {
-      void 0;
-      lastTry = 0; guestLink();
-      return;
-    }
+  // ---------- compositeur du chat : réglages, bouton dynamique (envoi / micro), photos multiples, vocal, réponses ----------
+  var CHAT_CFG_KEY = 'a2g-chat-cfg';
+  var chatCfg = { sound: true, enter: 'enter', quality: 'normal', font: 'm', times: true, typing: true };
+  try {
+    var savedCfg = JSON.parse(localStorage.getItem(CHAT_CFG_KEY) || '{}');
+    if (savedCfg && typeof savedCfg === 'object') Object.keys(chatCfg).forEach(function (k) { if (savedCfg[k] !== undefined) chatCfg[k] = savedCfg[k]; });
+  } catch (e) {}
+  function saveChatCfg() { try { localStorage.setItem(CHAT_CFG_KEY, JSON.stringify(chatCfg)); } catch (e) {} }
+  function applyChatCfg() {
+    var m = $('msgs');
+    m.classList.toggle('no-times', !chatCfg.times);
+    m.classList.remove('fs-s', 'fs-m', 'fs-l');
+    m.classList.add('fs-' + chatCfg.font);
+    $('typing').hidden = !chatCfg.typing;
+  }
+  var AUDIO_RE = /^data:audio\/(webm|ogg|mp4|mpeg|wav)(;[\w=.,-]+)*;base64,/;
+  var msgsBox = $('msgs'), jumpBtn = $('jump'), jumpN = $('jump-n'), paneChat = $('pane-chat');
+  var sendForm = $('send'), sendBtn = $('send-btn'), msgIn = $('msg');
+  var awayCount = 0, lastDayKey = null, replyTo = null, pendingPhotos = [];
+  var rec = null, recStream = null, recChunks = [], recStart = 0, recTimer = null, recAutoStop = null, recHold = false, recSend = false;
+  var VOICE_ENABLED = false;   // message vocal désactivé pour le moment (mettre à true pour le réactiver)
+
+  function isNearBottom(box) { return box.scrollHeight - box.scrollTop - box.clientHeight < 120; }
+  function dayMark(ts) {
+    var d = new Date(ts), key = d.toDateString();
+    if (key === lastDayKey) return;
+    lastDayKey = key; lastWho = null;
+    var now = new Date(), yest = new Date(now.getTime() - 86400000);
+    var label = key === now.toDateString() ? "Aujourd'hui" : (key === yest.toDateString() ? 'Hier' : d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }));
+    var sep = document.createElement('div'); sep.className = 'dsep'; sep.textContent = label;
+    msgsBox.appendChild(sep);
+  }
+  function attachQuote(el, q) {
+    if (!el || !q || typeof q.text !== 'string') return;
+    var qd = document.createElement('div'); qd.className = 'rq';
+    qd.textContent = String(q.name || '').slice(0, 20) + ' : ' + q.text.slice(0, 120);
+    el.insertBefore(qd, el.querySelector('.txt'));
+  }
+  function addAudioMsg(who, src, cls) {
+    if (cls !== 'me') rmBump();
+    var box = msgsBox, el = document.createElement('div');
+    var atBottom = isNearBottom(box);
     var ts = Date.now();
+    dayMark(ts);
+    el.className = 'msg ' + (cls || '');
+    var key = (cls || 'peer') + '|' + who;
+    var same = (lastWho === key) && (ts - lastWhoTs) < 120000; lastWho = key; lastWhoTs = ts;
+    if (same) el.classList.add('cont');
+    else {
+      var head = document.createElement('div'); head.className = 'mhead';
+      var w = document.createElement('span'); w.className = 'who'; w.textContent = who; head.appendChild(w);
+      var tm = document.createElement('span'); tm.className = 'time'; tm.textContent = new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); head.appendChild(tm);
+      el.appendChild(head);
+    }
+    var au = document.createElement('audio'); au.controls = true; au.preload = 'metadata'; au.src = src; el.appendChild(au);
+    box.appendChild(el);
+    if (atBottom || cls === 'me') box.scrollTop = box.scrollHeight;
+    if (gcOpen) { var gl = $('gchat-log'); gl.appendChild(el.cloneNode(true)); gl.scrollTop = gl.scrollHeight; }
+  }
+
+  // hauteur du champ qui grandit ; bouton d'envoi / micro selon le contenu
+  function autoGrow() {
+    // deux lignes maximum ; au-delà, le texte défile dans le champ (la bordure compte dans la hauteur)
+    var cs = getComputedStyle(msgIn), lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.35 || 20;
+    var edge = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
+    var borders = (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
+    var cap = Math.ceil(lh * 2 + edge);
+    msgIn.style.height = 'auto'; msgIn.style.height = Math.min(msgIn.scrollHeight + borders, cap) + 'px';
+  }
+  function placeJump() {
+    var tops = [sendForm.offsetTop];
+    ['pending', 'replychip'].forEach(function (id) { var el = $(id); if (el && !el.hidden && el.offsetParent) tops.push(el.offsetTop); });
+    jumpBtn.style.bottom = (paneChat.clientHeight - Math.min.apply(null, tops) + 10) + 'px';
+  }
+  function syncComposer() {
+    var hasText = !!msgIn.value.trim(), hasDraft = hasText || pendingPhotos.length > 0;
+    sendForm.classList.toggle('ready', hasDraft);
+    paneChat.classList.toggle('has-draft', hasDraft);
+    placeJump();
+  }
+  msgIn.addEventListener('input', function () { autoGrow(); syncComposer(); });
+  window.addEventListener('resize', placeJump);
+  // le chat peut être masqué au départ : on recalcule la hauteur du champ dès qu'il s'affiche
+  if (window.ResizeObserver) new ResizeObserver(function () { autoGrow(); placeJump(); }).observe(paneChat);
+
+  // photos en attente (aperçu avant envoi)
+  function renderPending() {
+    var box = $('pending'); box.innerHTML = ''; box.hidden = !pendingPhotos.length;
+    pendingPhotos.forEach(function (p, i) {
+      var t = document.createElement('div'); t.className = 'pt';
+      var im = document.createElement('img'); im.src = p; im.alt = '';
+      var x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label', 'Retirer la photo');
+      x.addEventListener('click', function () { pendingPhotos.splice(i, 1); renderPending(); syncComposer(); });
+      t.appendChild(im); t.appendChild(x); box.appendChild(t);
+    });
+    syncComposer();
+  }
+  function stagePhoto(f) {
+    if (!f || !/^image\//.test(f.type)) return;
+    if (pendingPhotos.length >= 4) { addMsg('', 'Quatre photos maximum par envoi.', 'sys'); return; }
+    compressPhoto(f, function (data) {
+      if (!data) { addMsg('', tr('m_photo_bad'), 'sys'); return; }
+      if (pendingPhotos.length >= 4) return;
+      pendingPhotos.push(data); renderPending();
+    });
+  }
+  function sendPhotoNow(data) {
     var mid = myCid + '-' + (++msgSeq) + '-' + Date.now().toString(36);
     seenMids[mid] = 1;
-    if (isHost) pushHistory(mid, myName, text, myCid, ts);
-    setTimeout(function () { addMsg(myName, text, 'me', ts); tagMsg(mid); }, 300);   // petit délai, comme un serveur qui traite le message
-    broadcast({ t: 'chat', name: myName, text: text, cid: myCid, mid: mid, ts: ts });
-    lastTypingSent = 0;
-    inp.value = '';
-    $('picker').hidden = true;
+    var imgTs = Date.now();
+    if (isHost) pushHistory(mid, myName, '', myCid, imgTs, data);
+    addImgMsg(myName, data, 'me'); tagMsg(mid);
+    broadcast({ t: 'img', name: myName, data: data, cid: myCid, mid: mid, ts: imgTs });
+  }
+  function sendAudio(data) {
+    if (!AUDIO_RE.test(data) || data.length > 590000) { addMsg('', 'Message vocal trop long (une minute maximum).', 'sys'); return; }
+    if (!isHost && !openConns().length) { lastTry = 0; guestLink(); return; }
+    var mid = myCid + '-' + (++msgSeq) + '-' + Date.now().toString(36);
+    seenMids[mid] = 1;
+    var ts = Date.now();
+    addAudioMsg(myName, data, 'me'); tagMsg(mid);
+    broadcast({ t: 'audio', name: myName, data: data, cid: myCid, mid: mid, ts: ts });
+  }
+
+  // réponse à un message : appui long sur le message
+  function setReply(el) {
+    var mid = el.dataset.mid; if (!mid) return;
+    var who = el.querySelector('.who'), txt = el.querySelector('.txt');
+    replyTo = { mid: mid, name: who ? who.textContent : '', text: txt ? txt.textContent : '📷 Photo' };
+    $('reply-txt').textContent = 'Répondre à ' + (replyTo.name || 'ce message') + ' : ' + replyTo.text.slice(0, 80);
+    $('replychip').hidden = false;
+    placeJump();
+    msgIn.focus();
+  }
+  function clearReply() { replyTo = null; $('replychip').hidden = true; placeJump(); }
+  $('reply-x').addEventListener('click', clearReply);
+  var pressT = null, longFired = false, pressX = 0, pressY = 0;
+  msgsBox.addEventListener('pointerdown', function (e) {
+    var el = e.target.closest && e.target.closest('.msg');
+    longFired = false;
+    if (!el || el.classList.contains('sys') || !el.dataset.mid || e.target.closest('a, audio')) return;
+    pressX = e.clientX; pressY = e.clientY;
+    clearTimeout(pressT);
+    pressT = setTimeout(function () { longFired = true; if (navigator.vibrate) navigator.vibrate(12); setReply(el); }, 480);
   });
+  msgsBox.addEventListener('pointermove', function (e) {
+    if (pressT && (Math.abs(e.clientX - pressX) > 8 || Math.abs(e.clientY - pressY) > 8)) { clearTimeout(pressT); pressT = null; }
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { msgsBox.addEventListener(ev, function () { clearTimeout(pressT); pressT = null; }); });
+  msgsBox.addEventListener('click', function (e) { if (longFired) { longFired = false; e.stopPropagation(); e.preventDefault(); } }, true);
+
+  // envoi : texte, photos en attente, ou rien (le bouton micro gère le vocal)
+  function sendComposed() {
+    var text = msgIn.value.trim();
+    if (!text && !pendingPhotos.length) return;
+    if (!isHost && !openConns().length) { lastTry = 0; guestLink(); return; }
+    var photos = pendingPhotos.slice(); pendingPhotos = []; renderPending();
+    photos.forEach(sendPhotoNow);
+    if (text) {
+      var rq = replyTo ? { name: String(replyTo.name).slice(0, 20), text: String(replyTo.text).slice(0, 120) } : null;
+      clearReply();
+      var ts = Date.now();
+      var mid = myCid + '-' + (++msgSeq) + '-' + Date.now().toString(36);
+      seenMids[mid] = 1;
+      if (isHost) pushHistory(mid, myName, text, myCid, ts);
+      setTimeout(function () { addMsg(myName, text, 'me', ts); tagMsg(mid); attachQuote(msgsBox.lastElementChild, rq); }, 300);
+      broadcast({ t: 'chat', name: myName, text: text, cid: myCid, mid: mid, ts: ts, rq: rq || undefined });
+      lastTypingSent = 0;
+    }
+    msgIn.value = ''; autoGrow();
+    $('picker').hidden = true; setMenu(false);
+    syncComposer();
+  }
+  sendForm.addEventListener('submit', function (e) { e.preventDefault(); sendComposed(); });
+  msgIn.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    var wantsSend = chatCfg.enter === 'ctrl' ? (e.ctrlKey || e.metaKey) : !e.shiftKey;
+    if (!wantsSend) return;
+    e.preventDefault();
+    if (typeof sendForm.requestSubmit === 'function') sendForm.requestSubmit();
+    else sendForm.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+  });
+  msgIn.addEventListener('paste', function (e) {
+    var items = (e.clipboardData && e.clipboardData.items) || [], took = false;
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].kind === 'file' && /^image\//.test(items[i].type)) { stagePhoto(items[i].getAsFile()); took = true; }
+    }
+    if (took) e.preventDefault();
+  });
+
+  // menu « + » : galerie, caméra, émojis
+  var plus = $('btn-plus'), amenu = $('attach-menu');
+  function setMenu(open) { amenu.hidden = !open; plus.setAttribute('aria-expanded', String(open)); plus.classList.toggle('open', open); }
+  plus.addEventListener('click', function (e) { e.stopPropagation(); setMenu(amenu.hidden); });
+  $('btn-photo').addEventListener('click', function () { setMenu(false); $('photo').click(); });
+  $('btn-cam').addEventListener('click', function () { setMenu(false); $('photo-cam').click(); });
+  $('btn-emoji').addEventListener('click', function () { setMenu(false); $('picker').hidden = !$('picker').hidden; });
+  document.addEventListener('click', function (e) { if (!amenu.hidden && !amenu.contains(e.target) && e.target !== plus) setMenu(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setMenu(false); });
+  function pickedFiles(input) { var files = Array.prototype.slice.call(input.files || []); input.value = ''; files.forEach(stagePhoto); }
+  $('photo').addEventListener('change', function () { pickedFiles(this); });
+  $('photo-cam').addEventListener('change', function () { pickedFiles(this); });
+
+  // glisser-déposer d'images sur le volet de chat
+  function hasFiles(e) { var dt = e.dataTransfer; return !!dt && Array.prototype.indexOf.call(dt.types || [], 'Files') >= 0; }
+  ['dragenter', 'dragover'].forEach(function (ev) { paneChat.addEventListener(ev, function (e) { if (!hasFiles(e)) return; e.preventDefault(); paneChat.classList.add('drop'); }); });
+  paneChat.addEventListener('dragleave', function (e) { if (!paneChat.contains(e.relatedTarget)) paneChat.classList.remove('drop'); });
+  paneChat.addEventListener('drop', function (e) {
+    paneChat.classList.remove('drop');
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    Array.prototype.slice.call(e.dataTransfer.files || []).forEach(stagePhoto);
+  });
+
+
+  // message vocal : maintenir le bouton micro (champ vide) pour enregistrer, relâcher pour envoyer
+  function fmtDur(ms) { var s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+  function sysNote(t) { addMsg('', t, 'sys'); }
+  function startRec() {
+    if (rec) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') { sysNote("Le message vocal n'est pas disponible sur ce navigateur."); return; }
+    rec = {};   // verrou pendant la demande d'accès au micro
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      if (!recHold) { stream.getTracks().forEach(function (t) { t.stop(); }); rec = null; return; }
+      recStream = stream;
+      var mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].filter(function (m) { return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m); })[0] || '';
+      var r = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      recChunks = [];
+      r.ondataavailable = function (ev) { if (ev.data && ev.data.size) recChunks.push(ev.data); };
+      r.onstop = function () { finishRec(r); };
+      rec = r; recStart = Date.now(); r.start();
+      sendForm.classList.add('recording');
+      $('rec-time').textContent = '0:00';
+      recTimer = setInterval(function () { $('rec-time').textContent = fmtDur(Date.now() - recStart); }, 250);
+      recAutoStop = setTimeout(function () { stopRec(true); }, 60000);
+    }).catch(function () { rec = null; sysNote('Accès au micro refusé. Autorise le micro dans ton navigateur.'); });
+  }
+  function stopRec(send) {
+    recHold = false;
+    if (!rec || typeof rec.stop !== 'function' || rec.state === 'inactive') return;
+    recSend = !!send;
+    clearInterval(recTimer); clearTimeout(recAutoStop);
+    rec.stop();
+  }
+  function finishRec(r) {
+    var send = recSend && (Date.now() - recStart) >= 700 && recChunks.length > 0;
+    var blob = new Blob(recChunks, { type: r.mimeType || 'audio/webm' });
+    if (recStream) recStream.getTracks().forEach(function (t) { t.stop(); });
+    recStream = null; rec = null; recChunks = []; recSend = false;
+    sendForm.classList.remove('recording');
+    if (!send) return;
+    var fr = new FileReader();
+    fr.onload = function () { sendAudio(String(fr.result)); };
+    fr.readAsDataURL(blob);
+  }
+  sendBtn.addEventListener('pointerdown', function (e) {
+    if (!VOICE_ENABLED || sendForm.classList.contains('ready') || (e.button !== undefined && e.button !== 0)) return;
+    e.preventDefault();
+    try { sendBtn.setPointerCapture(e.pointerId); } catch (x) {}
+    recHold = true; startRec();
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (ev) {
+    sendBtn.addEventListener(ev, function () { if (!recHold && !rec) return; stopRec(ev === 'pointerup'); });
+  });
+
+
+  // bouton « aller au dernier message » avec compteur des nouveaux messages reçus pendant la lecture
+  function updateJump() {
+    var near = isNearBottom(msgsBox);
+    if (near) awayCount = 0;
+    jumpBtn.hidden = near && !awayCount;
+    jumpN.textContent = awayCount ? String(awayCount) : '';
+    placeJump();
+  }
+  msgsBox.addEventListener('scroll', updateJump);
+  jumpBtn.addEventListener('click', function () { msgsBox.scrollTop = msgsBox.scrollHeight; awayCount = 0; updateJump(); });
+  new MutationObserver(function (muts) {
+    var near = isNearBottom(msgsBox);
+    muts.forEach(function (m) {
+      Array.prototype.forEach.call(m.addedNodes, function (n) {
+        if (n.nodeType === 1 && n.classList.contains('msg') && !n.classList.contains('me') && !n.classList.contains('sys') && !near) awayCount++;
+      });
+    });
+    updateJump();
+  }).observe(msgsBox, { childList: true });
+
+  // réglages du chat (propres à cette personne, rien n'est envoyé)
+  var cfgBtn = $('cfg-btn'), cfgPop = $('cfg-pop');
+  function setCfg(open) { cfgPop.hidden = !open; cfgBtn.setAttribute('aria-expanded', String(open)); }
+  cfgBtn.addEventListener('click', function (e) { e.stopPropagation(); setCfg(cfgPop.hidden); });
+  document.addEventListener('click', function (e) { if (!cfgPop.hidden && !cfgPop.contains(e.target) && e.target !== cfgBtn) setCfg(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setCfg(false); });
+  $('cfg-sound').checked = !!chatCfg.sound;
+  document.querySelectorAll('input[name="cfg-enter"]').forEach(function (r) { r.checked = r.value === chatCfg.enter; });
+  $('cfg-quality').value = chatCfg.quality; $('cfg-font').value = chatCfg.font;
+  $('cfg-times').checked = !!chatCfg.times; $('cfg-typing').checked = !!chatCfg.typing;
+  $('cfg-sound').addEventListener('change', function () { chatCfg.sound = this.checked; saveChatCfg(); });
+  document.querySelectorAll('input[name="cfg-enter"]').forEach(function (r) { r.addEventListener('change', function () { chatCfg.enter = r.value; saveChatCfg(); }); });
+  $('cfg-quality').addEventListener('change', function () { chatCfg.quality = this.value; saveChatCfg(); });
+  $('cfg-font').addEventListener('change', function () { chatCfg.font = this.value; saveChatCfg(); applyChatCfg(); });
+  $('cfg-times').addEventListener('change', function () { chatCfg.times = this.checked; saveChatCfg(); applyChatCfg(); });
+  $('cfg-typing').addEventListener('change', function () { chatCfg.typing = this.checked; saveChatCfg(); applyChatCfg(); });
+  $('cfg-clear').addEventListener('click', function () {
+    if (!confirm('Effacer les messages affichés sur cet écran ? Tes amis gardent les leurs.')) return;
+    msgsBox.innerHTML = ''; $('gchat-log').innerHTML = '';
+    lastWho = null; lastDayKey = null; awayCount = 0; setCfg(false); updateJump();
+  });
+
+  // ----- démarrage du compositeur -----
+  applyChatCfg();
+  autoGrow(); renderPending(); syncComposer(); updateJump();
 
   var stage = $('stage');
   ['dragenter', 'dragover'].forEach(function (ev) { stage.addEventListener(ev, function (e) { e.preventDefault(); stage.classList.add('dragover'); }); });
