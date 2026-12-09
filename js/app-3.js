@@ -516,13 +516,14 @@
     }, 25000);
     // protocole d'envoi à la PairDrop : en-tête (« header »), morceaux de 64 Ko, « partition » de 1 Mo confirmée par l'ami
     // (« partition-received »), progression renvoyée par l'ami (« progress »), fin confirmée (« file-transfer-complete »)
-    var acked = from, lastAckAt = Date.now(), showAck = null, partWait = false, doneSeen = false;
+    var acked = from, lastAckAt = Date.now(), showAck = null, doneSeen = false;
+    var confirmed = from, WIN = 4194304;   // fenêtre : on n'envoie jamais plus de 4 Mo au-delà de ce que l'ami a écrit (pas d'arrêt à chaque partition)
     c.on('data', function (d) {
       if (typeof d !== 'string') return;
       var m; try { m = JSON.parse(d); } catch (e) { return; }
       if (m.id !== id) return;
       lastAckAt = Date.now(); c.actAt = lastAckAt;
-      if (m.type === 'partition-received') partWait = false;
+      if (m.type === 'partition-received') { if (m.offset > confirmed) confirmed = m.offset; }
       else if (m.type === 'progress') { var b = Math.round(m.progress * f.size); if (b > acked) { acked = b; if (showAck) showAck(); } }
       else if (m.type === 'file-transfer-complete') doneSeen = true;
     });
@@ -549,19 +550,20 @@
           var big = await readSlice(f, off, end);                                // relit en cas d'échec ponctuel
           for (var p = 0; p < big.byteLength; p += SL) {
             if (id !== xferId || c.dead || !c.open) return;
+            var pos = off + p;
+            while (pos - confirmed > WIN && id === xferId && c.open && !c.dead) {   // fenêtre pleine : on attend une confirmation
+              if (Date.now() - lastAckAt > 30000) throw new Error('stall');
+              await sleep(20);
+            }
+            if (id !== xferId || c.dead || !c.open) return;
             await waitDrain(c, 2097152);
             if (c.dead || !c.open) return;
             c.send(big.slice(p, Math.min(big.byteLength, p + SL)));
             c.actAt = Date.now();
           }
           if (end < f.size) {
-            // fin de partition : on attend la confirmation de l'ami avant d'envoyer la suivante
+            // repère de reprise : envoyé sans attendre la réponse de l'ami
             c.send(JSON.stringify({ type: 'partition', id: id, offset: end }));
-            partWait = true;
-            while (partWait && id === xferId && c.open && !c.dead) {
-              if (Date.now() - lastAckAt > 30000) throw new Error('stall');
-              await sleep(20);
-            }
           }
           showAck();
         }
