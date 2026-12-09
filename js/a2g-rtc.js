@@ -11,7 +11,7 @@
   "use strict";
 
   // URL de la base Realtime Database (console Firebase → Realtime Database → URL affichée en haut de la page)
-  var DB_URL = 'https://anything2gether-9be31-default-rtdb.firebaseio.com';
+  var DB_URL = 'https://anything2gether-9be31-default-rtdb.europe-west1.firebasedatabase.app';
   var PROJECT_ID = 'anything2gether-9be31';
   var SDK = 'https://www.gstatic.com/firebasejs/11.0.2/';
   var PRES = 'a2g/peers/';   // présence : un identifiant de salle = un appareil connecté
