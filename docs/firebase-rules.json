@@ -1,0 +1,21 @@
+{
+  "rules": {
+    "a2g": {
+      "peers": {
+        "$id": {
+          ".read": true,
+          ".write": "!data.exists() || !newData.exists() || data.child('sid').val() === newData.child('sid').val()"
+        }
+      },
+      "sig": {
+        "$to": {
+          ".read": true,
+          "$msg": {
+            ".write": "!data.exists() || !newData.exists()",
+            ".validate": "newData.hasChildren(['from', 'cid', 'k'])"
+          }
+        }
+      }
+    }
+  }
+}
