@@ -549,7 +549,7 @@
           var big = await readSlice(f, off, end);                                // relit en cas d'échec ponctuel
           for (var p = 0; p < big.byteLength; p += SL) {
             if (id !== xferId || c.dead || !c.open) return;
-            await waitDrain(c, 2097152);
+            await waitDrain(c, c.windowBytes ? c.windowBytes() : 2097152);   // fenêtre adaptée au RTT
             if (c.dead || !c.open) return;
             c.send(big.slice(p, Math.min(big.byteLength, p + SL)));
             c.actAt = Date.now();

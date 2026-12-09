@@ -70,6 +70,8 @@
     this._sent = false;
     this._partial = '';
     this._dt = null;
+    this._rtt = null;     // temps aller-retour mesuré (secondes), lissé
+    this._st = null;
   }
   Conn.prototype = Object.create(Emitter.prototype);
   Conn.prototype.constructor = Conn;
@@ -136,6 +138,7 @@
   Conn.prototype._opened = function () {
     if (this._closed || this.open) return;
     this.open = true;
+    this._startStats();
     this.emit('open');
   };
 
@@ -176,6 +179,39 @@
     }
   };
 
+  // ---------- Mesure du RTT et taille de la fenêtre d'envoi ----------
+  var WIN_MIN = 1024 * 1024;        // 1 Mo minimum
+  var WIN_MAX = 8 * 1024 * 1024;    // 8 Mo maximum
+  var RATE = 10 * 1024 * 1024;      // débit visé : 10 Mo/s, soit 2 Mo pour un RTT de 200 ms
+
+  Conn.prototype._startStats = function () {
+    var self = this;
+    clearInterval(this._st);
+    this._sampleRtt();
+    this._st = setInterval(function () { self._sampleRtt(); }, 2000);
+  };
+
+  Conn.prototype._sampleRtt = function () {
+    var self = this, pc = this.peerConnection;
+    if (this._closed || !pc || !pc.getStats) return;
+    pc.getStats().then(function (rep) {
+      rep.forEach(function (r) {
+        if (r.type === 'candidate-pair' && (r.nominated || r.selected) &&
+            r.state === 'succeeded' && typeof r.currentRoundTripTime === 'number') {
+          self._rtt = self._rtt == null ? r.currentRoundTripTime
+                                        : 0.7 * self._rtt + 0.3 * r.currentRoundTripTime;
+        }
+      });
+    }).catch(function () {});
+  };
+
+  // Taille de la fenêtre d'envoi : proportionnelle au RTT (plus de latence = fenêtre plus grande).
+  // Sans mesure, 200 ms par défaut, soit 2 Mo : même valeur qu'avant.
+  Conn.prototype.windowBytes = function () {
+    var rtt = this._rtt == null ? 0.2 : this._rtt;
+    return Math.min(WIN_MAX, Math.max(WIN_MIN, Math.round(RATE * rtt)));
+  };
+
   Conn.prototype.close = function () { this._finish(); };
 
   Conn.prototype._finish = function () {
@@ -183,6 +219,7 @@
     this._closed = true;
     this.open = false;
     clearTimeout(this._dt);
+    clearInterval(this._st);
     try { if (this.dataChannel) this.dataChannel.close(); } catch (e) {}
     try { if (this.peerConnection) this.peerConnection.close(); } catch (e) {}
     this._peer._drop(this);
