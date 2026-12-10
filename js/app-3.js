@@ -2404,7 +2404,15 @@
         if (roomMode === 'file' && !viaExt) answerSource(d, c);     // avec lien externe : pas de transfert P2P
         break;
       case 'ext':
-        if (!isHost) { var eu = cleanExtUrl(d.url); extWant = eu ? { url: eu, name: String(d.name || '').slice(0, 200), size: +d.size || 0 } : null; }
+        if (!isHost) { var eu = cleanExtUrl(d.url); extWant = eu ? { url: eu, name: String(d.name || '').slice(0, 200), size: +d.size || 0 } : null; if (extWant) broadcast({ t: 'extst', st: extLoaded && extLoaded.size === extWant.size ? 'had' : 'waiting', name: myName }); }
+        break;
+      case 'extst':
+        if (isHost) {
+          var who = String(d.name || '').slice(0, 20) || 'Ton ami';
+          if (d.st === 'picked') { addMsg('', who + ' a choisi le fichier : lecture lancée.', 'sys'); if (localFile && hasVideo) { tryPlay(); broadcast(stateMsg()); } }
+          else if (d.st === 'had') addMsg('', who + ' a déjà le fichier.', 'sys');
+          else if (d.st === 'waiting') addMsg('', who + " n'a pas encore choisi le fichier.", 'sys');
+        }
         break;
       case 'subs': applySubs(d.text); break;
       case 'audio':
@@ -2831,22 +2839,30 @@
     clearExtLink();
     startVideo(URL.createObjectURL(typedBlob(f)), f.name + ' · ' + fmtSize(f.size));
     addMsg('', 'Vidéo chargée. La lecture est synchronisée avec ton ami.', 'sys');
+    broadcast({ t: 'extst', st: 'picked', name: myName });
     return Promise.resolve(true);
   }
   // ami : indique le lien de téléchargement externe et attend le fichier téléchargé
   // le lien est hors de #drop-text (ce texte est masqué sur téléphone) ; il est aussi écrit dans le chat
-  function clearExtLink() { var o = document.getElementById('ext-link'); if (o && o.parentNode) o.parentNode.removeChild(o); }
+  function clearExtLink() { ['ext-link', 'ext-pick'].forEach(function (id) { var o = document.getElementById(id); if (o && o.parentNode) o.parentNode.removeChild(o); }); }
   function showExtDrop(name) {
     setDrop('Télécharge la vidéo, puis dépose-la ici', name, false, undefined);
     clearExtLink();
     var a = document.createElement('a');
     a.id = 'ext-link'; a.href = extWant.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'Ouvrir le lien de téléchargement';
     $('drop-text').insertAdjacentElement('afterend', a);
+    var b = document.createElement('button'); b.type = 'button'; b.id = 'ext-pick'; b.className = 'btn primary'; b.textContent = 'Choisir le fichier téléchargé';
+    b.addEventListener('click', function () { $('file').click(); });
+    $('ext-link').insertAdjacentElement('afterend', b);
     addMsg('', 'Lien de téléchargement de la vidéo : ' + extWant.url, 'sys');
   }
   function loadFile(f) {
     if (!f) return Promise.resolve(false);
-    if (!isHost && roomMode === 'file' && extWant && f.size === extWant.size) return loadExternal(f);
+    if (!isHost && roomMode === 'file' && extWant) {
+      if (f.size === extWant.size) return loadExternal(f);
+      addMsg('', 'Ce fichier ne correspond pas à la vidéo de ton ami (taille différente). Télécharge-la depuis le lien.', 'sys');
+      return Promise.resolve(false);
+    }
     // tout fichier est accepté : on avertit seulement si ce navigateur ne sait pas le lire
     var probeV = document.createElement('video');
     var canMine = probeV.canPlayType(mimeFor(f.name, f.type) || 'video/mp4');
