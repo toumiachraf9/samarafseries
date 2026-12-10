@@ -2384,7 +2384,7 @@
       case 'source':
         // déjà chargé depuis le lien externe (reconnexion) : on ne remet rien à zéro
         if (extLoaded && roomMode === 'file' && extWant && extWant.size === d.size && extLoaded.size === d.size) break;
-        extLoaded = null;
+        extLoaded = null; clearExtLink();
         // transfert déjà en cours pour cette même vidéo (reconnexion, message en double) : on ne remet rien à zéro
         if (!localFile && roomMode === 'file' && rx && rx.meta && !rx.done && rx.meta.key === d.key) break;
         // reconnexion : j'ai déjà cette même vidéo chargée → je ne la remets pas à zéro (la position arrive ensuite)
@@ -2828,16 +2828,21 @@
   function loadExternal(f) {
     if (f.name !== extWant.name) addMsg('', 'Le nom du fichier est différent (« ' + f.name + ' ») : vérifie que c\'est bien la même vidéo.', 'sys');
     extLoaded = { name: f.name, size: f.size };
+    clearExtLink();
     startVideo(URL.createObjectURL(typedBlob(f)), f.name + ' · ' + fmtSize(f.size));
     addMsg('', 'Vidéo chargée. La lecture est synchronisée avec ton ami.', 'sys');
     return Promise.resolve(true);
   }
   // ami : indique le lien de téléchargement externe et attend le fichier téléchargé
+  // le lien est hors de #drop-text (ce texte est masqué sur téléphone) ; il est aussi écrit dans le chat
+  function clearExtLink() { var o = document.getElementById('ext-link'); if (o && o.parentNode) o.parentNode.removeChild(o); }
   function showExtDrop(name) {
     setDrop('Télécharge la vidéo, puis dépose-la ici', name, false, undefined);
-    var t = $('drop-text'), a = document.createElement('a');
-    a.href = extWant.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.className = 'ext-link'; a.textContent = 'Ouvrir le lien de téléchargement';
-    t.appendChild(document.createTextNode(' ')); t.appendChild(a);
+    clearExtLink();
+    var a = document.createElement('a');
+    a.id = 'ext-link'; a.href = extWant.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'Ouvrir le lien de téléchargement';
+    $('drop-text').insertAdjacentElement('afterend', a);
+    addMsg('', 'Lien de téléchargement de la vidéo : ' + extWant.url, 'sys');
   }
   function loadFile(f) {
     if (!f) return Promise.resolve(false);
