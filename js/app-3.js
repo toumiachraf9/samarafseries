@@ -498,7 +498,7 @@
      Contrôles dans les deux sens : « __pause__ », « __resume__ », « __cancel__ ».
      Contrôle du débit : on attend que le tampon d'envoi du canal se vide.
      Pas de reprise : un envoi interrompu recommence depuis le début. */
-  var XF_CHUNK = 65536, XF_BUF_HIGH = 2097152, XF_STALL = 30000;
+  var XF_CHUNK = 65536, XF_BLOCK = 1048576, XF_BUF_HIGH = 8388608, XF_WRITE = 4194304, XF_STALL = 30000;
   function xfBuffered(c) { return c.dataChannel ? c.dataChannel.bufferedAmount : 0; }
   function sendWholeFile(pid, tries) {
     tries = tries || 0;
@@ -540,19 +540,22 @@
       try {
         c.send(JSON.stringify({ __meta__: true, id: id, key: fileKeyOf(f), name: f.name, size: f.size, mime: f.type || 'video/mp4' }));
         show(0);
-        for (var off = 0; off < f.size; off += XF_CHUNK) {
-          while (paused && !cancelled && id === xferId && c.open && !c.dead) await sleep(200);   // pause demandée par l'ami
-          if (cancelled || id !== xferId || c.dead || !c.open) return;
-          var t0 = Date.now();
-          while (c.open && !c.dead && xfBuffered(c) > XF_BUF_HIGH) {
-            if (Date.now() - t0 > XF_STALL) throw new Error('stall');
-            await waitDrain(c, XF_BUF_HIGH);
+        for (var bo = 0; bo < f.size; bo += XF_BLOCK) {
+          var big = await readSlice(f, bo, Math.min(f.size, bo + XF_BLOCK));     // lecture par blocs de 1 Mo : une lecture par morceau est trop lente
+          for (var p = 0; p < big.byteLength; p += XF_CHUNK) {
+            while (paused && !cancelled && id === xferId && c.open && !c.dead) await sleep(200);   // pause demandée par l'ami
+            if (cancelled || id !== xferId || c.dead || !c.open) return;
+            var t0 = Date.now();
+            while (c.open && !c.dead && xfBuffered(c) > XF_BUF_HIGH) {
+              if (Date.now() - t0 > XF_STALL) throw new Error('stall');
+              await waitDrain(c, XF_BUF_HIGH);
+            }
+            if (cancelled || id !== xferId || c.dead || !c.open) return;
+            var end = Math.min(big.byteLength, p + XF_CHUNK);
+            c.send(big.slice(p, end));
+            c.actAt = Date.now();
+            show(bo + end);
           }
-          if (cancelled || id !== xferId || c.dead || !c.open) return;
-          var chunk = await readSlice(f, off, Math.min(f.size, off + XF_CHUNK));   // relit en cas d'échec ponctuel
-          c.send(chunk);
-          c.actAt = Date.now();
-          show(Math.min(f.size, off + XF_CHUNK));
         }
         if (cancelled) return;
         var t1 = Date.now();
@@ -968,24 +971,15 @@
       if (rx.w) rx.w.abort().catch(function () {});
     }
     var st = { conn: c, meta: null, id: null, got: 0, written: 0, done: false, lastAt: Date.now(), chain: Promise.resolve(),
-               w: null, fh: null, fname: null, parts: null, err: null, wbytes: 0 };
+               w: null, fh: null, fname: null, parts: null, err: null, wbytes: 0, pend: [], pendBytes: 0 };
     rx = st;
     c.on('data', function (d) {
       st.lastAt = Date.now();
       if (typeof d === 'string') { rxControl(st, d); return; }
       if (!st.meta || st.err || st.done) return;
       st.got += d.byteLength;
-      st.chain = st.chain.then(function () {
-        if (st.err) return;
-        if (st.w) return st.w.write(d).then(function () { st.wbytes += d.byteLength; });
-        st.parts.push(d);                                                    // secours : pas de disque disponible
-      }).then(function () {
-        st.written++;
-      }).catch(function (e) {
-        console.error('[réception]', e);
-        st.err = e;
-        if (st.w) st.w.abort().catch(function () {});
-      });
+      st.pend.push(d); st.pendBytes += d.byteLength;
+      if (st.pendBytes >= XF_WRITE) rxFlush(st);                               // écriture par blocs de 4 Mo
       rxShow(st);
     });
     c.on('close', function () {
@@ -994,6 +988,21 @@
         sysOnce('rxclose', tr('m_transfer_broken'), 120000);
         if (st.w) st.w.abort().catch(function () {});
       }
+    });
+  }
+  // écrit sur le disque les morceaux en attente (un seul appel d'écriture pour plusieurs morceaux)
+  function rxFlush(st) {
+    if (!st.pend.length) return;
+    var batch = st.pend, bytes = st.pendBytes;
+    st.pend = []; st.pendBytes = 0;
+    st.chain = st.chain.then(function () {
+      if (st.err) return;
+      if (st.w) return st.w.write(new Blob(batch)).then(function () { st.wbytes += bytes; });
+      for (var i = 0; i < batch.length; i++) st.parts.push(batch[i]);      // secours : pas de disque disponible
+    }).catch(function (e) {
+      console.error('[réception]', e);
+      st.err = e;
+      if (st.w) st.w.abort().catch(function () {});
     });
   }
   // messages texte reçus pendant la réception : en-tête JSON, fin, annulation
@@ -1009,11 +1018,12 @@
     if (s === '__done__') {
       if (!st.meta || st.done || st.err) return;
       st.done = true;
+      rxFlush(st);
       st.chain = st.chain.then(function () { return finishWhole(st); });   // après l'écriture de tous les morceaux
       return;
     }
     if (s === '__cancel__' && !st.done) {
-      st.err = new Error('annulé par l’hôte');
+      st.err = new Error('annulé par l’hôte'); st.pend = [];
       if (st.w) st.w.abort().catch(function () {});
       setXfer('');
       addMsg('', tr('m_transfer_broken'), 'sys');
