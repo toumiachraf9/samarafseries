@@ -273,6 +273,10 @@
   // diffusion live : l'hôte capture sa vidéo et l'envoie à chaque ami ; l'ami la reçoit en flux live
   var rtcBroadcaster = null, rtcViewer = null, liveMode = false;
   var roomMode = 'stream', xferId = 0, rx = null;   // mode de la salle (stream | file), id d'envoi, réception en cours
+  // lien de téléchargement externe (mode fichier complet) : extHost = côté hôte, extWant = reçu par un ami, extLoaded = copie chargée par l'ami
+  var extHost = null, extWant = null, extLoaded = null;
+  function cleanExtUrl(u) { u = String(u || '').trim(); return (/^https?:\/\/\S+$/i.test(u) && u.length < 2000) ? u : ''; }
+  function savedExt() { try { return localStorage.getItem('a2g-ext') || ''; } catch (e) { return ''; } }
   function qLive(pid) {
     var v = QUALS[qFor[pid] || DEF_Q] || QUALS[DEF_Q], a = AUDIO[aFor[pid] || DEF_A] || AUDIO[DEF_A];
     return { h: v.h, bps: v.bps, abps: a.bps };
@@ -491,39 +495,41 @@
       t = setTimeout(done, 1000);                                                 // filet de sécurité
     });
   }
-  /* ===== Protocole d'envoi (repris de P2P-File-Transfer, Apache 2.0, adapté à PeerJS) =====
-     1. un message JSON {__meta__, id, key, name, size, mime} ;
-     2. le fichier en morceaux de 64 Ko (messages binaires, dans l'ordre) ;
-     3. le texte « __done__ » à la fin.
-     Contrôles dans les deux sens : « __pause__ », « __resume__ », « __cancel__ ».
-     Contrôle du débit : on attend que le tampon d'envoi du canal se vide.
-     Pas de reprise : un envoi interrompu recommence depuis le début. */
-  var XF_CHUNK = 65536, XF_BLOCK = 1048576, XF_BUF_HIGH = 8388608, XF_WRITE = 4194304, XF_STALL = 30000;
-  function xfBuffered(c) { return c.dataChannel ? c.dataChannel.bufferedAmount : 0; }
-  function sendWholeFile(pid, tries) {
-    tries = tries || 0;
+  function sendWholeFile(pid, tries, from) {
+    tries = tries || 0; from = Math.floor((from || 0) / 65536) * 65536;
     if (!localFile || !peer || roomMode !== 'file') return;
     if (!openConns().some(function (o) { return o.peer === pid && !o.dead; })) return;   // ami parti : on n'envoie plus rien
     sendHidden = false;
     holdScreen(true);
-    var f = localFile, id = xferId;
+    var fc = prepareSend(localFile);
+    if (!fc.file) { fc.p.then(function () { sendWholeFile(pid, tries, from); }); return; }
+    var f = fc.file, id = xferId;
     var who = (conns.find(function (x) { return x.peer === pid; }) || {}).peerName || 'ton ami';
     if (sendConn[pid]) { sendConn[pid].dead = true; try { sendConn[pid].close(); } catch (e) {} }
     var c = peer.connect(pid, { label: 'file', serialization: 'raw', reliable: true });
     sendConn[pid] = c; c.actAt = Date.now(); c.xid = id;
-    var paused = false, cancelled = false;
     // si la connexion d'envoi ne s'ouvre pas en 25 s, on recommence (jusqu'à 5 essais, avec une pause plus longue à chaque fois)
     var openTimer = setTimeout(function () {
       if (c.open || c.dead || id !== xferId) return;
       c.dead = true; try { c.close(); } catch (e) {}
-      if (tries < 4) setTimeout(function () { sendWholeFile(pid, tries + 1); }, 2000 * (tries + 1));
-      else sysOnce('sendfail', tr('m_install_fail'), 60000);
+      if (tries < 4) {
+        setTimeout(function () { sendWholeFile(pid, tries + 1, from); }, 2000 * (tries + 1));
+      } else {
+        sysOnce('sendfail', tr('m_install_fail'), 60000);
+      }
     }, 25000);
+    // protocole d'envoi à la PairDrop : en-tête (« header »), morceaux de 64 Ko, « partition » de 1 Mo confirmée par l'ami
+    // (« partition-received »), progression renvoyée par l'ami (« progress »), fin confirmée (« file-transfer-complete »)
+    var acked = from, lastAckAt = Date.now(), showAck = null, doneSeen = false;
+    var confirmed = from, WIN = 4194304;   // fenêtre : on n'envoie jamais plus de 4 Mo au-delà de ce que l'ami a écrit (pas d'arrêt à chaque partition)
     c.on('data', function (d) {
       if (typeof d !== 'string') return;
-      if (d === '__pause__') paused = true;
-      else if (d === '__resume__') paused = false;
-      else if (d === '__cancel__') cancelled = true;
+      var m; try { m = JSON.parse(d); } catch (e) { return; }
+      if (m.id !== id) return;
+      lastAckAt = Date.now(); c.actAt = lastAckAt;
+      if (m.type === 'partition-received') { if (m.offset > confirmed) confirmed = m.offset; }
+      else if (m.type === 'progress') { var b = Math.round(m.progress * f.size); if (b > acked) { acked = b; if (showAck) showAck(); } }
+      else if (m.type === 'file-transfer-complete') doneSeen = true;
     });
     c.on('open', async function () {
       clearTimeout(openTimer);
@@ -537,41 +543,46 @@
         lastPct = key;
         if (!sendHidden && !anyReady()) setTransfer(tx('x_send') + who, f.name, bytes, f.size);
       }
+      showAck = function () { show(Math.min(f.size, acked)); };
       try {
-        c.send(JSON.stringify({ __meta__: true, id: id, key: fileKeyOf(f), name: f.name, size: f.size, mime: f.type || 'video/mp4' }));
-        show(0);
-        for (var bo = 0; bo < f.size; bo += XF_BLOCK) {
-          var big = await readSlice(f, bo, Math.min(f.size, bo + XF_BLOCK));     // lecture par blocs de 1 Mo : une lecture par morceau est trop lente
-          for (var p = 0; p < big.byteLength; p += XF_CHUNK) {
-            while (paused && !cancelled && id === xferId && c.open && !c.dead) await sleep(200);   // pause demandée par l'ami
-            if (cancelled || id !== xferId || c.dead || !c.open) return;
-            var t0 = Date.now();
-            while (c.open && !c.dead && xfBuffered(c) > XF_BUF_HIGH) {
-              if (Date.now() - t0 > XF_STALL) throw new Error('stall');
-              await waitDrain(c, XF_BUF_HIGH);
+        c.send(JSON.stringify({ type: 'header', id: id, key: fileKeyOf(f), name: f.name, size: f.size, mime: f.type || 'video/mp4', from: from }));
+        var SL = 65536, BIG = 1048576;
+        show(from);
+        for (var off = from; off < f.size; off += BIG) {
+          if (id !== xferId || c.dead || !c.open) return;                        // autre fichier, nouvel envoi, ou ami parti
+          var end = Math.min(f.size, off + BIG);
+          var big = await readSlice(f, off, end);                                // relit en cas d'échec ponctuel
+          for (var p = 0; p < big.byteLength; p += SL) {
+            if (id !== xferId || c.dead || !c.open) return;
+            var pos = off + p;
+            while (pos - confirmed > WIN && id === xferId && c.open && !c.dead) {   // fenêtre pleine : on attend une confirmation
+              if (Date.now() - lastAckAt > 30000) throw new Error('stall');
+              await sleep(20);
             }
-            if (cancelled || id !== xferId || c.dead || !c.open) return;
-            var end = Math.min(big.byteLength, p + XF_CHUNK);
-            c.send(big.slice(p, end));
+            if (id !== xferId || c.dead || !c.open) return;
+            await waitDrain(c, 2097152);
+            if (c.dead || !c.open) return;
+            c.send(big.slice(p, Math.min(big.byteLength, p + SL)));
             c.actAt = Date.now();
-            show(bo + end);
           }
+          if (end < f.size) {
+            // repère de reprise : envoyé sans attendre la réponse de l'ami
+            c.send(JSON.stringify({ type: 'partition', id: id, offset: end }));
+          }
+          showAck();
         }
-        if (cancelled) return;
-        var t1 = Date.now();
-        while (c.open && !c.dead && xfBuffered(c) > 0) {                        // on laisse partir le dernier morceau
-          if (Date.now() - t1 > XF_STALL) throw new Error('stall');
-          await waitDrain(c, 0);
+        // dernier morceau : on attend la confirmation de fin de l'ami
+        while (!doneSeen && id === xferId && c.open && !c.dead) {
+          if (Date.now() - lastAckAt > 30000) throw new Error('stall');
+          await sleep(100);
         }
-        if (cancelled || id !== xferId || c.dead || !c.open) return;
-        c.send('__done__');
-        show(f.size);
+        showAck();
         await sleep(1500);
       } catch (e) {
         console.error('[fichier]', e);
         if (e && e.message === 'stall' && id === xferId && tries < 4) {
           try { c.close(); } catch (x) {}
-          setTimeout(function () { sendWholeFile(pid, tries + 1); }, 2000 * (tries + 1));
+          setTimeout(function () { sendWholeFile(pid, tries + 1, from); }, 2000 * (tries + 1));
           return;
         }
         if (id === xferId) {
@@ -589,6 +600,7 @@
     });
     c.on('error', function (e) { console.error('[fichier]', e); });
   }
+
   /* =====================================================
      LECTURE PENDANT LA RÉCEPTION (mode fichier complet, côté ami)
      Principe (sans coupure ni bug) :
@@ -964,70 +976,64 @@
   function fileKeyOf(f) { return f.name + '|' + f.size; }
   function readMeta() { try { return JSON.parse(localStorage.getItem(META_KEY) || 'null'); } catch (e) { return null; } }
   function writeMeta(m) { try { localStorage.setItem(META_KEY, JSON.stringify(m)); } catch (e) {} }
-  // Réception (protocole d'envoi ci-dessus) : chaque morceau est écrit sur le disque de l'appareil, dans l'ordre
   function receiveWhole(c) {
     if (rx && rx.conn) {
       try { rx.conn.close(); } catch (e) {}
       if (rx.w) rx.w.abort().catch(function () {});
     }
-    var st = { conn: c, meta: null, id: null, got: 0, written: 0, done: false, lastAt: Date.now(), chain: Promise.resolve(),
-               w: null, fh: null, fname: null, parts: null, err: null, wbytes: 0, pend: [], pendBytes: 0 };
+    var st = { conn: c, meta: null, id: null, got: 0, n: 0, written: 0, total: 0, lastAt: Date.now(), done: false,
+               chain: Promise.resolve(), w: null, fh: null, fname: null, parts: null, err: null, wbytes: 0, ck: 0, from: 0 };
     rx = st;
     c.on('data', function (d) {
+      if (typeof d === 'string') {
+        var m; try { m = JSON.parse(d); } catch (e) { return; }
+        if (m.type === 'header') {
+          st.meta = m; st.id = m.id; st.total = Math.ceil(m.size / 65536); st.lastAt = Date.now();
+          if (swOK && roomMode === 'file' && !localFile) rgBegin(st, m); else pvStart(m);
+          st.from = m.from || 0; st.got = st.from; st.wbytes = st.from; st.ck = st.from; st.written = st.from / 65536; st.lastProg = 0;
+          if (c.open && m.size > 0) c.send(JSON.stringify({ type: 'progress', id: m.id, progress: st.got / m.size }));   // position de départ envoyée à l'hôte
+          if (video.readyState >= 2 || st.from > 0) $('drop').hidden = true; else setTransfer(tx('x_recv'), m.name, st.from || 0, m.size);   // carte visible au début ; masquée seulement si la vidéo joue déjà
+          st.chain = st.chain.then(function () { return openDiskFor(st); });
+        } else if (m.type === 'partition' && st.meta && m.id === st.id) {
+          // l'ami a reçu la partition : on confirme seulement quand tout ce qui précède est écrit
+          st.chain = st.chain.then(function () { if (!st.err && c.open) c.send(JSON.stringify({ type: 'partition-received', id: st.id, offset: m.offset })); });
+        }
+        return;
+      }
+      if (!st.meta || st.err) return;
       st.lastAt = Date.now();
-      if (typeof d === 'string') { rxControl(st, d); return; }
-      if (!st.meta || st.err || st.done) return;
-      st.got += d.byteLength;
-      st.pend.push(d); st.pendBytes += d.byteLength;
-      if (st.pendBytes >= XF_WRITE) rxFlush(st);                               // écriture par blocs de 4 Mo
+      st.got += d.byteLength; st.n++;
+      pvFeed(d);
+      st.chain = st.chain.then(function () {
+        if (st.err) return;
+        if (st.w) return st.w.write(d).then(function () { st.wbytes += d.byteLength; });
+        st.parts.push(d);                                                    // secours : pas de disque disponible
+      }).then(function () {
+        st.written++;
+        var pr = st.got / st.meta.size;
+        if (!st.err && c.open && (pr - st.lastProg >= 0.001 || st.got >= st.meta.size)) {   // progression envoyée toutes les 0,1 % : l'hôte affiche les mêmes valeurs que l'ami
+          st.lastProg = pr;
+          c.send(JSON.stringify({ type: 'progress', id: st.id, progress: pr }));
+        }
+        if (!st.err && !st.done && st.got >= st.meta.size) {                                 // tout le fichier est là
+          st.done = true;
+          if (c.open) c.send(JSON.stringify({ type: 'file-transfer-complete', id: st.id }));
+          return finishWhole(st);
+        }
+      }).then(function () {
+        if (st.w && !st.err && !st.done && st.wbytes - st.ck >= 16777216) return checkpoint(st);
+      }).catch(function (e) {
+        st.err = e; console.error('[réception]', e);
+        if (st.w) st.w.abort().catch(function () {});
+      });
       rxShow(st);
     });
     c.on('close', function () {
-      if (rx === st && st.meta && !st.done && !st.err) {
-        st.err = new Error('coupure');
+      if (rx === st && st.meta && !st.done) {
         sysOnce('rxclose', tr('m_transfer_broken'), 120000);
-        if (st.w) st.w.abort().catch(function () {});
+        setTimeout(function () { rxResume(st, 0); }, 1500);
       }
     });
-  }
-  // écrit sur le disque les morceaux en attente (un seul appel d'écriture pour plusieurs morceaux)
-  function rxFlush(st) {
-    if (!st.pend.length) return;
-    var batch = st.pend, bytes = st.pendBytes;
-    st.pend = []; st.pendBytes = 0;
-    st.chain = st.chain.then(function () {
-      if (st.err) return;
-      if (st.w) return st.w.write(new Blob(batch)).then(function () { st.wbytes += bytes; });
-      for (var i = 0; i < batch.length; i++) st.parts.push(batch[i]);      // secours : pas de disque disponible
-    }).catch(function (e) {
-      console.error('[réception]', e);
-      st.err = e;
-      if (st.w) st.w.abort().catch(function () {});
-    });
-  }
-  // messages texte reçus pendant la réception : en-tête JSON, fin, annulation
-  function rxControl(st, s) {
-    if (s.charAt(0) === '{') {
-      var m; try { m = JSON.parse(s); } catch (e) { return; }
-      if (!m || !m.__meta__ || st.meta) return;
-      st.meta = m; st.id = m.id;
-      if (video.readyState >= 2) $('drop').hidden = true; else setTransfer(tx('x_recv'), m.name, 0, m.size);   // carte visible au début ; masquée seulement si la vidéo joue déjà
-      st.chain = st.chain.then(function () { return openDiskFor(st); });
-      return;
-    }
-    if (s === '__done__') {
-      if (!st.meta || st.done || st.err) return;
-      st.done = true;
-      rxFlush(st);
-      st.chain = st.chain.then(function () { return finishWhole(st); });   // après l'écriture de tous les morceaux
-      return;
-    }
-    if (s === '__cancel__' && !st.done) {
-      st.err = new Error('annulé par l’hôte'); st.pend = [];
-      if (st.w) st.w.abort().catch(function () {});
-      setXfer('');
-      addMsg('', tr('m_transfer_broken'), 'sys');
-    }
   }
   // reprise après une coupure : on redemande la suite à l'hôte (à partir du dernier point validé sur le disque), toutes les 4 s
   function rxResume(st, n) {
@@ -1064,11 +1070,23 @@
     if (!DISK_OK) { st.parts = []; addMsg('', tr('m_disk_no_storage'), 'sys'); return; }
     try {
       var dir = await navigator.storage.getDirectory();
-      st.fname = 'v-' + Date.now().toString(36);
-      st.fh = await dir.getFileHandle(st.fname, { create: true });
-      st.w = await st.fh.createWritable();
+      var ck = st.from > 0 ? partFor(st.meta.key) : null;
+      if (ck) {                                                   // reprise : on complète le fichier déjà sur le disque
+        st.fname = ck.file;
+        st.fh = await dir.getFileHandle(st.fname);
+        st.w = await st.fh.createWritable({ keepExistingData: true });
+        await st.w.seek(st.from);
+        var pf = await st.fh.getFile();
+        if (pv.key === st.meta.key) { pv.prefix = pf.slice(0, st.from); pv.waitPrefix = false; }
+      } else {
+        if (st.from > 0) throw new Error('reprise impossible');
+        st.fname = 'v-' + Date.now().toString(36);
+        st.fh = await dir.getFileHandle(st.fname, { create: true });
+        st.w = await st.fh.createWritable();
+      }
     } catch (e) {
       console.error('[disque]', e);
+      if (st.from > 0) { st.err = e; try { st.conn.send({ t: 'needfile', key: st.meta.key, from: 0 }); } catch (x) {} return; }
       st.w = null; st.parts = [];
       addMsg('', tr('m_disk_write_fail'), 'sys');
     }
@@ -2251,6 +2269,7 @@
     if (localFile) {
       if (d.q && QUALS[d.q]) qFor[c.peer] = d.q;                              // qualité choisie par cette personne
       if (d.a && AUDIO[d.a]) aFor[c.peer] = d.a;                              // son choisi par cette personne
+      if (extHost) c.send({ t: 'ext', url: extHost.url, name: extHost.name, size: extHost.size });
       c.send({ t: 'source', name: localFile.name, size: localFile.size, key: fileKeyOf(localFile) });
       if (subsText) c.send({ t: 'subs', text: subsText });
       if (roomMode === 'file') { /* l'ami répond : il a déjà le fichier, ou il le demande */ }
@@ -2363,6 +2382,9 @@
         });
         break;
       case 'source':
+        // déjà chargé depuis le lien externe (reconnexion) : on ne remet rien à zéro
+        if (extLoaded && roomMode === 'file' && extWant && extWant.size === d.size && extLoaded.size === d.size) break;
+        extLoaded = null;
         // transfert déjà en cours pour cette même vidéo (reconnexion, message en double) : on ne remet rien à zéro
         if (!localFile && roomMode === 'file' && rx && rx.meta && !rx.done && rx.meta.key === d.key) break;
         // reconnexion : j'ai déjà cette même vidéo chargée → je ne la remets pas à zéro (la position arrive ensuite)
@@ -2375,8 +2397,14 @@
         pvReset();
         resetVideo();
         $('fname').textContent = d.name;
-        if (roomMode === 'file') setTransfer(tx('x_recv'), d.name, 0, d.size); else setDrop(tx('x_wait'), d.name, false, 0);
-        if (roomMode === 'file') answerSource(d, c);
+        var viaExt = roomMode === 'file' && !!extWant && extWant.size === d.size;
+        if (!viaExt) extWant = null;
+        if (viaExt) showExtDrop(d.name);
+        else if (roomMode === 'file') setTransfer(tx('x_recv'), d.name, 0, d.size); else setDrop(tx('x_wait'), d.name, false, 0);
+        if (roomMode === 'file' && !viaExt) answerSource(d, c);     // avec lien externe : pas de transfert P2P
+        break;
+      case 'ext':
+        if (!isHost) { var eu = cleanExtUrl(d.url); extWant = eu ? { url: eu, name: String(d.name || '').slice(0, 200), size: +d.size || 0 } : null; }
         break;
       case 'subs': applySubs(d.text); break;
       case 'audio':
@@ -2397,7 +2425,8 @@
         if (isHost && localFile && roomMode === 'file') {
           var sc = sendConn[c.peer];
           if (sc && !sc.dead && sc.xid === xferId && Date.now() - (sc.actAt || 0) < 10000) break;     // envoi déjà en cours : pas de doublon
-              sendWholeFile(c.peer, 0);
+          var nf = (d.key === fileKeyOf(localFile)) ? (+d.from || 0) : 0;
+          sendWholeFile(c.peer, 0, Math.min(nf, localFile.size));
         }
         break;
       case 'state': applyState(d); break;
@@ -2795,8 +2824,24 @@
     addMsg('', "Le navigateur n'arrive pas à lire « " + f.name + " » (" + n + "). Causes fréquentes : la vidéo n'est pas vraiment stockée sur le téléphone (Google Photos, Drive), elle est encore en cours de copie, ou elle a été déplacée. Télécharge-la sur le téléphone, puis appuie à nouveau sur « Choisir un fichier » : le sélecteur de fichiers complet s'ouvre (Téléchargements, Films…).", 'sys');
     try { $('file').accept = ''; $('file').value = ''; } catch (x) {}   // prochain choix : sélecteur de fichiers complet, pas la galerie
   }
+  // ami : la vidéo a été téléchargée sur le site externe ; on la lit en local, sans rien renvoyer à l'hôte (la synchro reste)
+  function loadExternal(f) {
+    if (f.name !== extWant.name) addMsg('', 'Le nom du fichier est différent (« ' + f.name + ' ») : vérifie que c\'est bien la même vidéo.', 'sys');
+    extLoaded = { name: f.name, size: f.size };
+    startVideo(URL.createObjectURL(typedBlob(f)), f.name + ' · ' + fmtSize(f.size));
+    addMsg('', 'Vidéo chargée. La lecture est synchronisée avec ton ami.', 'sys');
+    return Promise.resolve(true);
+  }
+  // ami : indique le lien de téléchargement externe et attend le fichier téléchargé
+  function showExtDrop(name) {
+    setDrop('Télécharge la vidéo, puis dépose-la ici', name, false, undefined);
+    var t = $('drop-text'), a = document.createElement('a');
+    a.href = extWant.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.className = 'ext-link'; a.textContent = 'Ouvrir le lien de téléchargement';
+    t.appendChild(document.createTextNode(' ')); t.appendChild(a);
+  }
   function loadFile(f) {
     if (!f) return Promise.resolve(false);
+    if (!isHost && roomMode === 'file' && extWant && f.size === extWant.size) return loadExternal(f);
     // tout fichier est accepté : on avertit seulement si ce navigateur ne sait pas le lire
     var probeV = document.createElement('video');
     var canMine = probeV.canPlayType(mimeFor(f.name, f.type) || 'video/mp4');
@@ -2818,10 +2863,13 @@
     prepareSend(f);
     renderQ();   // nouveau film : les anciennes versions converties ne servent plus
     startVideo(URL.createObjectURL(typedBlob(f)), f.name + ' · ' + fmtSize(f.size));
+    var ext = roomMode === 'file' ? cleanExtUrl(savedExt()) : '';
+    extHost = ext ? { url: ext, name: f.name, size: f.size } : null;
+    broadcast({ t: 'ext', url: ext, name: f.name, size: f.size });
     broadcast({ t: 'source', name: f.name, size: f.size, key: fileKeyOf(f) });
     endScreenTracks();
     if (rtcBroadcaster) { rtcBroadcaster.stop(); rtcBroadcaster = null; holdScreen(sendsActive > 0); }
-    if (!openConns().length) addMsg('', "En attente d'un ami : la vidéo lui sera envoyée dès qu'il rejoint.", 'sys');
+    if (!openConns().length) addMsg('', ext ? "En attente d'un ami : il recevra le lien de téléchargement dès qu'il rejoint." : "En attente d'un ami : la vidéo lui sera envoyée dès qu'il rejoint.", 'sys');
     else if (roomMode !== 'file') addMsg('', "Envoi de la vidéo à ton ami. Si le lecteur de ton ami attend des données, utilise « Synchroniser » pour vous recaler.", 'sys');
   }
   function tryPlay() {
@@ -3855,10 +3903,13 @@
   function openModePicker() {
     var cur = savedMode();
     Array.prototype.forEach.call(document.querySelectorAll('input[name="mode-send"]'), function (r) { r.checked = (r.value === cur); });
+    var ex = savedExt(); $('ext-on').checked = !!ex; $('ext-url').value = ex; $('ext-err').hidden = true; syncExtOpt();
     $('mode-modal').hidden = false;
     setTimeout(function () { $('mode-ok').focus(); }, 30);
   }
   function closeModePicker() { $('mode-modal').hidden = true; }
+  function syncExtOpt() { var f = document.querySelector('input[name="mode-send"][value="file"]'); $('ext-opt').hidden = !(f && f.checked); }
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="mode-send"]'), function (r) { r.addEventListener('change', syncExtOpt); });
 
   function openHost() {
     setTimeout(updateScreenBtn, 0);
@@ -4228,7 +4279,12 @@
   $('btn-change').addEventListener('click', openModePicker);
   $('mode-ok').addEventListener('click', function () {
     var ch = document.querySelector('input[name="mode-send"]:checked');
-    try { localStorage.setItem('a2g-mode', ch && ch.value === 'file' ? 'file' : 'stream'); } catch (e) {}
+    var fileMode = !!ch && ch.value === 'file';
+    var url = cleanExtUrl($('ext-url').value);
+    var extOn = fileMode && $('ext-on').checked;
+    if (extOn && !url) { $('ext-err').hidden = false; $('ext-url').focus(); return; }
+    $('ext-err').hidden = true;
+    try { localStorage.setItem('a2g-mode', fileMode ? 'file' : 'stream'); localStorage.setItem('a2g-ext', extOn ? url : ''); } catch (e) {}
     closeModePicker();
     $('file').click();
   });

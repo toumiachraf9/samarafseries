@@ -188,6 +188,10 @@
   .layout.fs .vp-fs, .stage.sfs .vp-cin { display: none; }
   /* diffusion en direct : le bouton Sync est masqué, pour que le bouton plein écran reste sur la même ligne sur mobile */
   .layout.livemode .vp-sync { display: none; }
+  .ext-opt { margin: 6px 0 0; }
+  .ext-opt[hidden], .ext-opt .note[hidden] { display: none; }
+  .ext-opt input[type=url] { width: 100%; box-sizing: border-box; margin-top: 8px; padding: 9px 11px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .06); color: inherit; font: inherit; }
+  .ext-link { color: inherit; font-weight: 600; text-decoration: underline; }
   /* plein écran du lecteur (vidéo seule, sans chat) : simulé quand le navigateur ne sait pas le faire (iPhone) */
   .stage.spfs { position: fixed; inset: 0; z-index: 100; width: 100%; height: 100%; }
   /* plein écran simulé tenu en portrait pour une vidéo en paysage : le lecteur pivote de 90° pour remplir l'écran */
@@ -1503,6 +1507,11 @@
     <fieldset class="modepick">
       <label class="tchk"><input type="radio" name="mode-send" value="stream"> <span data-i18n="h_mode_stream">Diffusion en direct : rapide, qualité et son réglables</span></label>
       <label class="tchk"><input type="radio" name="mode-send" value="file"> <span data-i18n="h_mode_file">Fichier complet : ton ami reçoit toute la vidéo, lecture synchronisée</span></label>
+      <div class="ext-opt" id="ext-opt" hidden>
+        <label class="tchk"><input type="checkbox" id="ext-on"> <span>Chaque ami télécharge la vidéo depuis un site extérieur (la synchro reste sur mon site)</span></label>
+        <input type="url" id="ext-url" placeholder="https://… lien de téléchargement du fichier" autocomplete="off" spellcheck="false" inputmode="url">
+        <p class="note" id="ext-err" hidden>Lien invalide : il doit commencer par https:// ou http://</p>
+      </div>
     </fieldset>
     <p class="note" data-i18n="h_mode_remember">Ton choix est mémorisé pour la prochaine fois.</p>
     <div class="mmodal-btns">
@@ -1860,7 +1869,7 @@
 <script src="js/games-q-series.js?v=2"></script>
 <script src="js/games-q-artrivia.js?v=2"></script>
 <script src="js/games.js?v=38"></script>
-<script src="js/app-3.js?v=118"></script>
+<script src="js/app-3.js?v=116"></script>
 <script type="module" src="js/app-4-module.js?v=6"></script>
 </body>
 </html>
