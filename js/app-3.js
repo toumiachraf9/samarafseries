@@ -872,7 +872,8 @@
     if (p) return p;
     var a = i * RG_BLK, b = Math.min(me.size, a + RG_BLK);
     if (a >= me.size) return Promise.resolve(new Uint8Array(0));
-    p = rgFetch(me, a, b).then(function (u) { return u; }, function (e) { me.cache.delete(i); throw e; });
+    var t0 = Date.now();
+    p = rgFetch(me, a, b).then(function (u) { if (window.__a2gDbg) __a2gDbg.rangeOk(Date.now() - t0, u.byteLength); return u; }, function (e) { if (window.__a2gDbg) __a2gDbg.rangeFail((e && e.message) || 'erreur'); me.cache.delete(i); throw e; });
     me.cache.set(i, p);
     if (me.cache.size > 24) me.cache.delete(me.cache.keys().next().value);
     return p;
@@ -2112,6 +2113,26 @@
     });
   }
   setInterval(updateCodecNow, 3000);
+  // lecture seule, pour le panneau développeur (devpanel.js)
+  window.__a2gState = function () {
+    var bcConns = rtcBroadcaster ? rtcBroadcaster.conns : {};
+    return {
+      isHost: isHost, roomId: roomId, mode: roomMode, myCodec: myCodec, myQ: myQ,
+      localFile: localFile ? { name: localFile.name, size: localFile.size } : null,
+      bc: !!rtcBroadcaster, screen: !!screenStream,
+      vid: Object.keys(bcConns).map(function (id) { return bcConns[id].pc; }),
+      peers: openConns().map(function (c) { return { id: c.peer, name: c.peerName || '', q: c.q || null, dead: !!c.dead }; }),
+      rangePcs: rg ? (rg.slots || []).map(function (s) { return s && s.conn && s.conn.peerConnection; }).filter(Boolean) : [],
+      range: rg ? {
+        configured: RG_CONNS,
+        open: (rg.slots || []).filter(function (s) { return s && s.conn && s.conn.open; }).length,
+        pending: (rg.slots || []).reduce(function (n, s) { return n + (s && s.conn && s.conn.pend ? Object.keys(s.conn.pend).length : 0); }, 0),
+        cached: rg.cache.size
+      } : null,
+      rx: rx && rx.meta ? { name: rx.meta.name, size: rx.meta.size, got: rx.got } : null,
+      send: sendInfo ? { pct: sendInfo.pct, bytes: sendInfo.bytes, size: sendInfo.size } : null
+    };
+  };
   // hôte : bande passante utilisée, mesurée sur toutes les connexions de la salle (chat, fichier, vidéo)
   var bwLast = typeof WeakMap !== 'undefined' ? new WeakMap() : null, bwBusy = false;
   function bwFmt(b) { return b >= 1048576 ? (b / 1048576).toFixed(2) + ' Mo/s' : (b / 1024).toFixed(0) + ' Ko/s'; }
