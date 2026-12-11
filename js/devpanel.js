@@ -80,15 +80,19 @@
           up = Math.max(0, (o.sent - p.s) / dt); down = Math.max(0, (o.recv - p.r) / dt);
         }
         prev.set(pc, { t: now, s: o.sent, r: o.recv });
-        o.up = up; o.down = down; o.label = label(pc); o.vid = vid.indexOf(pc) >= 0;
+        o.up = up; o.down = down; o.label = label(pc); o.vid = vid.indexOf(pc) >= 0; o.pc = pc;
         o.state = pc.connectionState; o.ice = pc.iceConnectionState;
         return o;
       }, function () { return null; });
-    })).then(function (list) { return { st: st, links: list.filter(Boolean) }; });
+    })).then(function (list) {
+      var links = list.filter(Boolean), byPc = new Map(), tu = 0, td = 0;
+      links.forEach(function (o) { byPc.set(o.pc, o); tu += o.up || 0; td += o.down || 0; });
+      return { st: st, links: links, byPc: byPc, totUp: tu, totDown: td };
+    });
   }
 
   /* ---- affichage ---- */
-  var panel = null, body = null, timer = null, hidden = true;
+  var panel = null, body = null, hidden = true;
   function esc(s) {
     return String(s == null ? '—' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; });
   }
@@ -101,13 +105,20 @@
     var st = d.st, h = '';
     h += head('Session');
     h += row('Rôle', st.isHost ? 'Hôte' : 'Ami') + row('Salle', st.roomId || '—') + row('Mode', st.mode);
+    h += row('Débit total ↑ / ↓', kb(d.totUp) + ' / ' + kb(d.totDown));
     h += row('Fichier local', st.localFile ? st.localFile.name + ' (' + Math.round(st.localFile.size / 1048576) + ' Mo)' : '—');
     if (st.isHost) {
       h += head('Diffusion (hôte)');
       h += row('Diffusion active', st.bc ? 'oui' : 'non') + row('Partage d’écran', st.screen ? 'oui' : 'non');
       h += row('Codec demandé', st.myCodec) + row('Qualité demandée', st.myQ);
       (st.peers || []).forEach(function (p) {
-        h += row('Ami ' + (p.name || String(p.id).slice(0, 6)), 'qualité ' + (p.q || '—') + (p.dead ? ' · fermé' : ''));
+        var mine = [p.dataPc, p.vidPc].map(function (pc) { return pc && d.byPc.get(pc); }).filter(Boolean);
+        var up = mine.reduce(function (a, o) { return a + (o.up || 0); }, 0), down = mine.reduce(function (a, o) { return a + (o.down || 0); }, 0);
+        var g = (window.__a2gDbgIn || {})[p.id], age = g ? Math.round((Date.now() - g.at) / 1000) : null;
+        h += '<div class="dp-c">Ami ' + esc(p.name || String(p.id).slice(0, 6)) + ' · qualité ' + esc(p.q || '—') + (p.dead ? ' · fermé' : '') + '</div>';
+        h += row('Envoyé par moi', kb(up)) + row('Reçu de l’ami (mesuré ici)', kb(down));
+        h += row('Reçu réellement par l’ami', g ? kb(g.v.down) + (age > 5 ? ' (ancien : ' + age + ' s)' : '') : 'pas de rapport');
+        h += row('Envoyé par l’ami', g ? kb(g.v.up) : '—');
       });
     }
     if (st.range) {
@@ -142,10 +153,21 @@
     body.innerHTML = h;
   }
 
-  function tick() {
-    if (hidden) return;
-    var top = body.scrollTop;
-    collect().then(function (d) { if (!hidden) { render(d); body.scrollTop = top; } });
+  var latest = null, n = 0, autoDone = false;
+  // boucle chaque seconde : mesure, rapport de débit envoyé par l'ami toutes les 2 s, affichage si le panneau est ouvert
+  function loop() {
+    collect().then(function (d) {
+      n++;
+      if (d && !d.st.isHost && d.st.peers.length && n % 2 === 0 && window.__a2gSend) window.__a2gSend({ up: d.totUp, down: d.totDown });
+      if (!d) return;
+      latest = d;
+      // panneau réservé à l'hôte : chez l'ami, bouton et panneau sont cachés (le rapport de débit reste envoyé)
+      var host = d.st.isHost, ob = document.getElementById('dev-open');
+      if (ob) ob.hidden = !host;
+      if (!host) { if (!hidden) toggle(false); return; }
+      if (wantOpen && !autoDone) { autoDone = true; toggle(true); }
+      if (!hidden) { var top = body.scrollTop; render(d); body.scrollTop = top; }
+    });
   }
 
   function copyReport() {
@@ -154,7 +176,7 @@
       var rep = {
         quand: new Date().toISOString(), navigateur: navigator.userAgent,
         session: d ? { role: d.st.isHost ? 'hôte' : 'ami', mode: d.st.mode, codec: d.st.myCodec, qualite: d.st.myQ, plages: d.st.range } : null,
-        liaisons: d ? d.links : [], plages_stats: DBG.rg, journal: DBG.log.slice(-100)
+        liaisons: d ? d.links.map(function (o) { var c = Object.assign({}, o); delete c.pc; return c; }) : [], plages_stats: DBG.rg, journal: DBG.log.slice(-100)
       };
       var txt = JSON.stringify(rep, null, 2);
       if (!navigator.clipboard) { flash('Non disponible'); return; }
@@ -206,13 +228,14 @@
     panel.hidden = hidden;
     var ob = document.getElementById('dev-open');
     if (ob) ob.setAttribute('aria-pressed', hidden ? 'false' : 'true');
-    if (timer) { clearInterval(timer); timer = null; }
-    if (!hidden) { tick(); timer = setInterval(tick, 1000); }
+    if (!hidden && latest) render(latest);
+    if (!hidden) loop();
   }
 
   document.addEventListener('keydown', function (e) {
     if (e.ctrlKey && e.shiftKey && (e.key === 'D' || e.key === 'd')) { e.preventDefault(); toggle(hidden); }
   });
   function ready(f) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', f); else f(); }
-  ready(function () { build(); if (/[?&]dev=1(&|$)/.test(location.search)) toggle(true); });
+  var wantOpen = /[?&]dev=1(&|$)/.test(location.search);
+  ready(function () { build(); document.getElementById('dev-open').hidden = true; setInterval(loop, 1000); });
 })();

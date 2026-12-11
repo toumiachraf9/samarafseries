@@ -2114,6 +2114,8 @@
   }
   setInterval(updateCodecNow, 3000);
   // lecture seule, pour le panneau développeur (devpanel.js)
+  var dbgIn = window.__a2gDbgIn = {};
+  window.__a2gSend = function (v) { if (isHost) return; openConns().forEach(function (c) { try { c.send({ t: 'dbg', v: v }); } catch (e) {} }); };
   window.__a2gState = function () {
     var bcConns = rtcBroadcaster ? rtcBroadcaster.conns : {};
     return {
@@ -2121,7 +2123,7 @@
       localFile: localFile ? { name: localFile.name, size: localFile.size } : null,
       bc: !!rtcBroadcaster, screen: !!screenStream,
       vid: Object.keys(bcConns).map(function (id) { return bcConns[id].pc; }),
-      peers: openConns().map(function (c) { return { id: c.peer, name: c.peerName || '', q: c.q || null, dead: !!c.dead }; }),
+      peers: openConns().map(function (c) { return { id: c.peer, name: c.peerName || '', q: c.q || null, dead: !!c.dead, dataPc: c.peerConnection || null, vidPc: bcConns[c.peer] ? bcConns[c.peer].pc : null }; }),
       rangePcs: rg ? (rg.slots || []).map(function (s) { return s && s.conn && s.conn.peerConnection; }).filter(Boolean) : [],
       range: rg ? {
         configured: RG_CONNS,
@@ -2455,6 +2457,7 @@
           renderQ();
         }
         break;
+      case 'dbg': if (isHost && c) dbgIn[c.peer] = { v: d.v || {}, at: Date.now() }; break;   // rapport de débit d'un ami (panneau développeur)
       case 'quality': if (isHost && c && c !== peer) { c.q = QUALS[d.q] ? d.q : DEF_Q; renderQ(); }
         if (localFile && d.pid && peer && d.pid !== peer.id) serveQuality(d.pid, QUALS[d.q] ? d.q : DEF_Q, +d.at || 0); break;
       case 'rtc':
