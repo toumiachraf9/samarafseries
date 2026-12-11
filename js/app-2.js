@@ -6,6 +6,7 @@
   "use strict";
 
   var CONFIG = {
+    iceTransportPolicy: 'all',
     iceServers: [{ urls: "stun:stun.l.google.com:19302" }], // ajouter un serveur TURN ici si besoin
     audio: { maxBitrate: 256000, contentHint: "music" },
     opusStereoBitrate: 510000 // plafond du SDP ; le débit réel est réglé par spectateur
@@ -68,7 +69,7 @@
   Broadcaster.prototype.addViewer = function (peerId) {
     var self = this;
     this.removeViewer(peerId);
-    var pc = new RTCPeerConnection({ iceServers: CONFIG.iceServers });
+    var pc = new RTCPeerConnection({ iceServers: CONFIG.iceServers, iceTransportPolicy: CONFIG.iceTransportPolicy });
     var entry = { pc: pc, ice: new IceQueue(pc), offerSent: false, outIce: [] };
     this.conns[peerId] = entry;
     this.stream.getTracks().forEach(function (t) { pc.addTrack(t, self.stream); });
@@ -129,7 +130,7 @@
     var self = this;
     if (m.k === "offer") {
       if (this.pc) this.pc.close();
-      var pc = new RTCPeerConnection({ iceServers: CONFIG.iceServers });
+      var pc = new RTCPeerConnection({ iceServers: CONFIG.iceServers, iceTransportPolicy: CONFIG.iceTransportPolicy });
       this.pc = pc;
       this.ice = new IceQueue(pc);
       (this.early || []).splice(0).forEach(function (c) { self.ice.add(c); });
