@@ -2093,7 +2093,9 @@
   function updateCodecNow() {
     var el = $('codec-now'); if (!el) return;
     var pcs = (window.__a2gPCs || []).filter(function (pc) { return pc.connectionState === 'connected'; });
-    if (!isHost || !rtcBroadcaster || !pcs.length) { el.hidden = true; return; }
+    if (!isHost || !rtcBroadcaster) { el.hidden = true; return; }
+    var want = myCodec === 'auto' ? 'choix du navigateur' : ((CODECS.filter(function (c) { return c.k === myCodec; })[0] || {}).label || myCodec);
+    if (!pcs.length) { el.hidden = false; el.textContent = 'Codec : ' + want + ' (en attente d’un ami)'; el.title = 'Codec demandé'; return; }
     Promise.all(pcs.map(function (pc) {
       return pc.getStats().then(function (rep) {
         var byId = {}, name = null;
@@ -2103,7 +2105,7 @@
       }, function () { return null; });
     })).then(function (names) {
       var n = names.filter(Boolean)[0];
-      if (!n) { el.hidden = true; return; }
+      if (!n) { el.hidden = false; el.textContent = 'Codec : ' + want + ' (négociation…)'; return; }
       el.hidden = false;
       el.textContent = 'Codec : ' + (CODEC_NAME[n.toLowerCase()] || n);
       el.title = 'Codec vidéo réellement utilisé pour la diffusion';
