@@ -9,7 +9,8 @@
     iceTransportPolicy: 'all',
     iceServers: [{ urls: "stun:stun.l.google.com:19302" }], // ajouter un serveur TURN ici si besoin
     audio: { maxBitrate: 256000, contentHint: "music" },
-    opusStereoBitrate: 510000 // plafond du SDP ; le débit réel est réglé par spectateur
+    opusStereoBitrate: 510000, // plafond du SDP ; le débit réel est réglé par spectateur
+    videoCodec: null          // null = choix du navigateur ; sinon 'h264' | 'vp8' | 'vp9' | 'av1' | 'h265'
   };
 
   // Son stéréo Opus à débit élevé (sans ça, Chrome reste souvent en mono à bas débit)
@@ -58,6 +59,18 @@
     this.pending.splice(0).forEach(function (c) { self.pc.addIceCandidate(c).catch(function () {}); });
   };
 
+  // Codec vidéo préféré : on ne garde que ce codec (et sa retransmission rtx) dans la négociation
+  function preferCodec(trn, name) {
+    var caps = (global.RTCRtpSender && RTCRtpSender.getCapabilities) ? RTCRtpSender.getCapabilities('video') : null;
+    if (!caps || !caps.codecs || !trn.setCodecPreferences) return false;
+    var mime = 'video/' + name.toLowerCase();
+    var main = caps.codecs.filter(function (c) { return c.mimeType.toLowerCase() === mime; });
+    if (!main.length) return false;
+    var rtx = caps.codecs.filter(function (c) { return c.mimeType.toLowerCase() === 'video/rtx'; });
+    trn.setCodecPreferences(main.concat(rtx));
+    return true;
+  }
+
   /* ---------- HÔTE ---------- */
   function Broadcaster(stream, send, getQuality) {
     this.stream = stream;
@@ -72,7 +85,12 @@
     var pc = new RTCPeerConnection({ iceServers: CONFIG.iceServers, iceTransportPolicy: CONFIG.iceTransportPolicy });
     var entry = { pc: pc, ice: new IceQueue(pc), offerSent: false, outIce: [] };
     this.conns[peerId] = entry;
-    this.stream.getTracks().forEach(function (t) { pc.addTrack(t, self.stream); });
+    this.stream.getTracks().forEach(function (t) {
+      if (t.kind === 'video' && CONFIG.videoCodec) {
+        var trn = pc.addTransceiver(t, { direction: 'sendonly', streams: [self.stream] });
+        if (!preferCodec(trn, CONFIG.videoCodec)) console.warn('[codec] ' + CONFIG.videoCodec + ' non disponible, choix du navigateur');
+      } else pc.addTrack(t, self.stream);
+    });
     // les candidats ne partent qu'après l'offre : l'ami ne doit jamais recevoir un candidat avant la description
     pc.onicecandidate = function (e) {
       if (!e.candidate) return;
@@ -110,6 +128,12 @@
   Broadcaster.prototype.removeViewer = function (peerId) {
     var e = this.conns[peerId];
     if (e) { e.pc.close(); delete this.conns[peerId]; }
+  };
+
+  // renégocie toutes les connexions (utilisé quand le codec change)
+  Broadcaster.prototype.renegotiate = function () {
+    var self = this;
+    return Promise.all(Object.keys(this.conns).map(function (id) { return self.addViewer(id); }));
   };
 
   Broadcaster.prototype.stop = function () {

@@ -2088,6 +2088,28 @@
     });
   }
   setInterval(updateConnKind, 4000);
+  // hôte : codec réellement utilisé par la diffusion (lu dans les statistiques WebRTC)
+  var CODEC_NAME = { 'video/h264': 'H.264', 'video/vp8': 'VP8', 'video/vp9': 'VP9', 'video/av1': 'AV1', 'video/h265': 'H.265' };
+  function updateCodecNow() {
+    var el = $('codec-now'); if (!el) return;
+    var pcs = (window.__a2gPCs || []).filter(function (pc) { return pc.connectionState === 'connected'; });
+    if (!isHost || !rtcBroadcaster || !pcs.length) { el.hidden = true; return; }
+    Promise.all(pcs.map(function (pc) {
+      return pc.getStats().then(function (rep) {
+        var byId = {}, name = null;
+        rep.forEach(function (s) { byId[s.id] = s; });
+        rep.forEach(function (s) { if (!name && s.type === 'outbound-rtp' && s.kind === 'video' && s.codecId && byId[s.codecId]) name = byId[s.codecId].mimeType; });
+        return name;
+      }, function () { return null; });
+    })).then(function (names) {
+      var n = names.filter(Boolean)[0];
+      if (!n) { el.hidden = true; return; }
+      el.hidden = false;
+      el.textContent = 'Codec : ' + (CODEC_NAME[n.toLowerCase()] || n);
+      el.title = 'Codec vidéo réellement utilisé pour la diffusion';
+    });
+  }
+  setInterval(updateCodecNow, 3000);
   // hôte : bande passante utilisée, mesurée sur toutes les connexions de la salle (chat, fichier, vidéo)
   var bwLast = typeof WeakMap !== 'undefined' ? new WeakMap() : null, bwBusy = false;
   function bwFmt(b) { return b >= 1048576 ? (b / 1048576).toFixed(2) + ' Mo/s' : (b / 1024).toFixed(0) + ' Ko/s'; }
@@ -3009,6 +3031,8 @@
     qUI.list.addEventListener('click', function (e) {
       var ba = e.target.closest && e.target.closest('[data-a]');
       if (ba && !ba.disabled) { e.stopPropagation(); setOpen(false); chooseAudio(ba.getAttribute('data-a')); return; }
+      var bc = e.target.closest && e.target.closest('[data-c]');
+      if (bc && !bc.disabled) { e.stopPropagation(); setOpen(false); chooseCodec(bc.getAttribute('data-c')); return; }
       var b = e.target.closest && e.target.closest('[data-q]');
       if (!b || b.disabled) return;
       e.stopPropagation(); setOpen(false); chooseQuality(b.getAttribute('data-q'));
@@ -3042,6 +3066,15 @@
       html += '<button type="button" role="menuitemradio" class="q-opt" data-q="' + k + '" aria-checked="' + (on ? 'true' : 'false') + '"' +
         (owner ? ' disabled' : '') + '><span>' + lab + '<span class="q-val">' + val + '</span></span></button>';
     });
+    // hôte uniquement, en diffusion : codec vidéo
+    if (isHost && roomMode === 'stream') {
+      html += '<div class="q-title q-sep">Codec vidéo</div>';
+      CODECS.forEach(function (c) {
+        var ok = c.k === 'auto' || codecSupported(c.k);
+        html += '<button type="button" role="menuitemradio" class="q-opt" data-c="' + c.k + '" aria-checked="' + (myCodec === c.k ? 'true' : 'false') + '"' +
+          (ok ? '' : ' disabled') + '><span>' + c.label + (ok ? '' : ' (non pris en charge)') + '</span></button>';
+      });
+    }
     qUI.list.innerHTML = html;
     // hôte uniquement : qualité choisie par chaque personne de la salle
     if (isHost) {
@@ -3057,6 +3090,29 @@
       }
     }
     qCur(owner ? 'Ton fichier' : QUALS[shown].label);
+  }
+  // ---------- codec vidéo de la diffusion (hôte) ----------
+  var CODECS = [
+    { k: 'auto', label: 'Automatique (navigateur)' },
+    { k: 'h264', label: 'H.264' },
+    { k: 'vp8', label: 'VP8' },
+    { k: 'vp9', label: 'VP9' },
+    { k: 'av1', label: 'AV1' },
+    { k: 'h265', label: 'H.265' }
+  ];
+  var myCodec = (function () { try { return new URLSearchParams(location.search).get('codec') || 'auto'; } catch (e) { return 'auto'; } })();
+  RTCCore.CONFIG.videoCodec = myCodec === 'auto' ? null : myCodec;
+  function codecSupported(k) {
+    var caps = window.RTCRtpSender && RTCRtpSender.getCapabilities && RTCRtpSender.getCapabilities('video');
+    return !!(caps && caps.codecs && caps.codecs.some(function (c) { return c.mimeType.toLowerCase() === 'video/' + k; }));
+  }
+  function chooseCodec(k) {
+    if (k === myCodec || (k !== 'auto' && !codecSupported(k))) return;
+    myCodec = k;
+    RTCCore.CONFIG.videoCodec = k === 'auto' ? null : k;
+    renderQ();
+    if (rtcBroadcaster) rtcBroadcaster.renegotiate().catch(function (err) { console.error('[codec]', err); });
+    setTimeout(updateCodecNow, 1500);
   }
   var cinBtn = null, stopBtn = null, clrBtn = null;   // (mode cinéma, stop et clear ne sont plus dans la barre du lecteur)
   mountQualityUI();
