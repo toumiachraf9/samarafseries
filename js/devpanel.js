@@ -33,6 +33,7 @@
   /* ---- statistiques ---- */
   var CODEC = { 'video/h264': 'H.264', 'video/vp8': 'VP8', 'video/vp9': 'VP9', 'video/av1': 'AV1', 'video/h265': 'H.265' };
   var prev = new WeakMap();
+  var xf = null, cumUp = 0, cumDown = 0, lastT = 0;   // transfert en cours (moyenne depuis son début)
 
   function pcStats(pc) {
     return pc.getStats().then(function (rep) {
@@ -148,6 +149,13 @@
         h += row('Limite de qualité', o.limit || 'aucune');
       }
     });
+    if (xf) {
+      var sec = Math.max(1, (Date.now() - xf.t0) / 1000);
+      h += head('Transfert en cours' + (xf.name ? ' · ' + xf.name : ''));
+      h += row('Depuis', sec.toFixed(0) + ' s');
+      if (st.isHost) h += row('Envoi moyen', kb((cumUp - xf.up0) / sec));
+      else h += row('Réception moyenne', kb(((st.rx ? st.rx.got : 0) - xf.got0) / sec)) + row('Fenêtre de requêtes', DBG.xfer ? DBG.xfer.win : '—');
+    }
     h += head('Journal (' + Math.min(DBG.log.length, 30) + ' derniers)');
     DBG.log.slice(-30).reverse().forEach(function (e) {
       var t = new Date(e.t).toTimeString().slice(0, 8);
@@ -158,11 +166,28 @@
 
   var latest = null, n = 0, autoDone = false;
   // boucle chaque seconde : mesure, rapport de débit envoyé par l'ami toutes les 2 s, affichage si le panneau est ouvert
+  // suit le transfert : débit moyen depuis le début, et résumé dans le journal à la fin
+  function track(d) {
+    var now = Date.now(), dt = lastT ? (now - lastT) / 1000 : 0; lastT = now;
+    cumUp += (d.totUp || 0) * dt; cumDown += (d.totDown || 0) * dt;
+    var st = d.st, got = st.rx ? st.rx.got : 0;
+    var active = st.isHost ? !!st.send : !!(st.rx && st.rx.got < st.rx.size);
+    if (active) {
+      if (!xf) xf = { t0: now, up0: cumUp, got0: got, name: st.isHost ? (st.localFile && st.localFile.name) : (st.rx && st.rx.name) };
+      xf.lastUp = cumUp; xf.lastGot = got;
+    } else if (xf) {
+      var sec = Math.max(1, (now - xf.t0) / 1000);
+      if (st.isHost) console.info('[transfert] envoi terminé : moyenne ' + kb((xf.lastUp - xf.up0) / sec) + ' sur ' + sec.toFixed(0) + ' s');
+      else console.info('[transfert] réception terminée : moyenne ' + kb((xf.lastGot - xf.got0) / sec) + ' sur ' + sec.toFixed(0) + ' s');
+      xf = null;
+    }
+  }
   function loop() {
     collect().then(function (d) {
       n++;
       if (d && !d.st.isHost && d.st.peers.length && n % 2 === 0 && window.__a2gSend) window.__a2gSend({ up: d.totUp, down: d.totDown, hedge: DBG.rg.hedges, wasted: DBG.rg.wasted, range: DBG.rg.bytes });
       if (!d) return;
+      track(d);
       latest = d;
       // panneau réservé à l'hôte : chez l'ami, bouton et panneau sont cachés (le rapport de débit reste envoyé)
       var host = d.st.isHost, ob = document.getElementById('dev-open');

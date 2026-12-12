@@ -486,6 +486,7 @@
       t = setTimeout(done, 1000);                                                 // filet de sécurité
     });
   }
+  var sendPull = {};   // ami qui tire les blocs par plages (téléchargement complet sur plusieurs connexions)
   function sendWholeFile(pid, tries, from) {
     tries = tries || 0; from = Math.floor((from || 0) / 65536) * 65536;
     if (!localFile || !peer || roomMode !== 'file') return;
@@ -536,10 +537,10 @@
       }
       showAck = function () { show(Math.min(f.size, acked)); };
       try {
-        c.send(JSON.stringify({ type: 'header', id: id, key: fileKeyOf(f), name: f.name, size: f.size, mime: f.type || 'video/mp4', from: from }));
+        c.send(JSON.stringify({ type: 'header', id: id, key: fileKeyOf(f), name: f.name, size: f.size, mime: f.type || 'video/mp4', from: from, pull: !!sendPull[pid] }));
         var SL = 65536, BIG = 1048576;
         show(from);
-        for (var off = from; off < f.size; off += BIG) {
+        for (var off = from; !sendPull[pid] && off < f.size; off += BIG) {   // en mode tirage, l'ami demande les plages lui-même
           if (id !== xferId || c.dead || !c.open) return;                        // autre fichier, nouvel envoi, ou ami parti
           var end = Math.min(f.size, off + BIG);
           var big = await readSlice(f, off, end);                                // relit en cas d'échec ponctuel
@@ -1015,6 +1016,7 @@
           if (c.open && m.size > 0) c.send(JSON.stringify({ type: 'progress', id: m.id, progress: st.got / m.size }));   // position de départ envoyée à l'hôte
           if (video.readyState >= 2 || st.from > 0) $('drop').hidden = true; else setTransfer(tx('x_recv'), m.name, st.from || 0, m.size);   // carte visible au début ; masquée seulement si la vidéo joue déjà
           st.chain = st.chain.then(function () { return openDiskFor(st); });
+          if (m.pull && rg && rg.key === m.key) st.chain = st.chain.then(function () { return rgPull(st); });   // téléchargement par plages
         } else if (m.type === 'partition' && st.meta && m.id === st.id) {
           // l'ami a reçu la partition : on confirme seulement quand tout ce qui précède est écrit
           st.chain = st.chain.then(function () { if (!st.err && c.open) c.send(JSON.stringify({ type: 'partition-received', id: st.id, offset: m.offset })); });
@@ -1165,6 +1167,7 @@
     if (st) { try { st.conn.close(); } catch (e) {} if (st.w) st.w.abort().catch(function () {}); }
   }
   // redemande le fichier à l'hôte toutes les 3 s tant que l'envoi n'a pas commencé (une demande perdue bloquait tout)
+  function pullOK() { return !!(swOK && DISK_OK && roomMode === 'file' && !localFile); }
   function askFile(c, key) {
     var tries = 0;
     clearTimeout(askTimer);
@@ -1173,9 +1176,54 @@
       if (!c || !c.open) return;
       if (tries >= 10) { sysOnce('askwait', tr('m_host_not_started'), 60000); return; }
       tries++;
-      try { c.send({ t: 'needfile', key: key, from: (partFor(key) || { bytes: 0 }).bytes }); } catch (e) {}
+      try { c.send({ t: 'needfile', key: key, from: (partFor(key) || { bytes: 0 }).bytes, pull: pullOK() }); } catch (e) {}
       askTimer = setTimeout(ask, 3000);
     })();
+  }
+  // RTT de la liaison (ms), lu dans les statistiques de la connexion (null si indisponible)
+  function rgRtt(me) {
+    var slot = (me.slots || []).filter(function (x) { return x && x.conn && x.conn.open && x.conn.peerConnection; })[0];
+    if (!slot) return Promise.resolve(null);
+    return slot.conn.peerConnection.getStats().then(function (rep) {
+      var v = null;
+      rep.forEach(function (x) { if (x.type === 'candidate-pair' && (x.nominated || x.selected) && x.currentRoundTripTime) v = x.currentRoundTripTime * 1000; });
+      return v;
+    }, function () { return null; });
+  }
+  // téléchargement complet par plages : les blocs arrivent sur les connexions parallèles, et sont écrits dans l'ordre.
+  // Fenêtre adaptative : si le RTT double par rapport à sa valeur la plus basse, on réduit les requêtes en vol ; sinon on les remonte.
+  async function rgPull(st) {
+    var me = rg;
+    if (!me || me.key !== st.meta.key) return;
+    var n = Math.ceil(st.meta.size / RG_BLK), WIN_MAX = RG_CONNS * 2, win = WIN_MAX, rttBase = null;
+    var t0 = Date.now(), got0 = st.got;
+    if (window.__a2gDbg) __a2gDbg.xfer = { name: st.meta.name, size: st.meta.size, t0: t0, got: st.got, win: win };
+    for (var i = Math.floor((st.from || 0) / RG_BLK); i < n; i++) {
+      if (rx !== st || st.err) return;
+      if (i % 4 === 0) {
+        var r = await rgRtt(me);
+        if (r != null) {
+          if (rttBase == null || r < rttBase) rttBase = r;
+          if (r > 2.5 * rttBase && win > 2) win--;
+          else if (r < 1.5 * rttBase && win < WIN_MAX) win++;
+        }
+      }
+      for (var k = i; k < Math.min(n, i + win); k++) rgBlock(me, k).catch(function () {});
+      var u;
+      try { u = await rgBlock(me, i); } catch (e) { st.err = e; console.error('[réception plages]', e); return; }
+      if (st.w) await st.w.write(u); else st.parts.push(u);
+      st.got += u.byteLength; st.wbytes += u.byteLength; st.written++;
+      if (window.__a2gDbg && __a2gDbg.xfer) { __a2gDbg.xfer.got = st.got; __a2gDbg.xfer.win = win; }
+      if (st.conn && st.conn.open) st.conn.send(JSON.stringify({ type: 'progress', id: st.id, progress: st.got / st.meta.size }));
+      setTransfer(tx('x_recv'), st.meta.name, st.got, st.meta.size);
+    }
+    if (!st.done && st.got >= st.meta.size) {
+      var sec = Math.max(1, (Date.now() - t0) / 1000);
+      console.info('[transfert] reçu ' + ((st.got - got0) / 1048576).toFixed(1) + ' Mo en ' + sec.toFixed(0) + ' s, moyenne ' + ((st.got - got0) / 1048576 / sec).toFixed(2) + ' Mo/s, fenêtre finale ' + win);
+      st.done = true;
+      if (st.conn && st.conn.open) st.conn.send(JSON.stringify({ type: 'file-transfer-complete', id: st.id }));
+      await finishWhole(st);
+    }
   }
   async function finishWhole(st) {
     try {
@@ -2481,6 +2529,7 @@
           var sc = sendConn[c.peer];
           if (sc && !sc.dead && sc.xid === xferId && Date.now() - (sc.actAt || 0) < 10000) break;     // envoi déjà en cours : pas de doublon
           var nf = (d.key === fileKeyOf(localFile)) ? (+d.from || 0) : 0;
+          sendPull[c.peer] = !!d.pull;
           sendWholeFile(c.peer, 0, Math.min(nf, localFile.size));
         }
         break;
