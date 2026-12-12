@@ -30,8 +30,8 @@
 <style>
   :root { --bg: #07060e; --panel: rgba(18, 16, 32, .78); --line: rgba(255,255,255,.09); --fg: #f2f0f8; --muted: #a9a5bf; --accent: #8ab4f8; --accent2: #b58cff; --f-display: 'Unbounded', system-ui, sans-serif; --f-body: 'Manrope', system-ui, sans-serif; }
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; scroll-padding-top: 76px; }
-  body { margin: 0; font-family: var(--f-body); color: var(--fg); background: var(--bg-grad, linear-gradient(160deg, #05060f, #10204a, #3a2a7a)); background-attachment: fixed; min-height: 100vh; overflow-x: hidden; }
+  html { scroll-behavior: smooth; scroll-padding-top: 76px; background: #2a1f63; }   /* fond derrière la page (élastique en bas sur mobile) : plus de blanc */
+  body { margin: 0; font-family: var(--f-body); color: var(--fg); background: var(--bg-grad, linear-gradient(160deg, #05060f, #10204a, #3a2a7a)); min-height: 100vh; min-height: 100dvh; overflow-x: hidden; }   /* plus de background-attachment: fixed (mal géré sur mobile) */
   a { color: inherit; }
   svg.i { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
   svg.i.f { fill: currentColor; stroke: none; }

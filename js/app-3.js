@@ -797,7 +797,8 @@
      même si l'index MP4 est à la fin du fichier. Le téléchargement continu en parallèle (et reste reprenable).
      Sans service worker (navigateur non compatible) : l'ancien système d'instantanés reste utilisé.
      ===================================================== */
-  var RG_BLK = 1048576, RG_MAX = 2097152, RG_FRAME = 61440;
+  var RG_BLK = 524288, RG_MAX = 2097152, RG_FRAME = 61440;   // blocs de 512 Ko (une requête = un bloc)
+  var RG_HEDGE = 3000, RG_TMO = 8000;   // après 3 s sans réponse : requête de secours sur une autre connexion ; délai max 8 s
   // TEST : nombre de connexions WebRTC parallèles pour récupérer les plages (4 par défaut, ?rgc=1 = comportement d'origine)
   var RG_CONNS = (function () { var q = parseInt(new URLSearchParams(location.search).get('rgc'), 10); return q >= 1 && q <= 8 ? q : 4; })();
   var swOK = false, rg = null;
@@ -894,18 +895,36 @@
     }).then(function (c) { s.connP = null; return c; }, function (e) { s.connP = null; throw e; });
     return s.connP;
   }
-  function rgFetch(me, a, b, tries) {
-    tries = tries || 0;
-    var slot = (me.rr++) % RG_CONNS;                                                  // chaque requête part sur la connexion suivante
+  // une requête sur une connexion donnée ; délai RG_TMO
+  function rgOne(me, a, b, slot) {
     return rgConn(me, slot).then(function (c) {
       return new Promise(function (res, rej) {
         var id = ++me.rid, e = { parts: [], n: 0, res: res, rej: rej, timer: null };
-        e.arm = function () { clearTimeout(e.timer); e.timer = setTimeout(function () { delete c.pend[id]; rej(new Error('délai dépassé')); }, 20000); };
+        e.arm = function () { clearTimeout(e.timer); e.timer = setTimeout(function () { delete c.pend[id]; rej(new Error('délai dépassé')); }, RG_TMO); };
         e.arm(); c.pend[id] = e;
         try { c.send(JSON.stringify({ r: id, k: me.key, a: a, b: b })); } catch (x) { clearTimeout(e.timer); delete c.pend[id]; rej(x); }
       });
+    });
+  }
+  // requête de secours : si la première tarde plus de RG_HEDGE, la même plage part sur une autre connexion ; la première réponse gagne
+  function rgFetch(me, a, b, tries) {
+    tries = tries || 0;
+    return new Promise(function (res, rej) {
+      var done = false, hedged = false, fails = 0, ht = null;
+      function ok(u) {
+        if (!done) { done = true; clearTimeout(ht); res(u); }
+        else if (window.__a2gDbg) __a2gDbg.rg.wasted += (u && u.byteLength) || 0;   // réponse arrivée en double : surplus
+      }
+      function ko(e) { fails++; if (!done && fails >= (hedged ? 2 : 1)) { done = true; clearTimeout(ht); rej(e); } }
+      rgOne(me, a, b, (me.rr++) % RG_CONNS).then(ok, ko);
+      ht = setTimeout(function () {
+        if (done || rg !== me) return;
+        hedged = true;
+        if (window.__a2gDbg) __a2gDbg.rg.hedges++;
+        rgOne(me, a, b, (me.rr++) % RG_CONNS).then(ok, ko);
+      }, RG_HEDGE);
     }).catch(function (err) {
-      if (tries < 2 && rg === me) return sleep(500 * (tries + 1)).then(function () { return rgFetch(me, a, b, tries + 1); });   // coupure : nouvelle connexion
+      if (tries < 2 && rg === me) return sleep(500 * (tries + 1)).then(function () { return rgFetch(me, a, b, tries + 1); });   // coupure : nouvelle tentative
       throw err;
     });
   }

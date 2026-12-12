@@ -2,7 +2,7 @@
  * Ouvrir : ?dev=1 dans l'adresse, ou Ctrl+Shift+D. Lecture seule, rien n'est envoyé aux autres. */
 (function () {
   'use strict';
-  var DBG = window.__a2gDbg = window.__a2gDbg || { log: [], rg: { ok: 0, fail: 0, ms: 0, bytes: 0, last: [] } };
+  var DBG = window.__a2gDbg = window.__a2gDbg || { log: [], rg: { ok: 0, fail: 0, ms: 0, bytes: 0, last: [], hedges: 0, wasted: 0 } };
 
   /* ---- journal : copie des erreurs, avertissements et messages [a2g] / [codec] / [diffusion] ---- */
   function push(level, args) {
@@ -96,6 +96,7 @@
   function esc(s) {
     return String(s == null ? '—' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; });
   }
+  function mb(b) { return ((b || 0) / 1048576).toFixed(1) + ' Mo'; }
   function kb(b) { return b == null || isNaN(b) ? '—' : b >= 1048576 ? (b / 1048576).toFixed(2) + ' Mo/s' : (b / 1024).toFixed(0) + ' Ko/s'; }
   function row(k, v) { return '<div class="dp-r"><span>' + esc(k) + '</span><b>' + esc(v) + '</b></div>'; }
   function head(t) { return '<div class="dp-h">' + esc(t) + '</div>'; }
@@ -119,6 +120,7 @@
         h += row('Envoyé par moi', kb(up)) + row('Reçu de l’ami (mesuré ici)', kb(down));
         h += row('Reçu réellement par l’ami', g ? kb(g.v.down) + (age > 5 ? ' (ancien : ' + age + ' s)' : '') : 'pas de rapport');
         h += row('Envoyé par l’ami', g ? kb(g.v.up) : '—');
+        h += row('Secours / surplus (ami)', g && g.v.hedge != null ? g.v.hedge + ' requêtes · ' + mb(g.v.wasted) + ' en double sur ' + mb(g.v.range) : 'pas de rapport');
       });
     }
     if (st.range) {
@@ -128,6 +130,7 @@
       h += row('Blocs en cache', r.cached) + row('Réussies / échouées', DBG.rg.ok + ' / ' + DBG.rg.fail);
       h += row('Temps moyen', ms == null ? '—' : ms + ' ms') + row('Total reçu', (DBG.rg.bytes / 1048576).toFixed(1) + ' Mo');
       h += row('10 dernières (ms)', DBG.rg.last.join(', ') || '—');
+      h += row('Requêtes de secours', DBG.rg.hedges + ' · surplus ' + mb(DBG.rg.wasted));
     }
     if (st.rx || st.send) {
       h += head('Fichier');
@@ -158,7 +161,7 @@
   function loop() {
     collect().then(function (d) {
       n++;
-      if (d && !d.st.isHost && d.st.peers.length && n % 2 === 0 && window.__a2gSend) window.__a2gSend({ up: d.totUp, down: d.totDown });
+      if (d && !d.st.isHost && d.st.peers.length && n % 2 === 0 && window.__a2gSend) window.__a2gSend({ up: d.totUp, down: d.totDown, hedge: DBG.rg.hedges, wasted: DBG.rg.wasted, range: DBG.rg.bytes });
       if (!d) return;
       latest = d;
       // panneau réservé à l'hôte : chez l'ami, bouton et panneau sont cachés (le rapport de débit reste envoyé)
