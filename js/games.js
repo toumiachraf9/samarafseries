@@ -2,7 +2,8 @@
 function $(id) { return document.getElementById(id); }
 var STATE = { g: null, me: '', host: false, ui: 'fr' };
 var GAME_ACT = function () {};
-var PICK = null;                                   // jeu dont on choisit la langue
+var PICK = null;
+var QUIZ_WAIT = 0;                               // > 0 : une partie de quiz est demandée, on attend sa réponse                                   // jeu dont on choisit la langue
 var GAME_TWO = { ttt: 1, rps: 1, memory: 1 };
 var RPS_CH = ['Pierre', 'Feuille', 'Ciseaux'];
 var RPS_KIND = { Pierre: 'rock', Feuille: 'paper', Ciseaux: 'scissors' };
@@ -411,7 +412,11 @@ function drawPicker(body) {
   GAME_LANGS_LIST().forEach(function (lg) {
     var b = gEl('button', 'mcard'); b.type = 'button';
     b.appendChild(gEl('span', 'mname', LANG_LABEL[lg]));
-    b.addEventListener('click', function () { act({ a: 'open', type: PICK, lang: lg }); PICK = null; renderGame(); });
+    b.addEventListener('click', function () {
+      act({ a: 'open', type: PICK, lang: lg });
+      if (PICK === 'quiz' || PICK === 'series') { QUIZ_WAIT = Date.now(); setTimeout(renderGame, 20000); }   // attente de la partie : spinner
+      PICK = null; renderGame();
+    });
     row.appendChild(b);
   });
   body.appendChild(row);
@@ -428,6 +433,11 @@ function renderGame() {
   body.textContent = '';
   if (!STATE.g) {
     title.textContent = T('games_title');
+    if (QUIZ_WAIT && Date.now() - QUIZ_WAIT < 20000) {                  // partie de quiz en préparation (questions en cours de chargement)
+      var sp = gEl('div', 'gspin'); sp.setAttribute('role', 'status'); sp.setAttribute('aria-live', 'polite');
+      sp.appendChild(gEl('span', 'gspin-ring')); sp.appendChild(gEl('p', 'gmsg', T('quiz_loading')));
+      body.appendChild(sp); return;
+    }
     if (PICK) { drawPicker(body); return; }
     body.appendChild(gEl('p', 'gmsg', T('menu_intro')));
     var menu = gEl('div', 'menu');
@@ -464,6 +474,7 @@ function renderGame() {
 window.GameUI = {
   show: function (game, me, host, actFn, ui) {
     STATE.g = game || null; STATE.me = me; STATE.host = !!host; GAME_ACT = actFn;
+    if (game) QUIZ_WAIT = 0;                                         // la partie est arrivée : fin de l'attente
     if (ui && GAME_LANGS_LIST().indexOf(ui) >= 0) STATE.ui = ui;
     renderGame();
   }

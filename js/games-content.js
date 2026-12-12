@@ -353,7 +353,6 @@ Object.keys({fr:1,en:1,ar:1}).forEach(function (l) {
 // ---------- Devine le personnage, Pendu, Dessin, Memory
 var GUESS_CHARS = ['Jack','Kate','Sawyer','Locke','Hurley','Sayid','Ben','Juliet','Jin','Sun','Charlie','Desmond','Clarke','Bellamy','Octavia','Raven','Finn','Lexa','Murphy','Monty','Harper','Jasper','Abby','Jaha','Kane','Lincoln'];
 var MEM_SYMBOLS = ['🌊','✈️','🔥','🧭','🐻','📻','🌳','🗝️'];
-function gDrawKey(v) { return String(v || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' '); }
 var GT_GAMES = {
   fr: { name_guess: 'Devine le personnage', desc_guess: 'Pose des questions oui / non', name_hang: 'Pendu', desc_hang: 'Trouve le mot lettre par lettre',
         name_draw: 'Dessin et devinette', desc_draw: 'Dessine, les autres devinent', name_memory: 'Memory', desc_memory: 'Retrouve les paires',
@@ -391,3 +390,4 @@ GAME_T.fr.stop = 'Retour au menu'; GAME_T.en.stop = 'Back to menu'; GAME_T.ar.st
 GAME_T.fr.quiz_src = 'Source : Open Trivia Database (CC BY-SA 4.0)'; GAME_T.en.quiz_src = 'Source: Open Trivia Database (CC BY-SA 4.0)'; GAME_T.ar.quiz_src = 'المصدر: Open Trivia Database (CC BY-SA 4.0)';
 GAME_T.fr.quiz_src_ar = 'Certaines questions : ArTrivia (salrowili), d’après Wikipédia arabe'; GAME_T.en.quiz_src_ar = 'Some questions: ArTrivia (salrowili), from Arabic Wikipedia'; GAME_T.ar.quiz_src_ar = 'بعض الأسئلة: ArTrivia (salrowili)، من ويكيبيديا العربية';
 GAME_T.fr.chat_btn = '💬 Chat'; GAME_T.fr.chat_close = '✕ Fermer le chat'; GAME_T.en.chat_btn = '💬 Chat'; GAME_T.en.chat_close = '✕ Close chat'; GAME_T.ar.chat_btn = '💬 الدردشة'; GAME_T.ar.chat_close = '✕ إغلاق الدردشة';
+GAME_T.fr.quiz_loading = 'Préparation du quiz…'; GAME_T.en.quiz_loading = 'Preparing the quiz…'; GAME_T.ar.quiz_loading = 'جارٍ تحضير المسابقة…';

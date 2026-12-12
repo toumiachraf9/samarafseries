@@ -397,11 +397,6 @@
     if (!text) { x.hidden = true; x.textContent = ''; return; }
     x.hidden = false; x.textContent = text;
   }
-  function fmtT(s) {
-    s = Math.max(0, Math.floor(s));
-    var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
-    return (h ? h + ':' + (m < 10 ? '0' : '') + m : m) + ':' + (x < 10 ? '0' : '') + x;
-  }
   /* Réorganisation MP4 « faststart » : l'index (moov) est placé avant les données, pour que l'ami puisse
      lire la vidéo pendant la réception. Le contenu est identique et la taille ne change pas. */
   var fastCache = null;
@@ -491,7 +486,6 @@
       t = setTimeout(done, 1000);                                                 // filet de sécurité
     });
   }
-  var sendPull = {};   // ami qui tire les blocs par plages (téléchargement complet sur plusieurs connexions)
   function sendWholeFile(pid, tries, from) {
     tries = tries || 0; from = Math.floor((from || 0) / 65536) * 65536;
     if (!localFile || !peer || roomMode !== 'file') return;
@@ -542,10 +536,10 @@
       }
       showAck = function () { show(Math.min(f.size, acked)); };
       try {
-        c.send(JSON.stringify({ type: 'header', id: id, key: fileKeyOf(f), name: f.name, size: f.size, mime: f.type || 'video/mp4', from: from, pull: !!sendPull[pid] }));
+        c.send(JSON.stringify({ type: 'header', id: id, key: fileKeyOf(f), name: f.name, size: f.size, mime: f.type || 'video/mp4', from: from }));
         var SL = 65536, BIG = 1048576;
         show(from);
-        for (var off = from; !sendPull[pid] && off < f.size; off += BIG) {   // en mode tirage, l'ami demande les plages lui-même
+        for (var off = from; off < f.size; off += BIG) {
           if (id !== xferId || c.dead || !c.open) return;                        // autre fichier, nouvel envoi, ou ami parti
           var end = Math.min(f.size, off + BIG);
           var big = await readSlice(f, off, end);                                // relit en cas d'échec ponctuel
@@ -1021,7 +1015,6 @@
           if (c.open && m.size > 0) c.send(JSON.stringify({ type: 'progress', id: m.id, progress: st.got / m.size }));   // position de départ envoyée à l'hôte
           if (video.readyState >= 2 || st.from > 0) $('drop').hidden = true; else setTransfer(tx('x_recv'), m.name, st.from || 0, m.size);   // carte visible au début ; masquée seulement si la vidéo joue déjà
           st.chain = st.chain.then(function () { return openDiskFor(st); });
-          if (m.pull && rg && rg.key === m.key) st.chain = st.chain.then(function () { return rgPull(st); });   // téléchargement par plages
         } else if (m.type === 'partition' && st.meta && m.id === st.id) {
           // l'ami a reçu la partition : on confirme seulement quand tout ce qui précède est écrit
           st.chain = st.chain.then(function () { if (!st.err && c.open) c.send(JSON.stringify({ type: 'partition-received', id: st.id, offset: m.offset })); });
@@ -1172,7 +1165,6 @@
     if (st) { try { st.conn.close(); } catch (e) {} if (st.w) st.w.abort().catch(function () {}); }
   }
   // redemande le fichier à l'hôte toutes les 3 s tant que l'envoi n'a pas commencé (une demande perdue bloquait tout)
-  function pullOK() { return !!(swOK && DISK_OK && roomMode === 'file' && !localFile); }
   function askFile(c, key) {
     var tries = 0;
     clearTimeout(askTimer);
@@ -1181,30 +1173,9 @@
       if (!c || !c.open) return;
       if (tries >= 10) { sysOnce('askwait', tr('m_host_not_started'), 60000); return; }
       tries++;
-      try { c.send({ t: 'needfile', key: key, from: (partFor(key) || { bytes: 0 }).bytes, pull: pullOK() }); } catch (e) {}
+      try { c.send({ t: 'needfile', key: key, from: (partFor(key) || { bytes: 0 }).bytes }); } catch (e) {}
       askTimer = setTimeout(ask, 3000);
     })();
-  }
-  // téléchargement complet par plages : les blocs arrivent sur les connexions parallèles, et sont écrits dans l'ordre
-  async function rgPull(st) {
-    var me = rg;
-    if (!me || me.key !== st.meta.key) return;
-    var n = Math.ceil(st.meta.size / RG_BLK), WIN = RG_CONNS * 2;   // jusqu'à 2 blocs par connexion en vol
-    for (var i = Math.floor((st.from || 0) / RG_BLK); i < n; i++) {
-      if (rx !== st || st.err) return;
-      for (var k = i; k < Math.min(n, i + WIN); k++) rgBlock(me, k).catch(function () {});
-      var u;
-      try { u = await rgBlock(me, i); } catch (e) { st.err = e; console.error('[réception plages]', e); return; }
-      if (st.w) await st.w.write(u); else st.parts.push(u);
-      st.got += u.byteLength; st.wbytes += u.byteLength; st.written++;
-      if (st.conn && st.conn.open) st.conn.send(JSON.stringify({ type: 'progress', id: st.id, progress: st.got / st.meta.size }));
-      setTransfer(tx('x_recv'), st.meta.name, st.got, st.meta.size);
-    }
-    if (!st.done && st.got >= st.meta.size) {
-      st.done = true;
-      if (st.conn && st.conn.open) st.conn.send(JSON.stringify({ type: 'file-transfer-complete', id: st.id }));
-      await finishWhole(st);
-    }
   }
   async function finishWhole(st) {
     try {
@@ -1453,6 +1424,11 @@
     var a = act.a;
     if (a === 'open') {
       if (GAME || !GAME_NAMES[act.type]) return;
+      // quiz : les banques de questions se chargent à la première partie (puis l'action est rejouée)
+      if ((act.type === 'quiz' || act.type === 'series') && !QUIZ_BANKS_READY) {
+        ensureQuizBanks().then(function () { gApply(act, cid, name); }, function () { flash(tr('m_play_fail')); });
+        return;
+      }
       GAME = gNew(act.type, cid, name, act.lang); GAME.invite = { cid: cid, name: name }; return;
     }
     if (a === 'closeall') {                                    // Fermer : tout le monde revient à la salle
@@ -1649,13 +1625,8 @@
     b.classList.add('closing'); clearTimeout(gboxT);
     gboxT = setTimeout(function () { b.hidden = true; b.classList.remove('closing'); }, 260);
   }
-  function openGames() { clearTimeout(gboxT); $('gbox').classList.remove('closing'); $('gbox').hidden = false; renderGame(); gmPlay(); }
+  function openGames() { clearTimeout(gboxT); $('gbox').classList.remove('closing'); $('gbox').hidden = false; renderGame(); gmPlay(); ensureQuizBanks().catch(function () {}); }   // banques du quiz chargées d'avance
   // Fermer : arrête la partie (joueurs et hôte) puis revient à la liste des jeux
-  function closeGames() {
-    var inGame = gPlayerIndex(GAME, gameId) >= 0;
-    if (GAME && (inGame || isHost || GAME.status === 'over')) gAction({ a: 'close' });
-    hideGbox(); gmStop();
-  }
   // Jeux (bouton) : cache seulement la fenêtre, sans arrêter la partie
   function hideGames() { hideGbox(); gmStop(); }
   function closeAllGames() { gAction({ a: 'closeall' }); hideGbox(); gmStop(); }
@@ -2014,7 +1985,7 @@
     if (chatCfg.sound) playPing();
     if ('Notification' in window && Notification.permission === 'granted') {
       try {
-        var n = new Notification(who + ' · Samaraf séries', { body: text, tag: 'samaraf-chat', icon: $('app-icon').href });
+        var n = new Notification(who + ' · anything2gether', { body: text, tag: 'samaraf-chat', icon: $('app-icon').href });
         n.onclick = function () { window.focus(); n.close(); };
       } catch (e) {}
     }
@@ -2035,7 +2006,7 @@
     t.appendChild(b); t.appendChild(document.createTextNode(text));
     t.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.hidden = true; }, 5000);
+    toastTimer = setTimeout(function () { t.hidden = true; }, 6000);
     // même alerte à l'intérieur de la fenêtre des jeux
     var gt = $('gtoast');
     if (gt) {
@@ -2118,8 +2089,6 @@
     }, function () { cb(null); });
   }
   function updateConnKind() {
-    var rs = $('route-sel');
-    if (rs) { rs.hidden = !isHost || !roomId; if (isHost && rs.value !== routePref()) rs.value = routePref(); }
     var el = $('conn-type'); if (!el) return;
     var open = isHost ? openConns() : [];
     if (!isHost || !open.length) { el.hidden = true; return; }
@@ -2218,7 +2187,6 @@
     el.style.background = 'linear-gradient(to right, rgba(95, 211, 196, .35) ' + p + '%, transparent ' + p + '%)';
   }
   setInterval(updSendProg, 300);
-  if ($('route-sel')) $('route-sel').addEventListener('change', function () { setRoute(this.value); });
   // présence : l'hôte envoie le nombre de personnes toutes les 3 s (même rythme que la synchro)
   setInterval(function () {
     if (!isHost || !peer || !openConns().length) return;
@@ -2513,7 +2481,6 @@
           var sc = sendConn[c.peer];
           if (sc && !sc.dead && sc.xid === xferId && Date.now() - (sc.actAt || 0) < 10000) break;     // envoi déjà en cours : pas de doublon
           var nf = (d.key === fileKeyOf(localFile)) ? (+d.from || 0) : 0;
-          sendPull[c.peer] = !!d.pull;
           sendWholeFile(c.peer, 0, Math.min(nf, localFile.size));
         }
         break;
@@ -2687,23 +2654,14 @@
   })();
   // on ne crée la connexion qu'une fois les serveurs relais prêts
   // choix de l'hôte : automatique, relais forcé, ou P2P forcé (sans serveur relais TURN)
-  var ROUTE_KEY = 'a2g-route', ICE_FULL = null;
-  function routePref() { try { var v = localStorage.getItem(ROUTE_KEY); return (v === 'relay' || v === 'p2p') ? v : 'auto'; } catch (e) { return 'auto'; } }
+  var ICE_FULL = null;
+  function routePref() { return 'auto'; }                 // plus de choix manuel : direct si possible, relais sinon
   function applyRoute(m) {
     if (!ICE_FULL) ICE_FULL = PEER_OPTS.config.iceServers;
     var servers = m === 'p2p' ? ICE_FULL.filter(function (s) { return [].concat(s.urls).every(function (u) { return !/^turns?:/.test(String(u)); }); }) : ICE_FULL;
     PEER_OPTS.config.iceServers = servers;
     RTCCore.CONFIG.iceServers = servers;
     RTCCore.CONFIG.iceTransportPolicy = m === 'relay' ? 'relay' : 'all';
-  }
-  function setRoute(m) {
-    if (!isHost) return;
-    if (openConns().length && !window.confirm(tr('m_route_confirm'))) { $('route-sel').value = routePref(); return; }
-    try { localStorage.setItem(ROUTE_KEY, m); } catch (e) {}
-    var id = roomId;
-    try { peer.destroy(); } catch (e) {}
-    peer = null;
-    startPeer(peerId(id), function () {});   // les amis se reconnectent d'eux-mêmes
   }
   function startPeer(id, onOpen) { ICE_READY.then(function () { startPeerNow(id, onOpen); }); }
   function startPeerNow(id, onOpen) {
@@ -4371,6 +4329,8 @@
   });
   $('fixed-val').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btn-create').click(); });
   $('fixed-new').addEventListener('click', function () { var c = genCode(); if ($('fixed-code').checked) saveCode(c); $('fixed-val').value = c; });
+  $('copy-id').addEventListener('click', function () { copyText(fmtId(myDev) || $('dev-id').textContent, this); });
+  $('copy-code').addEventListener('click', function () { copyText(cleanCode($('fixed-val').value), this); });
   $('code').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btn-join').click(); });
   $('room-id').addEventListener('input', function (e) { e.target.value = fmtId(cleanId(e.target.value)); });
   $('room-id').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('code').focus(); });
@@ -4446,11 +4406,13 @@
       try { video.removeAttribute('src'); video.load(); } catch (e) {}
       document.body.classList.add('leaving'); $('leave-screen').hidden = false;
     }
-    setTimeout(function () { location.replace(location.pathname + location.search); }, notify ? 1100 : 0);
+    setTimeout(function () { location.replace(leaveTo || (location.pathname + location.search)); }, notify ? 1100 : 0);
   }
-  // Quitter : demande d'abord confirmation
-  $('btn-leave').addEventListener('click', function () { $('lconf').hidden = false; });
-  $('lconf-no').addEventListener('click', function () { $('lconf').hidden = true; });
+  // Quitter : demande d'abord confirmation ; le logo ramène à l'accueil avec la même confirmation
+  var leaveTo = null;
+  $('btn-leave').addEventListener('click', function () { leaveTo = null; $('lconf').hidden = false; });
+  $('room-logo').addEventListener('click', function (e) { e.preventDefault(); leaveTo = 'index.html'; $('lconf').hidden = false; });
+  $('lconf-no').addEventListener('click', function () { $('lconf').hidden = true; leaveTo = null; });
   $('lconf-yes').addEventListener('click', function () { $('lconf').hidden = true; closeRoom('', true); });
   // le salon reste ouvert même si l'ami part : il ne se ferme que par « Quitter » ou si l'hôte le ferme
 
@@ -4553,9 +4515,6 @@
     var c = (cls === 'me') ? myColor() : (validColor(color) || nameColor(name));
     w.dataset.nc = c;
     w.style.color = c;
-  }
-  function paintAllWho() {
-    msgsBox.querySelectorAll('.who').forEach(function (w) { w.style.color = w.dataset.nc || ''; });
   }
   // couleur de mon pseudo : nouvelle sur cet appareil, tirée au sort la première fois
   if (!validColor(chatCfg.color) || USER_COLORS.indexOf(chatCfg.color) < 0) {
@@ -4722,6 +4681,10 @@
     sendBtn.classList.add(abs ? 'pressed-abs' : 'pressed');
     clearTimeout(flashSend.t);
     flashSend.t = setTimeout(function () { sendBtn.classList.remove('pressed', 'pressed-abs'); }, 160);
+    // envoi animé (avion qui s'envole) et légère vibration sur mobile
+    sendBtn.classList.remove('fly'); void sendBtn.offsetWidth; sendBtn.classList.add('fly');
+    clearTimeout(flashSend.f); flashSend.f = setTimeout(function () { sendBtn.classList.remove('fly'); }, 700);
+    if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) {} }
   }
   function sendComposed() {
     var text = msgIn.value.trim();
@@ -5603,18 +5566,6 @@
       var b = document.createElement('span'); b.textContent = r[1];
       d.appendChild(a); d.appendChild(b); box.appendChild(d);
     });
-  }
-  function openProfile() {
-    if (!acctUser) return;
-    var secs = $('authpage').querySelectorAll('.ap-wrap > section');
-    for (var i = 0; i < secs.length; i++) secs[i].hidden = secs[i].id !== 'au-profile';
-    $('authpage').hidden = false; $('authpage').scrollTop = 0;
-    $('acct-menu').hidden = true;
-    // « Mon profil » est une vraie page : le retour du navigateur la ferme et revient à l'accueil
-    try { if (!authPushed) { window.history.pushState({ a2gAuth: 1 }, ''); authPushed = true; } } catch (e) {}
-    profPending = null; $('prof-name').value = acctUser.name || ''; $('prof-msg').textContent = '';
-    $('prof-img').src = acctUser.avatar || '';
-    fillProfInfo(); $('prof-reset-msg').textContent = '';
   }
   $('acct-profile').addEventListener('click', function () { location.href = 'profile.html'; });   // « Mon profil » est une page à part
   $('au-prof-back').addEventListener('click', function () { closeAuth(); });

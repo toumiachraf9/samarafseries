@@ -42,8 +42,8 @@
     --line: #342f44;
     --fg: #efecf6;
     --muted: #9a94ad;
-    --accent: #ffb347;
-    --accent-ink: #2a1a00;
+    --accent: #8ab4ff;
+    --accent-ink: #0b1020;
     --peer: #5fd3c4;
     --danger: #ff7a7a;
     --f-display: "Unbounded", "Trebuchet MS", sans-serif;
@@ -554,7 +554,7 @@
   .gi-btns .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
   @keyframes giPop { from { transform: scale(.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
   @keyframes giBob { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-10px) rotate(6deg); } }
-  @keyframes giGlow { from { box-shadow: 0 0 0 0 rgba(255, 179, 71, .0), 0 30px 60px rgba(0, 0, 0, .6); } to { box-shadow: 0 0 0 10px rgba(255, 179, 71, .18), 0 30px 60px rgba(0, 0, 0, .6); } }
+  @keyframes giGlow { from { box-shadow: 0 0 0 0 rgba(138, 180, 255, .0), 0 30px 60px rgba(0, 0, 0, .6); } to { box-shadow: 0 0 0 10px rgba(138, 180, 255, .18), 0 30px 60px rgba(0, 0, 0, .6); } }
   .gmusic-hide { position: fixed; width: 1px; height: 1px; opacity: 0; pointer-events: none; right: 0; bottom: 0; }
   .gbox .qwrap { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .gbox .qwho { font-size: 12px; color: var(--muted); padding-inline: 4px; word-break: break-word; }
@@ -611,7 +611,7 @@
   .gbox .qwait { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; color: var(--muted); font-size: 14px; }
   .gbox .qdots { letter-spacing: 2px; font-size: 10px; color: var(--accent); animation: qBlink 1.2s ease-in-out infinite; }
   @keyframes qBlink { 50% { opacity: .25; } }
-  .gbox .qtimer { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 14px auto 0; width: max-content; padding: 6px 18px; border-radius: 999px; background: rgba(255, 179, 71, .16); border: 1px solid var(--accent); font-size: 20px; animation: qPop .4s cubic-bezier(.3, 1.6, .5, 1) both; }
+  .gbox .qtimer { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 14px auto 0; width: max-content; padding: 6px 18px; border-radius: 999px; background: rgba(138, 180, 255, .16); border: 1px solid var(--accent); font-size: 20px; animation: qPop .4s cubic-bezier(.3, 1.6, .5, 1) both; }
   .gbox .qtimer.low { background: rgba(226, 68, 92, .2); border-color: #e2445c; color: #ff8a9b; animation: qPulse .8s ease-in-out infinite; }
   @keyframes qPulse { 50% { transform: scale(1.08); } }
   .gbox .qchips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 10px; min-height: 30px; }
@@ -916,6 +916,9 @@
   #multi-wrap .mzv { min-width: 40px; text-align: right; font-variant-numeric: tabular-nums; color: #fff; }
   #multi-wrap #m-time { min-width: 86px; font-variant-numeric: tabular-nums; }
   .pf-grid .mico, .btn .mico { width: 18px; height: 18px; margin-inline-end: 6px; }
+  /* finitions : cartes et titres plus compacts */
+  .ap-card { padding: 16px; gap: 12px; }
+  .ap-title h1 { font-size: clamp(16px, 4.2vw, 20px); }
 </style>
 </head>
 <body>
