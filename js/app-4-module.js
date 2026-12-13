@@ -2,9 +2,9 @@
 (async function () {
   try {
     var base = 'https://www.gstatic.com/firebasejs/11.0.2/';
-    var A = await import(base + 'firebase-app.js');
-    var U = await import(base + 'firebase-auth.js');
-    var F = await import(base + 'firebase-firestore.js');
+    // les trois modules sont téléchargés en parallèle (avant : l'un après l'autre)
+    var mods = await Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js')]);
+    var A = mods[0], U = mods[1], F = mods[2];
     var app = A.initializeApp({
       apiKey: "AIzaSyBMLpHz3JBPI1_RFYXcl4PdHhE10FB_v8Q",
       authDomain: "anything2gether-9be31.firebaseapp.com",
@@ -16,7 +16,7 @@
     var auth = U.getAuth(app);
     auth.languageCode = 'fr';
     var db = F.getFirestore(app);
-    var prof = null;
+    var prof = null, profUid = null;
     function fallbackName(u) { return u.displayName || (u.email || '').split('@')[0]; }
     function build(u, p) {
       if (!u) return null;
@@ -28,7 +28,14 @@
     async function loadProf(u) {
       try { var s = await F.getDoc(F.doc(db, 'profiles', u.uid)); return s.exists() ? s.data() : null; } catch (e) { return null; }
     }
-    async function pub(u) { prof = u ? await loadProf(u) : null; emit(build(u, prof)); }
+    // 1) affichage immédiat avec ce que donne l'authentification (nom, e-mail, photo Google), marqué profLoaded:false
+    // 2) puis le profil Firestore (pseudo, photo choisie) est lu et l'interface est mise à jour
+    async function pub(u) {
+      if (!u) { prof = null; profUid = null; emit(null); return; }
+      var known = profUid === u.uid;
+      var first = build(u, known ? prof : null); first.profLoaded = known; emit(first);
+      if (!known) { prof = await loadProf(u); profUid = u.uid; emit(build(u, prof)); }
+    }
     U.onAuthStateChanged(auth, function (u) { pub(u); });
     U.getRedirectResult(auth).catch(function () {});
     window.a2gAuth = {
@@ -59,6 +66,8 @@
         prof = data; emit(build(u, prof));
       }
     };
+
+    window.dispatchEvent(new Event('a2g-auth-ready'));
 
     // YouTube (lecture seule) : abonnements -> vidéos de moins de 60 s (Shorts)
     var ytToken = null, ytExp = 0;
@@ -98,5 +107,8 @@
       out.sort(function (a, b) { return a.pub < b.pub ? 1 : -1; });
       return out.slice(0, 200);
     };
-  } catch (e) { console.error('[comptes]', e); }
+  } catch (e) {
+    console.error('[comptes]', e);
+    if (!window.a2gAuth) { window.__a2gAuthFailed = true; window.dispatchEvent(new Event('a2g-auth-failed')); }
+  }
 })();

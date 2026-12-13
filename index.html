@@ -1,34 +1,40 @@
 <!doctype html>
-<html lang="fr" dir="ltr">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'none'">
-<title>anything2gether : présentation</title>
+<title>anything2gether: overview</title>
 <link rel="icon" type="image/png" sizes="64x64" href="assets/icon-01-5e150412.png">
 <link rel="apple-touch-icon" sizes="192x192" href="assets/icon-02-02f68231.png">
 <link rel="preload" as="image" href="assets/icon-02-02f68231.png">
-<script>
-  /* page d'accueil affichée une seule fois : après la première lecture (clic sur « Watch! »), les visites suivantes vont directement à l'application */
-  (function () {
-    var seen = false;
-    try { seen = localStorage.getItem('a2g-landing-seen') === '1'; } catch (e) {}
-    if (seen && !/[?&]intro=1/.test(location.search)) { location.replace('app.html'); return; }   // ?intro=1 : le logo ramène toujours à la première page
-    document.addEventListener('click', function (e) {
-      if (e.target.closest && e.target.closest('a[href="app.html"]')) {
-        try { localStorage.setItem('a2g-landing-seen', '1'); } catch (err) {}
-      }
-    });
-  })();
-  </script>
+<script src="js/landing-once.js"></script>
   <script src="js/presentation.js" defer></script>
-<meta name="description" content="Regarde des vidéos à deux, en même temps, même à distance. Gratuit, sans inscription obligatoire.">
-<link rel="canonical" href="https://toumiachraf9.github.io/samarafseries/presentation.html">
+<meta name="description" content="Watch videos together, in sync, even from a distance. Free, no account required.">
+<link rel="canonical" href="https://toumiachraf9.github.io/samarafseries/">
+<meta name="theme-color" content="#12111a">
+<link rel="manifest" href="manifest.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="anything2gether">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta property="og:locale:alternate" content="ar_AR">
+<meta property="og:title" content="anything2gether: watch videos together">
+<meta property="og:description" content="Watch videos together, in sync, even from a distance. Free, no account required.">
+<meta property="og:url" content="https://toumiachraf9.github.io/samarafseries/">
+<meta property="og:image" content="https://toumiachraf9.github.io/samarafseries/assets/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@anything2gether">
+<meta name="twitter:title" content="anything2gether: watch videos together">
+<meta name="twitter:description" content="Watch videos together, in sync, even from a distance. Free, no account required.">
+<meta name="twitter:image" content="https://toumiachraf9.github.io/samarafseries/assets/og-image.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-  :root { --bg: #12111a; --panel: rgba(18, 16, 32, .78); --line: rgba(255,255,255,.09); --fg: #efecf6; --muted: #9a94ad; --accent: #8ab4ff; --accent2: #b58cff; --f-display: 'Unbounded', system-ui, sans-serif; --f-body: 'Manrope', system-ui, sans-serif; }
+  :root { --bg: #12111a; --panel: rgba(18, 16, 32, .78); --line: rgba(255,255,255,.09); --fg: #efecf6; --muted: #aaa4be; --accent: #8ab4ff; --accent2: #b58cff; --f-display: 'Unbounded', system-ui, sans-serif; --f-body: 'Manrope', system-ui, sans-serif; }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; scroll-padding-top: 76px; background: #2a1f63; }   /* fond derrière la page (élastique en bas sur mobile) : plus de blanc */
   body { margin: 0; font-family: var(--f-body); color: var(--fg); background: var(--bg-grad, linear-gradient(160deg, #05060f, #10204a, #3a2a7a)); min-height: 100vh; min-height: 100dvh; overflow-x: hidden; }   /* plus de background-attachment: fixed (mal géré sur mobile) */
@@ -204,7 +210,8 @@
   /* ---------- appel final et pied de page ---------- */
   .final { text-align: center; margin: 80px 0 20px; padding: 48px 24px; border: 1px solid var(--line); border-radius: 28px; background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 16%, transparent), color-mix(in srgb, var(--accent2) 14%, transparent)), var(--panel); }
   .final h2 { margin-top: 0; }
-  footer { text-align: center; color: var(--muted); font-size: 13px; padding: 28px 0 44px; margin-top: 40px; border-top: 1px solid var(--line); }
+  footer a { color: var(--accent); text-decoration: none; } footer a:hover { text-decoration: underline; }
+  footer { text-align: center; line-height: 1.9; color: var(--muted); font-size: 13px; padding: 28px 0 44px; margin-top: 40px; border-top: 1px solid var(--line); }
 
   /* apparition douce au défilement (seulement si le script est actif) */
   .js .rv { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s ease; }
@@ -227,6 +234,7 @@
     .step { padding-inline-start: 64px; }
   }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } .js .rv { opacity: 1; transform: none; } }
+picture { display: contents; }
 .shot img, .laptop img, .phone img { display:block; width:100%; height:auto; border-radius:12px; }
   .phone img { border-radius:0; }
 </style>
@@ -262,9 +270,9 @@
   <div class="wrap">
     <a class="logo" href="index.html"><img class="logo-img" src="assets/icon-02-02f68231.png" alt="" width="30" height="30"><span class="logo-t">anything<b>2</b>gether</span></a>
     <nav class="nav" aria-label="Navigation">
-      <a href="#fonctions" data-t="nav1">Fonctions</a>
-      <a href="#apercu" data-t="nav2">Aperçu</a>
-      <a href="#faq" data-t="nav3">Questions</a>
+      <a href="#fonctions" data-t="nav1">Features</a>
+      <a href="#apercu" data-t="nav2">Preview</a>
+      <a href="#faq" data-t="nav3">FAQ</a>
     </nav>
     <div class="hdr-tools"><select id="lang-sel" class="lsel" aria-label="Language"><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option></select><a class="acc" href="app.html" aria-label="Compte" title="Compte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></a></div>
   </div>
@@ -275,133 +283,133 @@
   <!-- ===== Héros ===== -->
   <section class="hero">
     <div>
-      <h1><span data-t="h1a">Une vidéo, deux écrans.</span></h1>
-      <p class="lead" data-t="hp">anything2gether synchronise la vidéo entre vous deux, avec un chat, des jeux et une file d'attente. Rien à installer, gratuit, et sans inscription obligatoire.</p>
+      <h1><span data-t="h1a">One video, two screens.</span></h1>
+      <p class="lead" data-t="hp">anything2gether keeps the video in sync between you, with chat, games and a queue. Nothing to install, free, no sign-up required.</p>
       <div class="cta">
         <a class="watch" href="app.html"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span data-t="watch">Watch!</span></a>
-        <a class="ghost" href="#fonctions"><span data-t="see">Voir les fonctions</span></a>
+        <a class="ghost" href="#fonctions"><span data-t="see">See features</span></a>
       </div>
       <ul class="badges">
-        <li><svg class="i"><use href="#i-check"/></svg><span data-t="bd1">Gratuit</span></li>
-        <li><svg class="i"><use href="#i-check"/></svg><span data-t="bd2">Rien à installer</span></li>
-        <li><svg class="i"><use href="#i-check"/></svg><span data-t="bd3">Sans inscription obligatoire</span></li>
+        <li><svg class="i"><use href="#i-check"/></svg><span data-t="bd1">Free</span></li>
+        <li><svg class="i"><use href="#i-check"/></svg><span data-t="bd2">Nothing to install</span></li>
+        <li><svg class="i"><use href="#i-check"/></svg><span data-t="bd3">No account required</span></li>
       </ul>
     </div>
 
     <div class="stagebox float" aria-hidden="true">
       <div class="laptop"><div class="bar"><i></i><i></i><i></i><span>anything2gether</span></div>
-        <img src="assets/shot-player.jpg" alt="Salle anything2gether : lecteur synchronisé et chat" width="1280" height="800" loading="lazy" decoding="async">
+        <picture><source type="image/webp" srcset="assets/shot-player.webp"><img src="assets/shot-player.jpg" alt="Salle anything2gether : lecteur synchronisé et chat" width="1280" height="800" fetchpriority="high" decoding="async"></picture>
       </div>
       <div class="phone">
         <div class="notch"></div>
-        <img src="assets/shot-mobile.jpg" alt="Salle anything2gether sur téléphone" width="390" height="844" loading="lazy" decoding="async">
+        <picture><source type="image/webp" srcset="assets/shot-mobile.webp"><img src="assets/shot-mobile.jpg" alt="Salle anything2gether sur téléphone" width="390" height="844" decoding="async"></picture>
       </div>
     </div>
   </section>
 
   <div class="plat rv">
-    <small data-t="platl">Lis depuis</small>
-    <span class="pill">YouTube</span><span class="pill">Dailymotion</span><span class="pill">Twitch</span><span class="pill">Kick</span><span class="pill">Facebook</span><span class="pill" data-t="platf">Tes fichiers</span>
+    <small data-t="platl">Watch from</small>
+    <span class="pill">YouTube</span><span class="pill">Dailymotion</span><span class="pill">Twitch</span><span class="pill">Kick</span><span class="pill">Facebook</span><span class="pill" data-t="platf">Your own files</span>
   </div>
 
   <!-- ===== Aperçu : sections avec illustrations ===== -->
-  <h2 id="apercu" data-t="ph">Une salle pensée pour être à deux</h2>
-  <p class="sub" data-t="ps">Voilà ce que tu retrouves une fois dans la salle.</p>
+  <h2 id="apercu" data-t="ph">A room made for two</h2>
+  <p class="sub" data-t="ps">Here is what you get once you&#x27;re inside the room.</p>
 
   <section class="row rv">
     <div class="txt">
-      <div class="tag"><svg class="i"><use href="#i-sync"/></svg><span data-t="sh1k">Synchronisation</span></div>
-      <h3 data-t="sh1t">Une seule lecture, deux écrans</h3>
-      <p data-t="sh1d">Lecture, pause et avance suivent l'hôte en temps réel. Les boutons de la salle apparaissent avec la barre du lecteur, au même moment, pour ne pas gêner l'image.</p>
-      <ul class="checks"><li data-t="sh1a">Lecture, pause et position synchronisées</li><li data-t="sh1b">Mode cinéma et plein écran, avec rotation sur téléphone</li><li data-t="sh1c">Pensé pour le téléphone comme pour l'ordinateur</li></ul>
+      <div class="tag"><svg class="i"><use href="#i-sync"/></svg><span data-t="sh1k">Sync</span></div>
+      <h3 data-t="sh1t">One playback, two screens</h3>
+      <p data-t="sh1d">Play, pause and seek follow the host in real time. The room buttons appear together with the player bar, at the same moment, so they stay out of the way of the picture.</p>
+      <ul class="checks"><li data-t="sh1a">Play, pause and position in sync</li><li data-t="sh1b">Cinema mode and full screen, with rotation on phones</li><li data-t="sh1c">Built for phones as much as for computers</li></ul>
     </div>
-    <div class="shot" aria-hidden="true"><img src="assets/shot-player.jpg" alt="Lecteur synchronisé entre deux appareils" width="1280" height="800" loading="lazy" decoding="async"></div>
+    <div class="shot" aria-hidden="true"><picture><source type="image/webp" srcset="assets/shot-player.webp"><img src="assets/shot-player.jpg" alt="Lecteur synchronisé entre deux appareils" width="1280" height="800" loading="lazy" decoding="async"></picture></div>
   </section>
 
   <section class="row rev rv">
     <div class="txt">
       <div class="tag"><svg class="i"><use href="#i-chat"/></svg><span data-t="sh2k">Chat</span></div>
-      <h3 data-t="sh2t">Discutez pendant le film</h3>
-      <p data-t="sh2d">Un chat à côté de la vidéo, avec émojis et photos. Réagissez à chaque scène sans quitter l'écran.</p>
-      <ul class="checks"><li data-t="sh2a">Messages, émojis et photos</li><li data-t="sh2b">Notifications dans la salle</li><li data-t="sh2c">Le chat se masque quand tu veux tout voir</li></ul>
+      <h3 data-t="sh2t">Talk while you watch</h3>
+      <p data-t="sh2d">A chat next to the video, with emojis and photos. React to every scene without leaving the screen.</p>
+      <ul class="checks"><li data-t="sh2a">Messages, emojis and photos</li><li data-t="sh2b">Notifications in the room</li><li data-t="sh2c">Hide the chat when you want to see everything</li></ul>
     </div>
-    <div class="shot" aria-hidden="true"><img src="assets/shot-chat.jpg" alt="Chat de la salle à côté de la vidéo" width="680" height="1600" loading="lazy" decoding="async"></div>
+    <div class="shot" aria-hidden="true"><picture><source type="image/webp" srcset="assets/shot-chat.webp"><img src="assets/shot-chat.jpg" alt="Chat de la salle à côté de la vidéo" width="680" height="1600" loading="lazy" decoding="async"></picture></div>
   </section>
 
   <section class="row rv">
     <div class="txt">
-      <div class="tag"><svg class="i"><use href="#i-list"/></svg><span data-t="sh3k">File d'attente</span></div>
-      <h3 data-t="sh3t">Prépare ta soirée</h3>
-      <p data-t="sh3d">Ajoutez des liens ou des fichiers à la file d'attente : les vidéos se lancent automatiquement, l'une après l'autre. Réordonnez-les d'un geste.</p>
-      <ul class="checks"><li data-t="sh3a">Lecture automatique de la suivante</li><li data-t="sh3b">Monter, descendre ou retirer une vidéo</li><li data-t="sh3c">Liens YouTube, Dailymotion, Twitch, Kick ou Facebook</li></ul>
+      <div class="tag"><svg class="i"><use href="#i-list"/></svg><span data-t="sh3k">Queue</span></div>
+      <h3 data-t="sh3t">Plan your evening</h3>
+      <p data-t="sh3d">Add links or files to the queue: videos start automatically, one after the other. Reorder them with a tap.</p>
+      <ul class="checks"><li data-t="sh3a">The next video plays automatically</li><li data-t="sh3b">Move a video up, down or remove it</li><li data-t="sh3c">YouTube, Dailymotion, Twitch, Kick or Facebook links</li></ul>
     </div>
-    <div class="shot" aria-hidden="true"><img src="assets/shot-queue.jpg" alt="File d'attente de la salle" width="1280" height="800" loading="lazy" decoding="async"></div>
+    <div class="shot" aria-hidden="true"><picture><source type="image/webp" srcset="assets/shot-queue.webp"><img src="assets/shot-queue.jpg" alt="File d'attente de la salle" width="1280" height="800" loading="lazy" decoding="async"></picture></div>
   </section>
 
   <section class="row rev rv">
     <div class="txt">
-      <div class="tag"><svg class="i"><use href="#i-pad"/></svg><span data-t="sh4k">Jeux</span></div>
-      <h3 data-t="sh4t">Des jeux pour patienter</h3>
-      <p data-t="sh4d">En attendant que la vidéo se charge, ou entre deux épisodes : lancez un jeu à deux sans quitter la salle.</p>
-      <ul class="checks"><li data-t="sh4a">Quiz, morpion, pierre-feuille-ciseaux</li><li data-t="sh4b">Mémoire et coloriage</li><li data-t="sh4c">Un chat dédié pendant la partie</li></ul>
+      <div class="tag"><svg class="i"><use href="#i-pad"/></svg><span data-t="sh4k">Games</span></div>
+      <h3 data-t="sh4t">Games while you wait</h3>
+      <p data-t="sh4d">While the video loads, or between two episodes: start a two-player game without leaving the room.</p>
+      <ul class="checks"><li data-t="sh4a">Quiz, tic-tac-toe, rock-paper-scissors</li><li data-t="sh4b">Memory and colouring</li><li data-t="sh4c">A dedicated chat during the game</li></ul>
     </div>
-    <div class="shot" aria-hidden="true"><img src="assets/shot-games.jpg" alt="Choix des jeux à deux" width="1080" height="950" loading="lazy" decoding="async"></div>
+    <div class="shot" aria-hidden="true"><picture><source type="image/webp" srcset="assets/shot-games.webp"><img src="assets/shot-games.jpg" alt="Choix des jeux à deux" width="1080" height="950" loading="lazy" decoding="async"></picture></div>
   </section>
 
   <section class="row rv">
     <div class="txt">
-      <div class="tag"><svg class="i"><use href="#i-palette"/></svg><span data-t="sh5k">Thèmes</span></div>
-      <h3 data-t="sh5t">Ta salle, ton style</h3>
-      <p data-t="sh5d">Choisis un thème prêt à l'emploi ou tes propres couleurs, puis le fond d'écran et son assombrissement. Le thème est partagé avec ton ami et enregistré sur ton compte.</p>
-      <ul class="checks"><li data-t="sh5a">Couleurs et angle du dégradé</li><li data-t="sh5b">Fond d'écran personnalisé</li><li data-t="sh5c">Thème partagé dans la salle</li></ul>
+      <div class="tag"><svg class="i"><use href="#i-palette"/></svg><span data-t="sh5k">Themes</span></div>
+      <h3 data-t="sh5t">Your room, your style</h3>
+      <p data-t="sh5d">Pick a ready-made theme or your own colours, then the wallpaper and how much it is darkened. The theme is shared with your friend and saved to your account.</p>
+      <ul class="checks"><li data-t="sh5a">Colours and gradient angle</li><li data-t="sh5b">Custom wallpaper</li><li data-t="sh5c">Theme shared in the room</li></ul>
     </div>
-    <div class="shot" aria-hidden="true"><img src="assets/shot-theme.jpg" alt="Panneau de thème de la salle" width="1280" height="800" loading="lazy" decoding="async"></div>
+    <div class="shot" aria-hidden="true"><picture><source type="image/webp" srcset="assets/shot-theme.webp"><img src="assets/shot-theme.jpg" alt="Panneau de thème de la salle" width="1280" height="800" loading="lazy" decoding="async"></picture></div>
   </section>
 
   <!-- ===== Toutes les fonctions ===== -->
-  <h2 id="fonctions" data-t="fh">Tout ce qu'il faut pour regarder à deux</h2>
-  <p class="sub" data-t="fs">Une salle, un code, et on lance la même vidéo au même moment.</p>
+  <h2 id="fonctions" data-t="fh">Everything you need to watch together</h2>
+  <p class="sub" data-t="fs">One room, one code, and you start the same video at the same moment.</p>
   <div class="grid rv">
-    <div class="card"><div class="ico"><svg class="i"><use href="#i-sync"/></svg></div><h3 data-t="f1t">Lecture synchronisée</h3><p data-t="f1d">Lecture, pause et position suivent l'hôte en temps réel sur les deux appareils.</p></div>
-    <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="24" height="24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div><h3 data-t="f2t">Plateformes de vidéo</h3><p data-t="f2d">YouTube, Dailymotion, Twitch, Kick et Facebook, avec le lien ou la vidéo choisie.</p></div>
-    <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="24" height="24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg></div><h3 data-t="f3t">Tes propres fichiers</h3><p data-t="f3d">Envoie ta vidéo directement à ton ami, de pair à pair, sans la mettre en ligne.</p></div>
-    <div class="card"><div class="ico"><svg class="i"><use href="#i-chat"/></svg></div><h3 data-t="f4t">Chat en direct</h3><p data-t="f4d">Messages, émojis et photos pendant la lecture, avec les notifications dans la salle.</p></div>
-    <div class="card"><div class="ico"><svg class="i"><use href="#i-pad"/></svg></div><h3 data-t="f5t">Jeux à deux</h3><p data-t="f5d">Quiz, morpion, pierre-feuille-ciseaux, mémoire et coloriage, pour patienter ensemble.</p></div>
-    <div class="card"><div class="ico"><svg class="i"><use href="#i-list"/></svg></div><h3 data-t="f6t">File d'attente</h3><p data-t="f6d">Prépare une playlist : les vidéos se lancent automatiquement, une après l'autre.</p></div>
-    <div class="card"><div class="ico"><svg class="i"><use href="#i-film"/></svg></div><h3 data-t="f7t">Mode cinéma</h3><p data-t="f7d">La vidéo prend tout l'écran, le plein écran et la rotation sur téléphone sont inclus.</p></div>
-    <div class="card"><div class="ico"><svg class="i"><use href="#i-palette"/></svg></div><h3 data-t="f8t">Thèmes personnalisables</h3><p data-t="f8d">Couleurs, fond d'écran et transparence : choisis l'apparence de ta salle.</p></div>
-    <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="24" height="24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></div><h3 data-t="f9t">Compte et profil</h3><p data-t="f9d">Connexion avec Google ou e-mail, photo de profil et thème enregistré sur ton compte.</p></div>
-    <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="24" height="24"><path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 11c0 5.5-7 10-7 10z"/></svg></div><h3 data-t="f10t">Streameurs récents</h3><p data-t="f10d">Tes chaînes Twitch récentes, avec leur photo et leur nom, à rouvrir en un clic.</p></div>
+    <div class="card"><div class="ico"><svg class="i"><use href="#i-sync"/></svg></div><h3 data-t="f1t">Synced playback</h3><p data-t="f1d">Play, pause and position follow the host in real time on both devices.</p></div>
+    <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="24" height="24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div><h3 data-t="f2t">Video platforms</h3><p data-t="f2d">YouTube, Dailymotion, Twitch, Kick and Facebook, with the link or video you choose.</p></div>
+    <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="24" height="24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg></div><h3 data-t="f3t">Your own files</h3><p data-t="f3d">Send your video straight to your friend, peer to peer, without uploading it anywhere.</p></div>
+    <div class="card"><div class="ico"><svg class="i"><use href="#i-chat"/></svg></div><h3 data-t="f4t">Live chat</h3><p data-t="f4d">Messages, emojis and photos during playback, with notifications in the room.</p></div>
+    <div class="card"><div class="ico"><svg class="i"><use href="#i-pad"/></svg></div><h3 data-t="f5t">Games for two</h3><p data-t="f5d">Quiz, tic-tac-toe, rock-paper-scissors, memory and colouring, to wait together.</p></div>
+    <div class="card"><div class="ico"><svg class="i"><use href="#i-list"/></svg></div><h3 data-t="f6t">Queue</h3><p data-t="f6d">Prepare a playlist: videos start automatically, one after another.</p></div>
+    <div class="card"><div class="ico"><svg class="i"><use href="#i-film"/></svg></div><h3 data-t="f7t">Cinema mode</h3><p data-t="f7d">The video takes the whole screen; full screen and phone rotation are included.</p></div>
+    <div class="card"><div class="ico"><svg class="i"><use href="#i-palette"/></svg></div><h3 data-t="f8t">Custom themes</h3><p data-t="f8d">Colours, background and transparency: choose how your room looks.</p></div>
+    <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="24" height="24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></div><h3 data-t="f9t">Account and profile</h3><p data-t="f9d">Sign in with Google or email, profile photo and a theme saved to your account.</p></div>
+    <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="24" height="24"><path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 11c0 5.5-7 10-7 10z"/></svg></div><h3 data-t="f10t">Recent streamers</h3><p data-t="f10d">Your recent Twitch channels, with their photo and name, reopened in one click.</p></div>
   </div>
 
   <!-- ===== Comment ça marche ===== -->
-  <h2 data-t="hh">Comment ça marche</h2>
-  <p class="sub" data-t="hs">Trois étapes, et c'est parti à deux.</p>
+  <h2 data-t="hh">How it works</h2>
+  <p class="sub" data-t="hs">Three steps and you&#x27;re together.</p>
   <div class="steps rv">
-    <div class="step"><h3 data-t="s1t">Crée une salle</h3><p data-t="s1d">Tu reçois un identifiant et un code. Garde le même code si tu veux le réutiliser.</p></div>
-    <div class="step"><h3 data-t="s2t">Invite ton ami</h3><p data-t="s2d">Envoie-lui l'identifiant et le code. Il rejoint la salle depuis son téléphone ou son ordinateur.</p></div>
-    <div class="step"><h3 data-t="s3t">Choisis la vidéo</h3><p data-t="s3d">Un lien, une vidéo de ton appareil ou un jeu : la lecture se synchronise pour vous deux.</p></div>
+    <div class="step"><h3 data-t="s1t">Create a room</h3><p data-t="s1d">You get an ID and a code. Keep the same code if you want to reuse it.</p></div>
+    <div class="step"><h3 data-t="s2t">Invite your friend</h3><p data-t="s2d">Send them the ID and the code. They join from their phone or computer.</p></div>
+    <div class="step"><h3 data-t="s3t">Choose the video</h3><p data-t="s3d">A link, a video from your device or a game: playback syncs for both of you.</p></div>
   </div>
 
   <!-- ===== Questions fréquentes ===== -->
-  <h2 id="faq" data-t="faqh">Questions fréquentes</h2>
-  <p class="sub" data-t="faqs">Les réponses rapides avant de lancer ta première salle.</p>
+  <h2 id="faq" data-t="faqh">Frequently asked questions</h2>
+  <p class="sub" data-t="faqs">Quick answers before you start your first room.</p>
   <div class="faq rv">
-    <details><summary data-t="q1">Faut-il créer un compte ?</summary><p data-t="a1">Non. Un compte est facultatif : il sert à enregistrer ton thème et ton profil.</p></details>
-    <details><summary data-t="q2">Est-ce gratuit ?</summary><p data-t="a2">Oui, le site est gratuit et il n'y a rien à installer : tout se passe dans le navigateur.</p></details>
-    <details><summary data-t="q3">Mes fichiers vidéo sont-ils envoyés sur un serveur ?</summary><p data-t="a3">Non. Le fichier passe directement entre vous deux, sans être stocké sur nos serveurs. Garde l'onglet ouvert pendant le transfert.</p></details>
-    <details><summary data-t="q4">Sur quels appareils ça marche ?</summary><p data-t="a4">Sur téléphone et sur ordinateur, directement dans le navigateur. Le partage d'écran fonctionne seulement sur ordinateur.</p></details>
-    <details><summary data-t="q5">Quelles vidéos puis-je regarder ?</summary><p data-t="a5">Un lien YouTube, Dailymotion, Twitch, Kick ou Facebook, ou un fichier vidéo de ton appareil.</p></details>
+    <details><summary data-t="q1">Do I need an account?</summary><p data-t="a1">No. An account is optional: it only saves your theme and your profile.</p></details>
+    <details><summary data-t="q2">Is it free?</summary><p data-t="a2">Yes, the site is free and there is nothing to install: everything runs in your browser.</p></details>
+    <details><summary data-t="q3">Are my video files uploaded to a server?</summary><p data-t="a3">No. The file goes directly between the two of you and is not stored on our servers. Keep the tab open during the transfer.</p></details>
+    <details><summary data-t="q4">Which devices does it work on?</summary><p data-t="a4">On phones and computers, right in the browser. Screen sharing only works on a computer.</p></details>
+    <details><summary data-t="q5">Which videos can I watch?</summary><p data-t="a5">A YouTube, Dailymotion, Twitch, Kick or Facebook link, or a video file from your device.</p></details>
   </div>
 
   <!-- ===== Appel final ===== -->
   <section class="final rv">
-    <h2 data-t="fin">Prêts à regarder ?</h2>
-    <p class="sub" data-t="fins">Ouvre la salle, invite ton ami, et lance la vidéo.</p>
+    <h2 data-t="fin">Ready to watch?</h2>
+    <p class="sub" data-t="fins">Open the room, invite your friend, and start the video.</p>
     <a class="watch" href="app.html"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span data-t="watch">Watch!</span></a>
   </section>
 
-  <footer>© 2026 anything2gether. All rights reserved.</footer>
+  <footer>© 2026 anything2gether. All rights reserved.<br><a href="https://x.com/anything2gether" target="_blank" rel="noopener noreferrer">X : @anything2gether</a> · <a href="mailto:contact@anything2gether.com">contact@anything2gether.com</a></footer>
 </main>
 </body>
 </html>

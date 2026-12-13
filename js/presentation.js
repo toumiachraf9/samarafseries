@@ -284,9 +284,9 @@
       a5: "رابط من يوتيوب أو Dailymotion أو Twitch أو Kick أو فيسبوك، أو ملف فيديو من جهازك.",
       foot: 'موقع مجاني', app: 'افتح التطبيق', title: 'anything2gether: تعريف' }
   };
-  var lang = 'fr';
+  var lang = 'en';
   try { lang = localStorage.getItem('a2g-pres-lang') || ''; } catch (e) {}
-  if (!T[lang]) { var nav = (navigator.language || 'fr').slice(0, 2); lang = T[nav] ? nav : 'fr'; }
+  if (!T[lang]) { var nav = (navigator.language || 'en').slice(0, 2).toLowerCase(); lang = T[nav] ? nav : 'en'; }
 
   function applyLang(l) {
     lang = l; var d = T[l];

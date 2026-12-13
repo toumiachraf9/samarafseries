@@ -1,7 +1,16 @@
-/* Service worker « lecture à la demande » : sert la vidéo en cours de réception par plages d'octets (HTTP 206).
-   Les octets viennent de la page (disque local ou hôte en P2P) ; ce fichier ne met rien en cache. */
+/* Service worker :
+   1) « lecture à la demande » : sert la vidéo en cours de réception par plages d'octets (HTTP 206) ; les octets viennent de la page.
+   2) cache de l'interface (pages, scripts, images du site) pour un démarrage rapide et un site qui s'ouvre même avec un réseau faible.
+      Pages HTML : réseau d'abord (toujours à jour), cache en secours. Autres fichiers du site : cache d'abord, mis à jour en arrière-plan.
+      Les vidéos, les requêtes partielles et tout ce qui vient d'un autre site ne sont jamais mis en cache.
+   Pour forcer un rechargement de tout le cache après une mise en ligne, changer CACHE ci-dessous. */
+var CACHE = 'a2g-shell-v1';
 self.addEventListener('install', function () { self.skipWaiting(); });
-self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
+self.addEventListener('activate', function (e) {
+  e.waitUntil(caches.keys().then(function (ks) {
+    return Promise.all(ks.filter(function (k) { return k.indexOf('a2g-shell-') === 0 && k !== CACHE; }).map(function (k) { return caches.delete(k); }));
+  }).then(function () { return self.clients.claim(); }));
+});
 
 function ask(client, sid, a, b) {
   return new Promise(function (resolve) {
@@ -34,10 +43,34 @@ async function serve(req, sid) {
   });
 }
 
+var STATIC_RE = /\.(?:js|css|png|jpg|jpeg|webp|svg|ico|woff2?|webmanifest)$/i;
+var NO_CACHE_RE = /(?:spotify-callback|sw-a2g)\./;
+
+function putCache(req, res) {
+  if (res && res.status === 200 && res.type === 'basic') { var c = res.clone(); caches.open(CACHE).then(function (ca) { ca.put(req, c); }).catch(function () {}); }
+  return res;
+}
+function networkFirst(req) {
+  return fetch(req).then(function (res) { return putCache(req, res); })
+    .catch(function () { return caches.match(req).then(function (r) { return r || caches.match('app.html'); }); });
+}
+function cacheFirst(req) {
+  return caches.match(req).then(function (hit) {
+    var net = fetch(req).then(function (res) { return putCache(req, res); }).catch(function () { return hit; });
+    return hit || net;
+  });
+}
+
 self.addEventListener('fetch', function (e) {
-  var u = new URL(e.request.url);
+  var req = e.request, u = new URL(req.url);
   var i = u.pathname.indexOf('/a2g-stream/');
-  if (i < 0) return;
-  var sid = u.pathname.slice(i + 12).replace(/\.mp4$/, '');
-  e.respondWith(serve(e.request, sid));
+  if (i >= 0) { e.respondWith(serve(req, u.pathname.slice(i + 12).replace(/\.mp4$/, ''))); return; }
+  if (req.method !== 'GET' || u.origin !== self.location.origin || req.headers.has('range')) return;
+  if (NO_CACHE_RE.test(u.pathname)) return;
+  if (req.mode === 'navigate' || /\.html$/i.test(u.pathname) || /\/$/.test(u.pathname)) e.respondWith(networkFirst(req));
+  else if (STATIC_RE.test(u.pathname)) {
+    // un script avec ?v=NN ne change jamais pour une même adresse (cache d'abord) ; sans numéro de version : réseau d'abord, pour ne jamais servir un vieux code
+    var versioned = /(?:^|&)v=/.test(u.search.slice(1)) || /\/assets\//.test(u.pathname);
+    e.respondWith(versioned ? cacheFirst(req) : networkFirst(req));
+  }
 });
