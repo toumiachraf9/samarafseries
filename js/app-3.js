@@ -2094,8 +2094,8 @@
   }
   function updateConnKind() {
     var el = $('conn-type'); if (!el) return;
-    var open = isHost ? openConns() : [];
-    if (!isHost || !open.length) { el.hidden = true; return; }
+    var open = openConns();
+    if (!open.length) { el.hidden = true; return; }   // tout le monde voit le type de liaison
     connKind(open[0], function (k) {
       if (!k) { el.hidden = true; return; }
       el.hidden = false;
@@ -2158,7 +2158,7 @@
     var el = $('bw'); if (!el) return;
     var list = (window.__a2gPCs || []).filter(function (pc) { return pc.connectionState !== 'closed' && pc.connectionState !== 'failed'; });
     window.__a2gPCs = list;
-    if (!isHost || !roomId || !list.length || bwBusy || !bwLast) { el.hidden = !isHost || !list.length || !roomId; return; }
+    if (!roomId || !list.length || bwBusy || !bwLast) { el.hidden = !list.length || !roomId; return; }   // tout le monde voit la liaison
     bwBusy = true;
     var now = Date.now();
     Promise.all(list.map(function (pc) {
@@ -2184,10 +2184,11 @@
   // hôte : envoi de la vidéo en cours, avec le pourcentage et une barre de progression
   function updSendProg() {
     var el = $('send-prog'); if (!el) return;
-    if (!isHost || !sendInfo || sendsActive <= 0) { el.hidden = true; el.style.background = ''; return; }
+    if (!sendInfo || sendsActive <= 0) { el.hidden = true; el.style.background = ''; return; }
     var p = Math.max(0, Math.min(100, sendInfo.pct));
     el.hidden = false;
-    el.textContent = tr('h_sending') + ' ' + p.toFixed(1) + ' %   ' + mbTxt(sendInfo.bytes) + ' / ' + mbTxt(sendInfo.size);
+    // hôte et ami : Mo envoyés, sans pourcentage ; la barre de fond garde l'avancement
+    el.textContent = tr('h_sending') + ' ' + mbTxt(sendInfo.bytes) + ' / ' + mbTxt(sendInfo.size);
     el.style.background = 'linear-gradient(to right, rgba(95, 211, 196, .35) ' + p + '%, transparent ' + p + '%)';
   }
   setInterval(updSendProg, 300);
