@@ -2093,7 +2093,10 @@
       if (!pair) all.forEach(function (s) { if (s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded') pair = s; });
       var local = pair && byId[pair.localCandidateId];
       if (!local) return cb(null);
-      cb(local.candidateType === 'relay' ? 'relay' : 'p2p');
+      // la liaison passe par le relais si l'un ou l'autre bout est un relais (sinon chacun voit un résultat différent)
+      var remote = pair && byId[pair.remoteCandidateId];
+      var viaRelay = local.candidateType === 'relay' || (remote && remote.candidateType === 'relay');
+      cb(viaRelay ? 'relay' : 'p2p');
     }, function () { cb(null); });
   }
   function updateConnKind() {
