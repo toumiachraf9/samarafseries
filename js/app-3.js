@@ -2394,8 +2394,10 @@
         if (isHost) { hadGuest = true; emptySince = 0; }
         if (isHost) { c.q = QUALS[d.q] ? d.q : DEF_Q; renderQ(); }
         // même personne qui revient (actualisation, reconnexion) : l'ancienne connexion est retirée, elle n'est pas comptée en double
-        if (isHost && d.cid) conns.slice().forEach(function (o) {
-          if (o !== c && o.cid === d.cid) { o.replaced = true; try { o.send({ t: 'replaced' }); } catch (e) {} dropConn(o, true); }
+        // même appareil/navigateur (gid) ou même onglet (cid) : une seule place dans le salon, pas de doublon
+        var gidIn = String(d.gid || '').slice(0, 40);
+        if (isHost && (d.cid || gidIn)) conns.slice().forEach(function (o) {
+          if (o !== c && ((d.cid && o.cid === d.cid) || (gidIn && o.gid === gidIn))) { o.replaced = true; try { o.send({ t: 'replaced' }); } catch (e) {} dropConn(o, true); }
         });
         updateStatus();
         welcome(c, d);
@@ -2501,12 +2503,13 @@
       case 'quality': if (isHost && c && c !== peer) { c.q = QUALS[d.q] ? d.q : DEF_Q; renderQ(); }
         if (localFile && d.pid && peer && d.pid !== peer.id) serveQuality(d.pid, QUALS[d.q] ? d.q : DEF_Q, +d.at || 0); break;
       case 'rtc':
-        if (isHost) { if (rtcBroadcaster) rtcBroadcaster.onMessage(c.peer, d.m).catch(function (err) { console.error('[diffusion]', err); }); }
+        // celui qui envoie la vidéo en direct (hôte ou ami) a un diffuseur ; les autres reçoivent. Le rôle suit la vidéo, pas le statut d'hôte.
+        if (rtcBroadcaster) rtcBroadcaster.onMessage(c.peer, d.m).catch(function (err) { console.error('[diffusion]', err); });
         else rtcViewerEnsure().onMessage(c.peer, d.m).catch(function (err) { console.error('[réception]', err); });
         break;
       case 'mode': roomMode = d.m === 'file' ? 'file' : 'stream'; renderQ(); break;
       case 'needfile':
-        if (isHost && localFile && roomMode === 'file') {
+        if (localFile && roomMode === 'file') {   // celui qui a la vidéo l'envoie, hôte ou ami
           var sc = sendConn[c.peer];
           if (sc && !sc.dead && sc.xid === xferId && Date.now() - (sc.actAt || 0) < 10000) break;     // envoi déjà en cours : pas de doublon
           var nf = (d.key === fileKeyOf(localFile)) ? (+d.from || 0) : 0;
@@ -3682,7 +3685,7 @@
     spotify: 'https://open.spotify.com/track/...',
     youtube_audio: 'https://www.youtube.com/watch?v=...'
   };
-  function showPfPick() { selPf = ''; $('pf-pick').hidden = false; $('pf-link').hidden = true; $('yt-err').textContent = ''; }
+  function showPfPick() { selPf = ''; $('pf-pick').hidden = false; $('pf-link').hidden = true; $('yt-err').textContent = ''; twRender(); }
   function openYtPanel() {
     showPfPick();
     $('yt-stop').hidden = !(yt.active || embedSrc);
@@ -3700,6 +3703,7 @@
       $('yt-url').value = '';
       $('yt-err').textContent = '';
       $('pf-pick').hidden = true; $('pf-link').hidden = false;
+      twRender();
       $('yt-url').focus();
     });
   });
@@ -3712,7 +3716,8 @@
   function twRender() {
     var box = $('tw-recent'), lbl = $('tw-recent-lbl'); if (!box) return;
     var list = twStored(); box.textContent = '';
-    box.hidden = !list.length; if (lbl) lbl.hidden = !list.length;
+    var showTw = selPf === 'twitch' && list.length > 0;   // seulement dans l'onglet Twitch
+    box.hidden = !showTw; if (lbl) lbl.hidden = !showTw;
     list.forEach(function (x) {
       var b = document.createElement('button'); b.type = 'button'; b.className = 'twchip';
       var im = document.createElement('img'); im.alt = ''; im.src = x.avatar || 'assets/icon-05-2d954c88.png';

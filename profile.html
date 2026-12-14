@@ -1012,7 +1012,7 @@
       <section class="pf-card">
         <h2 id="pf-h-prof">Profile</h2>
         <div class="pf-field"><label for="prof-name"><span id="pf-l-name">Nickname</span><small id="pf-count">0/20</small></label>
-          <input type="text" id="prof-name" maxlength="20" autocomplete="nickname" autocapitalize="words" disabled></div>
+          <input type="text" id="prof-name" name="pseudo-profil" maxlength="20" autocomplete="off" autocapitalize="words" data-form-type="other" data-lpignore="true" data-1p-ignore="true" disabled></div>
         <button class="pf-btn primary" id="prof-save" type="button" disabled>Save</button>
         <p class="pf-st" id="prof-msg" role="status" aria-live="polite"></p>
       </section>
@@ -1021,6 +1021,7 @@
         <h2 id="pf-h-theme">Theme</h2>
         <p class="pf-p" id="pf-theme-p"></p>
         <button class="pf-btn" id="prof-theme-save" type="button" disabled></button>
+        <button class="pf-btn" id="prof-theme-def" type="button" disabled></button>
         <p class="pf-st" id="prof-theme-msg" role="status" aria-live="polite"></p>
       </section>
 
@@ -1052,6 +1053,6 @@
   </div>
 </div>
 <script type="module" src="js/app-4-module.js?v=bde55a4e"></script>
-<script src="js/profile-page.js?v=b972efd6"></script>
+<script src="js/profile-page.js?v=51fad47c"></script>
 </body>
 </html>

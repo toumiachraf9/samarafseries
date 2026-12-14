@@ -308,6 +308,7 @@
   @media (max-width: 860px) { .fsbar .btn { padding: 5px 10px; font-size: 12px; } }
   @media (prefers-reduced-motion: reduce) { .fsmenu, .fsbar.hide .fsmenu, .fstab svg { transition-duration: .01s; } }
 
+  #btn-sync, #btn-games, #btn-yt { display: none !important; }   /* retirés de la barre : les fonctions restent accessibles depuis les autres menus */
   .filebar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px max(16px, env(safe-area-inset-left, 0px)); background: var(--panel); border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
   .filebar .fname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 140px; color: var(--fg); }
   .xfer { color: var(--accent); font-variant-numeric: tabular-nums; }
@@ -623,6 +624,17 @@
   .tsec label.lbl { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
   @media (min-width: 861px) { .tmodal { align-items: center; } .tsheet { border-radius: 16px; border-bottom: 1px solid var(--line); } }
   @media (max-width: 860px) { .tsheet .btn { min-height: 40px; } }
+  @media (max-width: 860px) {   /* fenêtre « Lecture depuis plateformes » : plus compacte sur téléphone */
+    #ytmodal .tsheet { max-height: 72dvh; }
+    #ytmodal .thead { padding: 8px 12px; }
+    #ytmodal .tbody { padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px)); gap: 10px; }
+    #ytmodal .tsec { gap: 6px; }
+    #ytmodal #yt-url { padding: 8px 10px; font-size: 14px; }
+    #ytmodal .tmsg { display: none; }
+    #ytmodal .trow .btn { min-height: 36px; padding-top: 0; padding-bottom: 0; }
+    #ytmodal #pf-name { font-size: 15px; }
+    #ytmodal .tsec label.lbl { font-size: 11px; }
+  }
 
   /* plein écran simulé tenu en portrait (le système n'a pas pivoté) : toute la salle pivote de 90° pour remplir l'écran.
      Activé par le script (classe « rot »), pas par une media query, pour ne pas basculer quand le clavier change la hauteur. */
@@ -1569,7 +1581,7 @@
         <div class="fixed-info" id="fixed-info">
           <label for="fixed-val" data-i18n="fixed_lbl">Your code (6 letters or digits, editable)</label>
           <div class="fixed-row">
-            <input type="text" id="fixed-val" class="code-input" maxlength="6" placeholder="MONCOD" autocomplete="off" autocapitalize="characters" spellcheck="false">
+            <input type="text" id="fixed-val" name="code-fixe" class="code-input" maxlength="6" placeholder="MONCOD" autocomplete="off" data-form-type="other" data-lpignore="true" data-1p-ignore="true" autocapitalize="characters" spellcheck="false">
             <button class="btn small" id="fixed-new" type="button" data-i18n="random">Random</button>
             
           </div>
@@ -1581,11 +1593,11 @@
         <h2 id="join-title" data-i18n="join_h">Join a room</h2>
         <div class="field" id="field-id">
           <label for="room-id" data-i18n="join_id_lbl">Room ID (9 digits)</label>
-          <input type="text" id="room-id" class="code-input" inputmode="numeric" maxlength="11" placeholder="123 456 789" autocomplete="off">
+          <input type="text" id="room-id" name="id-salle" class="code-input" inputmode="numeric" maxlength="11" placeholder="123 456 789" autocomplete="off" data-form-type="other" data-lpignore="true" data-1p-ignore="true">
         </div>
         <div class="field" id="field-code">
           <label for="code" data-i18n="join_code_lbl">Access code (6 characters)</label>
-          <input type="text" id="code" class="code-input" maxlength="6" placeholder="K7M2QX" autocomplete="off" spellcheck="false">
+          <input type="text" id="code" name="code-salle" class="code-input" maxlength="6" placeholder="K7M2QX" autocomplete="off" data-form-type="other" data-lpignore="true" data-1p-ignore="true" spellcheck="false">
         </div>
         <button class="btn primary" id="btn-join" type="button" data-i18n="join_btn">Join</button>
       </section>
@@ -1748,7 +1760,7 @@
           </div>
         </div>
       </div>
-      <button class="bar-toggle" id="bar-toggle" type="button" title="Afficher les commandes" hidden>▾</button>
+      <button class="bar-toggle" id="bar-toggle" type="button" title="Afficher les commandes" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button>
       <div class="filebar">
         <span class="fname" id="fname" data-i18n="r_nov">No video yet</span>
         <span class="xfer" id="xfer" hidden></span>
@@ -1862,7 +1874,7 @@
       <div class="ap-card">
         <div class="prof-av"><img id="prof-img" alt=""></div>
         <p class="prof-row"><label class="btn small" for="prof-file" data-i18n="h_change_photo">Change photo</label><input type="file" id="prof-file" accept="image/*" hidden></p>
-        <div class="field"><label for="prof-name" data-i18n="h_pseudo">Nickname</label><input type="text" id="prof-name" maxlength="20" autocomplete="nickname"></div>
+        <div class="field"><label for="prof-name" data-i18n="h_pseudo">Nickname</label><input type="text" id="prof-name" name="pseudo-profil" maxlength="20" autocomplete="off" data-form-type="other" data-lpignore="true" data-1p-ignore="true"></div>
         <div class="prof-theme"><p class="prof-h" data-i18n="prof_theme_h">Theme</p>
           <p class="prof-row"><button class="btn small" id="prof-theme-open" type="button" data-i18n="prof_theme_open">Choose a theme</button>&nbsp;<button class="btn small primary" id="prof-theme-save" type="button" data-i18n="prof_theme_save">Save my theme</button></p>
           <p class="prof-msg" id="prof-theme-msg"></p></div>
@@ -1997,7 +2009,7 @@
 <script src="js/quiz-banks.js?v=7c56017f"></script>
 <script src="js/games.js?v=9bc96e8f"></script>
 <script src="js/lang-boot.js"></script>
-<script src="js/app-3.js?v=c73a3927"></script>
+<script src="js/app-3.js?v=cb6f6cac"></script>
 <script type="module" src="js/app-4-module.js?v=bde55a4e"></script>
 </body>
 </html>
