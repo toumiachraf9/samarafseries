@@ -27,7 +27,7 @@
   var T = D[lang];
   document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   document.title = T.title + ' — anything2gether';
-  window.addEventListener('storage', function (e) { if (e.key === 'a2g-lang' && D[e.newValue]) location.reload(); });
+  window.addEventListener('storage', function (e) { if (e.key === 'a2g-lang' && D[e.newValue] && e.newValue !== lang) location.reload(); });
 
   var acct = null, pending = null, removePhoto = false, dirty = false, settled = false, loaded = false;
   var KEY = 'a2g-acct';

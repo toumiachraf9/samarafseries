@@ -321,7 +321,7 @@
   }
 
   var langSel = document.getElementById('lang-sel');
-  if (langSel) langSel.addEventListener('change', function () { applyLang(langSel.value); try { localStorage.setItem('a2g-lang', langSel.value); } catch (e) {} });
-  window.addEventListener('storage', function (e) { if (e.key === 'a2g-lang' && T[e.newValue]) applyLang(e.newValue); });
+  if (langSel) langSel.addEventListener('change', function () { try { localStorage.setItem('a2g-lang', langSel.value); } catch (e) {} location.reload(); });
+  window.addEventListener('storage', function (e) { if (e.key === 'a2g-lang' && T[e.newValue] && e.newValue !== lang) location.reload(); });
   applyLang(lang);
 })();

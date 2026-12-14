@@ -5202,12 +5202,11 @@
     });
     sel.addEventListener('change', function () {
       try { localStorage.setItem('a2g-lang', sel.value); } catch (e) {}
-      var c = sel.value; loadLang(c, function () { applyLang(c); });
+      location.reload();   // la page se recharge dans la nouvelle langue
     });
-    // la langue choisie sur une autre page ou un autre onglet s'applique ici aussi
+    // la langue changée dans un autre onglet : cet onglet se recharge aussi
     window.addEventListener('storage', function (e) {
-      if (e.key !== 'a2g-lang' || !LANG_NAMES[e.newValue]) return;
-      var c = e.newValue; loadLang(c, function () { applyLang(c); });
+      if (e.key === 'a2g-lang' && LANG_NAMES[e.newValue] && e.newValue !== curLang) location.reload();
     });
     var first = pickLang(); loadLang(first, function () { applyLang(first); });
   })();
