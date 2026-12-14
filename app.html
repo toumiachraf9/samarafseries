@@ -350,7 +350,8 @@
   /* bouton de qualité intégré à la barre du lecteur */
   .q-menu[hidden] { display: none !important; }
   .q-btn .q-cur { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }   /* texte lu par les lecteurs d'écran seulement ; l'icône engrenage est visible */
-  .q-pop { min-width: 0; width: max-content; max-height: 70vh; overflow-y: auto; }
+  .q-pop { min-width: 0; width: max-content; max-height: 70vh; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+  @media (max-width: 700px), (max-height: 520px) { .q-pop { font-size: 12px; padding: 4px; } .q-pop button { padding: 5px 9px; min-height: 30px; } .q-title { padding: 4px 9px 1px; } }
   .q-pop .q-list { padding: 2px 0; }
   .q-menu { position: relative; flex: none; }
   .q-pop { position: absolute; inset-inline-end: 0; bottom: calc(100% + 10px); z-index: 6; max-width: 78vw; padding: 6px; border-radius: 10px; background: rgba(20, 19, 30, .96); border: 1px solid rgba(255, 255, 255, .12); box-shadow: 0 8px 28px rgba(0, 0, 0, .5); color: #fff; font-size: 12px; }
@@ -419,6 +420,12 @@
   .msg.sys .rm-info { margin-top: 6px; font-style: normal; color: var(--fg); }
   .rm-info-row span { color: var(--muted); min-width: 38px; }
   .rm-info-row b { letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+  .rm-info-row.is-link { min-width: 0; }
+  .rm-info-row b.rm-link { letter-spacing: 0; font-weight: 500; font-size: .92em; min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: ltr; text-align: start; opacity: .92; }
+  .rm-info-row .copychip.is-link { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: ltr; }
+  .rm-info-row .pincp { flex: none; }
+  .rm-info-row:has(.pincp) > b { flex: 1 1 auto; min-width: 0; }
+  .rm-info-row:has(.pincp) > span { min-width: 42px; }
   .rm-p { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel-2); }
   .rm-av { position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font: 600 13px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
   .rm-av::after { content: ""; position: absolute; inset-inline-end: -1px; bottom: -1px; width: 11px; height: 11px; border-radius: 50%; background: #4ade80; border: 2px solid var(--panel-2); }
@@ -1123,7 +1130,7 @@
   /* sources dans la zone d'accueil de la salle : fichier + plateformes côte à côte */
   .srcgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 6px; max-width: 340px; margin: 14px auto 0; justify-items: center; }
   @media (max-width: 559px) { .srcgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 360px; } #drop-text { display: none; } .sico { width: 46px; height: 46px; font-size: 19px; } .srctile { font-size: 11px; } .drop { overflow-y: auto; } }
-  @media (min-width: 560px) { .srcgrid { grid-template-columns: repeat(6, 84px); max-width: none; gap: 12px 14px; } }
+  @media (min-width: 560px) { .drop-inner { max-width: 780px; } .srcgrid { display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; width: 100%; max-width: calc(var(--src-cols, 4) * 114px + (var(--src-cols, 4) - 1) * 12px); gap: 22px 12px; margin-top: 22px; } .srcgrid .srctile { width: 114px; max-width: none; gap: 9px; font-size: 13px; } .srcgrid .sico { width: 64px; height: 64px; border-radius: 17px; } .srcgrid .sico svg { width: 46%; height: 46%; } .srctile:hover .sico { transform: translateY(-3px); box-shadow: 0 8px 20px rgba(0,0,0,.45); } }
   .srctile { display: flex; flex-direction: column; align-items: center; gap: 5px; width: 100%; max-width: 96px; background: none; border: 0; color: inherit; cursor: pointer; font: inherit; font-size: 12px; padding: 0; }
   .srctile:active .sico { transform: scale(.94); }
   .sico { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; font-weight: 800; font-size: 22px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); transition: transform .15s ease; }
@@ -1245,6 +1252,9 @@
   .drop.fit .srctile { font-size: 11px; gap: 4px; max-width: none; }
   .drop.fit .slbl { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .drop.fit.nolbl .slbl { display: none; }
+  .drop.fit .sico { transition: width .18s ease, height .18s ease, border-radius .18s ease; }
+  .drop.settling .srcgrid, .drop.settling #drop-title { opacity: 0; }
+  .srcgrid, #drop-title { transition: opacity .18s ease; }
   .drop.fit.notitle #drop-title { display: none; }
   /* volet des commandes sur mobile : réglages compacts (2 colonnes), flèche facile à toucher */
   @media (max-width: 860px) {
@@ -1704,7 +1714,7 @@
             <button class="srctile" id="src-multi" type="button"><span class="sico" style="background:#2d2b52;color:#fff"><img src="assets/icon-09-dea6b4cb.png" alt=""></span><span class="slbl" data-i18n="multi_label">Multi-video</span></button>
             <button class="srctile" id="src-shorts" type="button"><span class="sico" style="background:#ff2d2d;color:#fff"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 9l4 2.5-4 2.5z" fill="currentColor"/></svg></span><span class="slbl" data-i18n="src_shorts">Shorts</span></button>
             <button class="srctile" id="src-games" type="button"><span class="sico" style="background:#12213a;padding:0;overflow:hidden"><img src="assets/games-icon.webp" alt="" style="width:100%;height:100%;object-fit:cover;display:block"></span><span class="slbl" data-i18n="src_games">Games</span></button>
-            <button class="srctile" id="btn-pick" type="button"><span class="sico" style="background:#4fd1c5;color:#12111a"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></span><span class="slbl" data-i18n="src_file">Video file</span></button></div>
+            <button class="srctile" id="btn-pick" type="button"><span class="sico" style="background:none;box-shadow:none"><img src="assets/icon-10.png" alt="" width="128" height="128"></span><span class="slbl" data-i18n="src_file">Video file</span></button></div>
           </div>
         </div>
 
@@ -1981,12 +1991,13 @@
 </div>
 <script src="js/app-1.js"></script>
 
-<script src="js/devpanel.js?v=ffd2de1f"></script>
+<script src="js/devpanel.js?v=92261c9c"></script>
 <script src="js/app-2.js?v=99b16a1c"></script>
 <script src="js/games-content.js?v=22e00d9c"></script>
 <script src="js/quiz-banks.js?v=7c56017f"></script>
 <script src="js/games.js?v=9bc96e8f"></script>
-<script src="js/app-3.js?v=0c896de8"></script>
+<script src="js/lang-boot.js"></script>
+<script src="js/app-3.js?v=6290ecc3"></script>
 <script type="module" src="js/app-4-module.js?v=2af6a11e"></script>
 </body>
 </html>

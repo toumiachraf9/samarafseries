@@ -28,7 +28,7 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="preconnect" href="https://www.youtube.com">
 <link rel="preconnect" href="https://i.ytimg.com">
-<title>Mon profil — anything2gether</title>
+<title>My profile — anything2gether</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;500;700&display=swap" rel="stylesheet">
@@ -921,107 +921,118 @@
   /* finitions : cartes et titres plus compacts */
   .ap-card { padding: 16px; gap: 12px; }
   .ap-title h1 { font-size: clamp(16px, 4.2vw, 20px); }
+  /* ===== Mon profil (page autonome) ===== */
+  .pf { max-width: 560px; margin: 0 auto; display: grid; gap: 14px; }
+  .pf-top { display: flex; align-items: center; gap: 12px; }
+  .pf-top h1 { margin: 0; font-family: var(--f-display); font-weight: 500; font-size: clamp(17px, 4.6vw, 21px); }
+  .pf-back { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel-2); color: var(--fg); text-decoration: none; flex: none; transition: transform .15s ease, border-color .15s ease; }
+  .pf-back:hover { border-color: var(--muted); }
+  .pf-back:active { transform: scale(.94); }
+  .pf-back svg { width: 18px; height: 18px; }
+  [dir="rtl"] .pf-back svg { transform: scaleX(-1); }
+  .pf-card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px; display: grid; gap: 14px; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  .pf-card h2 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .pf-hero { justify-items: center; text-align: center; padding: 26px 20px 22px; gap: 6px; background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 12%, var(--panel)), var(--panel)); }
+  .pf-av { position: relative; width: 112px; height: 112px; margin-bottom: 8px; }
+  .pf-av .pf-face { width: 100%; height: 100%; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: linear-gradient(145deg, #8ab4ff, #b07cff); color: #0b1020; font-family: var(--f-display); font-weight: 700; font-size: 44px; border: 3px solid var(--line); box-shadow: 0 8px 28px rgba(0, 0, 0, .35); }
+  .pf-av img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 3px solid var(--line); background: var(--bg); }
+  .pf-av img[hidden] { display: none; }
+  .pf-cam { position: absolute; inset-inline-end: -2px; bottom: 2px; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); border: 3px solid var(--bg); cursor: pointer; transition: transform .15s ease; }
+  .pf-cam:hover { transform: scale(1.08); }
+  .pf-cam svg { width: 17px; height: 17px; }
+  .pf-av input:focus-visible + .pf-cam, .pf-cam:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .pf-name { font-family: var(--f-display); font-weight: 500; font-size: 19px; word-break: break-word; }
+  .pf-mail { color: var(--muted); font-size: 14px; word-break: break-all; min-height: 21px; }
+  .pf-photo-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
+  .pf-link { background: none; border: 0; color: var(--peer); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; padding: 4px 6px; }
+  .pf-link:hover { text-decoration: underline; }
+  .pf-link[hidden] { display: none; }
+  .pf-field label { display: flex; justify-content: space-between; font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+  .pf-field label small { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .pf-field input { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 16px; color: var(--fg); font-family: inherit; }
+  .pf-field input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+  .pf-p { margin: 0; color: var(--muted); font-size: 14px; }
+  .pf-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--line); background: var(--panel-2); color: var(--fg); border-radius: 12px; padding: 12px 18px; font: inherit; font-weight: 700; font-size: 15px; cursor: pointer; transition: transform .12s ease, filter .15s ease, border-color .15s ease; }
+  .pf-btn:hover:not(:disabled) { border-color: var(--muted); }
+  .pf-btn:active:not(:disabled) { transform: scale(.98); }
+  .pf-btn:disabled { opacity: .55; cursor: not-allowed; }
+  .pf-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .pf-btn.primary:hover:not(:disabled) { filter: brightness(1.07); }
+  .pf-btn.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); background: transparent; }
+  .pf-btn.busy { pointer-events: none; }
+  .pf-btn.busy::after { content: ""; width: 15px; height: 15px; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; animation: pfspin .7s linear infinite; }
+  @keyframes pfspin { to { transform: rotate(360deg); } }
+  .pf-st { min-height: 20px; margin: 0; font-size: 14px; color: var(--muted); }
+  .pf-st:empty { display: none; }
+  .pf-st.ok { color: var(--peer); }
+  .pf-st.err { color: var(--danger); }
+  .pf-rows { display: grid; }
+  .pf-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .pf-row:last-child { border-bottom: 0; }
+  .pf-row span:first-child { color: var(--muted); flex: none; }
+  .pf-row span:last-child { text-align: end; word-break: break-word; }
+  .pf-sk { display: inline-block; height: 1em; width: 9em; border-radius: 6px; vertical-align: middle; background: linear-gradient(90deg, rgba(255,255,255,.06), rgba(255,255,255,.14), rgba(255,255,255,.06)); background-size: 200% 100%; animation: pfsk 1.2s linear infinite; }
+  @keyframes pfsk { to { background-position: -200% 0; } }
+  .pf-loading .pf-face, .pf-loading img { animation: pfsk 1.2s linear infinite; background-size: 200% 100%; }
+  .pf-err { text-align: center; justify-items: center; }
+  .pf-err[hidden], .pf-main[hidden] { display: none; }
+  .pf-main { display: grid; gap: 14px; }
+  @media (prefers-reduced-motion: reduce) { .pf-sk, .pf-loading .pf-face, .pf-btn.busy::after { animation: none; } }
 </style>
 </head>
 <body>
 <div class="authpage" id="authpage">
-  <div class="ap-wrap">
-    <section id="au-profile">
-      <nav class="ap-crumb"><a class="linkbtn" href="app.html">‹ Retour</a><span>/</span><span>Mon profil</span></nav>
-      <div class="ap-title"><h1>Mon profil</h1></div>
-      <div class="ap-card">
-        <div class="prof-av"><img id="prof-img" alt=""></div>
-        <p class="prof-row"><label class="btn small" for="prof-file">Changer la photo</label><input type="file" id="prof-file" accept="image/*" hidden></p>
-        <div class="field"><label for="prof-name">Pseudo</label><input type="text" id="prof-name" maxlength="20" autocomplete="nickname"></div>
-        <div class="prof-theme"><p class="prof-h" data-i18n="prof_theme_h">Thème</p>
-          <p class="prof-row"><button class="btn small primary" id="prof-theme-save" type="button" data-i18n="prof_theme_save">Enregistrer mon thème</button></p>
-          <p class="prof-msg" id="prof-theme-msg"></p></div>
-        <div class="prof-info" id="prof-info"></div>
-        <p class="prof-row"><button class="btn small" id="prof-reset" type="button">Changer le mot de passe</button></p>
-        <p class="prof-msg" id="prof-reset-msg"></p>
-        <p class="prof-row"><button class="btn primary" id="prof-save" type="button">Enregistrer</button></p>
-        <p class="prof-msg" id="prof-msg"></p>
-      </div>
+  <div class="pf" id="pf">
+    <header class="pf-top">
+      <a class="pf-back" href="app.html" id="pf-back" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></a>
+      <h1 id="pf-title">My profile</h1>
+    </header>
+
+    <section class="pf-card pf-err" id="pf-err" hidden>
+      <p class="pf-p" id="pf-err-t"></p>
+      <div class="pf-photo-actions"><button class="pf-btn primary" id="pf-retry" type="button"></button><a class="pf-btn" href="app.html" id="pf-err-home"></a></div>
     </section>
+
+    <div class="pf-main pf-loading" id="pf-main">
+      <section class="pf-card pf-hero" aria-live="polite">
+        <div class="pf-av">
+          <div class="pf-face" id="pf-face" aria-hidden="true"></div>
+          <img id="prof-img" alt="" hidden referrerpolicy="no-referrer" width="112" height="112">
+          <input type="file" id="prof-file" accept="image/*" hidden>
+          <label class="pf-cam" for="prof-file" id="pf-cam" title="Change photo" tabindex="0" role="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></label>
+        </div>
+        <div class="pf-name" id="pf-hname"><span class="pf-sk"></span></div>
+        <div class="pf-mail" id="pf-hmail"></div>
+        <div class="pf-photo-actions"><button class="pf-link" id="pf-rmphoto" type="button" hidden></button></div>
+      </section>
+
+      <section class="pf-card">
+        <h2 id="pf-h-prof">Profile</h2>
+        <div class="pf-field"><label for="prof-name"><span id="pf-l-name">Nickname</span><small id="pf-count">0/20</small></label>
+          <input type="text" id="prof-name" maxlength="20" autocomplete="nickname" autocapitalize="words" disabled></div>
+        <button class="pf-btn primary" id="prof-save" type="button" disabled>Save</button>
+        <p class="pf-st" id="prof-msg" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="pf-card prof-theme">
+        <h2 id="pf-h-theme">Theme</h2>
+        <p class="pf-p" id="pf-theme-p"></p>
+        <button class="pf-btn" id="prof-theme-save" type="button" disabled></button>
+        <p class="pf-st" id="prof-theme-msg" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="pf-card">
+        <h2 id="pf-h-acct">Account</h2>
+        <div class="pf-rows" id="prof-info"></div>
+        <button class="pf-btn" id="prof-reset" type="button" hidden></button>
+        <p class="pf-st" id="prof-reset-msg" role="status" aria-live="polite"></p>
+      </section>
+
+      <button class="pf-btn danger" id="pf-out" type="button"></button>
+    </div>
   </div>
 </div>
 <script type="module" src="js/app-4-module.js?v=2af6a11e"></script>
-<script>
-(function () {
-  function $(id) { return document.getElementById(id); }
-  var acct = null, pending = null;
-  function fillInfo() {
-    var box = $('prof-info'); box.textContent = '';
-    if (!acct) return;
-    var rows = [['E-mail', acct.email || '—'],
-                ['Connexion par', acct.provider === 'google.com' ? 'Google' : 'E-mail'],
-                ['Photo', acct.googlePhoto ? 'Google' : (acct.avatar ? 'Personnalisée' : '—')],
-                ['Compte créé le', acct.created ? new Date(acct.created).toLocaleDateString('fr-FR') : '—']];
-    rows.forEach(function (r) {
-      var d = document.createElement('div'); d.className = 'pi';
-      var a = document.createElement('span'); a.textContent = r[0];
-      var b = document.createElement('span'); b.textContent = r[1];
-      d.appendChild(a); d.appendChild(b); box.appendChild(d);
-    });
-  }
-  function fill(u) {
-    acct = u || null;
-    if (!acct) { location.replace('app.html'); return; }   // pas connecté : retour à l'application
-    $('prof-name').value = acct.name || '';
-    $('prof-img').src = acct.avatar || '';
-    fillInfo();
-  }
-  // photo : recadrée au centre et réduite à 128 px avant l'envoi
-  function resizeAvatar(file) {
-    return new Promise(function (res, rej) {
-      var fr = new FileReader();
-      fr.onload = function () {
-        var im = new Image();
-        im.onload = function () {
-          var S = 128, c = document.createElement('canvas'); c.width = S; c.height = S;
-          var side = Math.min(im.width, im.height), sx = (im.width - side) / 2, sy = (im.height - side) / 2;
-          c.getContext('2d').drawImage(im, sx, sy, side, side, 0, 0, S, S);
-          var url = c.toDataURL('image/webp', 0.85);
-          if (url.indexOf('data:image/webp') !== 0) url = c.toDataURL('image/jpeg', 0.85);
-          res(url);
-        };
-        im.onerror = function () { rej(new Error('image')); };
-        im.src = fr.result;
-      };
-      fr.onerror = function () { rej(new Error('file')); };
-      fr.readAsDataURL(file);
-    });
-  }
-  window.addEventListener('a2g-user', function (e) { fill(e.detail); });
-  if (window.__a2gUser !== undefined) fill(window.__a2gUser);
-
-  $('prof-file').addEventListener('change', function () {
-    var f = this.files && this.files[0]; if (!f) return;
-    resizeAvatar(f).then(function (url) { pending = url; $('prof-img').src = url; $('prof-msg').textContent = ''; })
-      .catch(function () { $('prof-msg').textContent = "Ce fichier n'est pas une image valide."; });
-  });
-  $('prof-save').addEventListener('click', function () {
-    if (!window.a2gAuth || !acct) return;
-    var keep = acct.avatar && acct.avatar.indexOf('data:') === 0 ? acct.avatar : '';
-    window.a2gAuth.saveProfile($('prof-name').value, pending || keep)
-      .then(function () { pending = null; $('prof-msg').textContent = 'Profil enregistré.'; })
-      .catch(function () { $('prof-msg').textContent = "Impossible d'enregistrer. Vérifie les règles Firestore."; });
-  });
-  $('prof-reset').addEventListener('click', function () {
-    if (!window.a2gAuth || !acct || !acct.email) return;
-    window.a2gAuth.reset(acct.email)
-      .then(function () { $('prof-reset-msg').textContent = 'E-mail de réinitialisation envoyé.'; })
-      .catch(function () { $('prof-reset-msg').textContent = "Impossible d'envoyer l'e-mail. Vérifie l'adresse et réessaie."; });
-  });
-  $('prof-theme-save').addEventListener('click', function () {
-    var msg = $('prof-theme-msg'), raw = null;
-    try { raw = localStorage.getItem('samaraf-theme'); } catch (e) {}
-    if (!window.a2gAuth || !acct) { msg.textContent = 'Connecte-toi pour enregistrer ton thème.'; return; }
-    window.a2gAuth.saveTheme(raw || '{}')
-      .then(function () { msg.textContent = 'Thème enregistré sur ton compte.'; })
-      .catch(function () { msg.textContent = "Impossible d'enregistrer le thème."; });
-  });
-})();
-</script>
+<script src="js/profile-page.js?v=919c409e"></script>
 </body>
 </html>

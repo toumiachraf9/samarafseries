@@ -285,7 +285,7 @@
       foot: 'موقع مجاني', app: 'افتح التطبيق', title: 'anything2gether: تعريف' }
   };
   var lang = 'en';
-  try { lang = localStorage.getItem('a2g-pres-lang') || ''; } catch (e) {}
+  try { lang = localStorage.getItem('a2g-lang') || localStorage.getItem('a2g-pres-lang') || ''; } catch (e) {}
   if (!T[lang]) { var nav = (navigator.language || 'en').slice(0, 2).toLowerCase(); lang = T[nav] ? nav : 'en'; }
 
   function applyLang(l) {
@@ -296,7 +296,6 @@
     document.querySelectorAll('[data-t]').forEach(function (el) { var k = el.getAttribute('data-t'); if (d[k] != null) el.textContent = d[k]; });
     document.querySelectorAll('[data-ta]').forEach(function (el) { var k = el.getAttribute('data-ta'); if (d[k] != null) el.setAttribute('alt', d[k]); });
     var sel = document.getElementById('lang-sel'); if (sel) sel.value = l;
-    try { localStorage.setItem('a2g-pres-lang', l); } catch (e) {}
   }
 
   // thème : mêmes réglages que dans la salle (couleurs, angle, accent, transparence)
@@ -322,6 +321,7 @@
   }
 
   var langSel = document.getElementById('lang-sel');
-  if (langSel) langSel.addEventListener('change', function () { applyLang(langSel.value); });
+  if (langSel) langSel.addEventListener('change', function () { applyLang(langSel.value); try { localStorage.setItem('a2g-lang', langSel.value); } catch (e) {} });
+  window.addEventListener('storage', function (e) { if (e.key === 'a2g-lang' && T[e.newValue]) applyLang(e.newValue); });
   applyLang(lang);
 })();

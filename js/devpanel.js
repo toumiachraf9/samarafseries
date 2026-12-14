@@ -166,7 +166,7 @@
       latest = d;
       // panneau réservé à l'hôte : chez l'ami, bouton et panneau sont cachés (le rapport de débit reste envoyé)
       var host = d.st.isHost, ob = document.getElementById('dev-open');
-      if (ob) ob.hidden = !host;
+      if (ob) ob.hidden = !(host && wantOpen);
       if (!host) { if (!hidden) toggle(false); return; }
       if (wantOpen && !autoDone) { autoDone = true; toggle(true); }
       if (!hidden) { var top = body.scrollTop; render(d); body.scrollTop = top; }
