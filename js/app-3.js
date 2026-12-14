@@ -5823,6 +5823,8 @@
     whenAuth(10000).then(fn).then(function () { end(); closeAuth(); }, function (e) { end(); er.textContent = auErr(e); });
   }
   function openAuth(view) {
+    // la page de connexion est séparée : sur l'accueil, on l'ouvre dans un autre onglet (la salle reste ouverte)
+    if (!$('au-login')) { window.open('login.html?view=' + (view === 'signup' ? 'signup' : 'login'), '_blank'); return; }
     setAcctMenu(false);
     $('au-login').hidden = view !== 'login'; $('au-signup').hidden = view !== 'signup';
     ['li-err', 'su-err'].forEach(function (i) { $(i).textContent = ''; });
@@ -5835,6 +5837,7 @@
   }
   var authPushed = false;
   function closeAuth() {
+    if (window.__A2G_LOGIN_PAGE) { window.location.href = 'app.html'; return; }   // sur la page de connexion : retour à l'accueil
     var was = authPushed; authPushed = false;
     $('authpage').hidden = true;
     if (was) { try { window.history.back(); } catch (e) {} }
@@ -5889,6 +5892,7 @@
   try {
   Array.prototype.forEach.call(document.querySelectorAll('.ap-home'), function (b) { b.addEventListener('click', closeAuth); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('authpage').hidden) closeAuth(); });
+  if ($('li-to-signup')) {   // boutons de la page de connexion (absents de l'accueil)
   $('li-to-signup').addEventListener('click', function () { openAuth('signup'); });
   $('su-to-login').addEventListener('click', function () { openAuth('login'); });
   $('li-show').addEventListener('click', function () { pwToggle('li-pass', 'li-show'); });
@@ -5914,6 +5918,8 @@
     $('li-err').textContent = '';
     whenAuth(10000).then(function (A) { return A.reset(em); }).then(function () { $('li-err').textContent = tr('au_reset_sent'); }, function (e) { $('li-err').textContent = auErr(e); });
   });
+  if (window.__A2G_LOGIN_PAGE) openAuth(new URLSearchParams(location.search).get('view') === 'signup' ? 'signup' : 'login');
+  }
   } catch (e) { console.error('[comptes-ui]', e); }
 
   /* ---------- menu « Dans la salle » : onglets Personnes / Chat ---------- */
