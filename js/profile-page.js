@@ -3,19 +3,19 @@
   'use strict';
   function $(id) { return document.getElementById(id); }
   var D = {
-    en: { title: 'My profile', back: 'Back', h_prof: 'Profile', h_theme: 'Theme', h_acct: 'Account', nick: 'Nickname', save: 'Save changes', saving: 'Saving…', saved: 'Profile saved.', save_err: "Couldn't save. Check your connection and try again.",
+    en: { rec_h: 'Recent rooms', rec_go: 'Open', rec_note: 'Opens the app with the room ID filled in. You still need the code.', lang_row: 'Language', lang_hint: 'Change it with the selector at the top of the app.', last_in: 'Last sign-in', del_h: 'Delete account', del_p: 'This permanently deletes your account and your saved profile and theme. This cannot be undone.', del_btn: 'Delete my account', del_yes: 'Yes, delete everything', del_cancel: 'Cancel', del_done: 'Account deleted.', del_err: "Couldn't delete the account. Try again.", del_recent: 'For security, sign out and sign back in, then try again.', title: 'My profile', back: 'Back', h_prof: 'Profile', h_theme: 'Theme', h_acct: 'Account', nick: 'Nickname', save: 'Save changes', saving: 'Saving…', saved: 'Profile saved.', save_err: "Couldn't save. Check your connection and try again.",
       photo: 'Change photo', photo_rm: 'Remove photo', photo_bad: "That file isn't a valid image.", photo_pend: 'New photo ready. Save to keep it.',
       theme_p: 'Save the colors you picked on the home screen to your account, so they follow you on every device.', theme_btn: 'Save my theme', theme_ok: 'Theme saved to your account.', theme_err: "Couldn't save the theme.",
       email: 'E-mail', via: 'Signed in with', pic: 'Photo', created: 'Member since', google: 'Google', mail: 'E-mail and password', pic_google: 'Google', pic_custom: 'Custom', pic_none: 'None',
       reset: 'Change password', reset_ok: 'Reset e-mail sent. Check your inbox.', reset_err: "Couldn't send the e-mail. Try again in a moment.", out: 'Log out',
       err_t: "We couldn't load your account. Check your connection and try again.", retry: 'Try again', home: 'Back to the app', guest_t: 'You are not signed in.', guest_btn: 'Sign in' },
-    fr: { title: 'Mon profil', back: 'Retour', h_prof: 'Profil', h_theme: 'Thème', h_acct: 'Compte', nick: 'Pseudo', save: 'Enregistrer', saving: 'Enregistrement…', saved: 'Profil enregistré.', save_err: "Impossible d'enregistrer. Vérifie ta connexion et réessaie.",
+    fr: { rec_h: 'Salles récentes', rec_go: 'Ouvrir', rec_note: "Ouvre l'application avec l'ID de la salle rempli. Il te faut encore le code.", lang_row: 'Langue', lang_hint: "Change-la avec le sélecteur en haut de l'application.", last_in: 'Dernière connexion', del_h: 'Supprimer le compte', del_p: "Cela supprime définitivement ton compte, ton profil et ton thème enregistrés. Action irréversible.", del_btn: 'Supprimer mon compte', del_yes: 'Oui, tout supprimer', del_cancel: 'Annuler', del_done: 'Compte supprimé.', del_err: "Impossible de supprimer le compte. Réessaie.", del_recent: 'Pour des raisons de sécurité, déconnecte-toi puis reconnecte-toi, et réessaie.', title: 'Mon profil', back: 'Retour', h_prof: 'Profil', h_theme: 'Thème', h_acct: 'Compte', nick: 'Pseudo', save: 'Enregistrer', saving: 'Enregistrement…', saved: 'Profil enregistré.', save_err: "Impossible d'enregistrer. Vérifie ta connexion et réessaie.",
       photo: 'Changer la photo', photo_rm: 'Retirer la photo', photo_bad: "Ce fichier n'est pas une image valide.", photo_pend: 'Nouvelle photo prête. Enregistre pour la garder.',
       theme_p: "Enregistre sur ton compte les couleurs choisies sur l'écran d'accueil pour les retrouver sur tous tes appareils.", theme_btn: 'Enregistrer mon thème', theme_ok: 'Thème enregistré sur ton compte.', theme_err: "Impossible d'enregistrer le thème.",
       email: 'E-mail', via: 'Connexion par', pic: 'Photo', created: 'Membre depuis', google: 'Google', mail: 'E-mail et mot de passe', pic_google: 'Google', pic_custom: 'Personnalisée', pic_none: 'Aucune',
       reset: 'Changer le mot de passe', reset_ok: 'E-mail de réinitialisation envoyé. Vérifie ta boîte de réception.', reset_err: "Impossible d'envoyer l'e-mail. Réessaie dans un instant.", out: 'Se déconnecter',
       err_t: "Impossible de charger ton compte. Vérifie ta connexion et réessaie.", retry: 'Réessayer', home: "Retour à l'application", guest_t: "Tu n'es pas connecté.", guest_btn: 'Se connecter' },
-    ar: { title: 'ملفي الشخصي', back: 'رجوع', h_prof: 'الملف الشخصي', h_theme: 'المظهر', h_acct: 'الحساب', nick: 'الاسم المستعار', save: 'حفظ التغييرات', saving: 'جارٍ الحفظ…', saved: 'تم حفظ الملف الشخصي.', save_err: 'تعذّر الحفظ. تحقّق من اتصالك وأعد المحاولة.',
+    ar: { rec_h: 'الغرف الأخيرة', rec_go: 'فتح', rec_note: 'يفتح التطبيق مع تعبئة رقم الغرفة. ما زلت تحتاج الرمز.', lang_row: 'اللغة', lang_hint: 'غيّرها من القائمة في أعلى التطبيق.', last_in: 'آخر تسجيل دخول', del_h: 'حذف الحساب', del_p: 'سيؤدي هذا إلى حذف حسابك والملف الشخصي والمظهر المحفوظ نهائيًا. لا يمكن التراجع عن ذلك.', del_btn: 'حذف حسابي', del_yes: 'نعم، احذف كل شيء', del_cancel: 'إلغاء', del_done: 'تم حذف الحساب.', del_err: 'تعذّر حذف الحساب. أعد المحاولة.', del_recent: 'لأسباب أمنية، سجّل الخروج ثم ادخل مجددًا وأعد المحاولة.', title: 'ملفي الشخصي', back: 'رجوع', h_prof: 'الملف الشخصي', h_theme: 'المظهر', h_acct: 'الحساب', nick: 'الاسم المستعار', save: 'حفظ التغييرات', saving: 'جارٍ الحفظ…', saved: 'تم حفظ الملف الشخصي.', save_err: 'تعذّر الحفظ. تحقّق من اتصالك وأعد المحاولة.',
       photo: 'تغيير الصورة', photo_rm: 'إزالة الصورة', photo_bad: 'هذا الملف ليس صورة صالحة.', photo_pend: 'الصورة الجديدة جاهزة. احفظ للاحتفاظ بها.',
       theme_p: 'احفظ في حسابك الألوان التي اخترتها في الشاشة الرئيسية لتجدها على كل أجهزتك.', theme_btn: 'حفظ مظهري', theme_ok: 'تم حفظ المظهر في حسابك.', theme_err: 'تعذّر حفظ المظهر.',
       email: 'البريد الإلكتروني', via: 'طريقة الدخول', pic: 'الصورة', created: 'عضو منذ', google: 'Google', mail: 'البريد وكلمة المرور', pic_google: 'Google', pic_custom: 'مخصّصة', pic_none: 'لا يوجد',
@@ -35,6 +35,9 @@
   function setHint(u) { try { localStorage.setItem(KEY, JSON.stringify({ u: u ? { uid: u.uid, name: u.name, email: u.email, avatar: u.avatar && u.avatar.length < 3000 ? u.avatar : '' } : null })); } catch (e) {} }
 
   function txt() {
+    $('pf-del-h').textContent = T.del_h; $('pf-del-p').textContent = T.del_p; $('pf-del').textContent = T.del_btn;
+    $('pf-rec-h').textContent = T.rec_h; $('pf-rec-note').textContent = T.rec_note;
+    $('pf-del-yes').textContent = T.del_yes; $('pf-del-no').textContent = T.del_cancel;
     $('pf-title').textContent = T.title; $('pf-back').setAttribute('aria-label', T.back); $('pf-back').title = T.back;
     $('pf-h-prof').textContent = T.h_prof; $('pf-h-theme').textContent = T.h_theme; $('pf-h-acct').textContent = T.h_acct;
     $('pf-l-name').textContent = T.nick; $('prof-save').textContent = T.save;
@@ -55,20 +58,34 @@
     img.onerror = function () { img.hidden = true; };
     if (img.getAttribute('src') !== src) { img.hidden = true; img.src = src; } else img.hidden = false;
   }
+  var LANG_NAME = { fr: 'Français', en: 'English', ar: 'العربية' };
+  function renderRecent() {
+    var box = $('pf-rec-list'), card = $('pf-rec-card'); box.textContent = '';
+    var ids = []; try { ids = JSON.parse(localStorage.getItem('a2g-history') || '[]'); } catch (e) {}
+    ids = ids.filter(function (x) { return /^[1-9][0-9]{8}$/.test(String(x)); }).slice(0, 5);
+    card.hidden = !ids.length;
+    ids.forEach(function (id) {
+      var row = document.createElement('div'); row.className = 'pf-row';
+      var a = document.createElement('span'); a.textContent = String(id).replace(/(\d{3})(?=\d)/g, '$1 ');
+      var go = document.createElement('a'); go.className = 'pf-btn'; go.style.padding = '7px 12px'; go.style.fontSize = '13px';
+      go.href = 'app.html?join=' + encodeURIComponent(id); go.textContent = T.rec_go;
+      row.appendChild(a); row.appendChild(go); box.appendChild(row);
+    });
+  }
   function renderInfo() {
+    renderRecent();
     var box = $('prof-info'); box.textContent = '';
     if (!acct) return;
-    var google = acct.provider === 'google.com';
-    var pic = acct.avatar ? (acct.googlePhoto ? T.pic_google : T.pic_custom) : T.pic_none;
     var d = null; try { d = acct.created ? new Date(acct.created).toLocaleDateString(lang, { year: 'numeric', month: 'long', day: 'numeric' }) : ''; } catch (e) {}
-    var rows = [[T.email, acct.email || '—'], [T.via, google ? T.google : T.mail], [T.pic, pic], [T.created, d || '—']];
+    var li = null; try { li = acct.lastSignIn ? new Date(acct.lastSignIn).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' }) : ''; } catch (e) {}
+    var rows = [[T.email, acct.email || '—'], [T.created, d || '—'], [T.last_in, li || '—'], [T.lang_row, LANG_NAME[lang] || 'English']];
     rows.forEach(function (r) {
       var row = document.createElement('div'); row.className = 'pf-row';
       var a = document.createElement('span'); a.textContent = r[0];
       var b = document.createElement('span'); b.textContent = r[1];
       row.appendChild(a); row.appendChild(b); box.appendChild(row);
     });
-    $('prof-reset').hidden = google || !acct.email;
+    $('prof-reset').hidden = acct.provider === 'google.com' || !acct.email;
   }
   function fill(u, partial) {
     acct = u;
@@ -169,6 +186,14 @@
     window.a2gAuth.saveTheme(raw || '{}')
       .then(function () { busy(btn, false); setStatus('prof-theme-msg', T.theme_ok, 'ok'); })
       .catch(function () { busy(btn, false); setStatus('prof-theme-msg', T.theme_err, 'err'); });
+  });
+  $('pf-del').addEventListener('click', function () { $('pf-del-box').hidden = false; this.hidden = true; $('pf-del-no').focus(); });
+  $('pf-del-no').addEventListener('click', function () { $('pf-del-box').hidden = true; $('pf-del').hidden = false; $('pf-del').focus(); });
+  $('pf-del-yes').addEventListener('click', function () {
+    if (!window.a2gAuth || !window.a2gAuth.deleteAccount) return;
+    var btn = this; busy(btn, true); setStatus('pf-del-msg', '');
+    window.a2gAuth.deleteAccount().then(function () { setHint(null); location.replace('app.html'); })
+      .catch(function (e) { busy(btn, false); setStatus('pf-del-msg', e && e.code === 'auth/requires-recent-login' ? T.del_recent : T.del_err, 'err'); });
   });
   $('pf-out').addEventListener('click', function () {
     var btn = this; busy(btn, true);

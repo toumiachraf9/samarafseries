@@ -22,7 +22,7 @@
       if (!u) return null;
       var pid = (u.providerData && u.providerData[0] && u.providerData[0].providerId) || 'password';
       return { uid: u.uid, name: (p && p.name) || fallbackName(u), email: u.email || '', avatar: (p && p.avatar) || u.photoURL || '',
-               provider: pid, created: (u.metadata && u.metadata.creationTime) || '', googlePhoto: !!(u.photoURL && !(p && p.avatar)), theme: (p && p.theme) || '' };
+               provider: pid, created: (u.metadata && u.metadata.creationTime) || '', lastSignIn: (u.metadata && u.metadata.lastSignInTime) || '', googlePhoto: !!(u.photoURL && !(p && p.avatar)), theme: (p && p.theme) || '' };
     }
     function emit(o) { window.__a2gUser = o; window.dispatchEvent(new CustomEvent('a2g-user', { detail: o })); }
     async function loadProf(u) {
@@ -54,6 +54,12 @@
       },
       reset: function (em) { return U.sendPasswordResetEmail(auth, em); },
       out: function () { return U.signOut(auth); },
+      // supprime le profil enregistré puis le compte ; Firebase demande une connexion récente (code auth/requires-recent-login)
+      deleteAccount: async function () {
+        var u = auth.currentUser; if (!u) throw new Error('not-signed-in');
+        try { await F.deleteDoc(F.doc(db, 'profiles', u.uid)); } catch (e) {}
+        await U.deleteUser(u);
+      },
       saveTheme: async function (themeJson) {
         var u = auth.currentUser; if (!u) throw new Error('not-signed-in');
         await F.setDoc(F.doc(db, 'profiles', u.uid), { theme: String(themeJson || '').slice(0, 2000) }, { merge: true });

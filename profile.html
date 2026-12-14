@@ -960,6 +960,9 @@
   .pf-btn.primary:hover:not(:disabled) { filter: brightness(1.07); }
   .pf-btn.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); background: transparent; }
   .pf-btn.busy { pointer-events: none; }
+  .pf-danger { border-color: color-mix(in srgb, var(--danger) 35%, var(--line)); }
+  .pf-del-box { display: grid; gap: 10px; }
+  .pf-del-box[hidden] { display: none; }
   .pf-btn.busy::after { content: ""; width: 15px; height: 15px; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; animation: pfspin .7s linear infinite; }
   @keyframes pfspin { to { transform: rotate(360deg); } }
   .pf-st { min-height: 20px; margin: 0; font-size: 14px; color: var(--muted); }
@@ -1028,11 +1031,27 @@
         <p class="pf-st" id="prof-reset-msg" role="status" aria-live="polite"></p>
       </section>
 
+      <section class="pf-card" id="pf-rec-card" hidden>
+        <h2 id="pf-rec-h"></h2>
+        <p class="pf-p" id="pf-rec-note"></p>
+        <div class="pf-rows" id="pf-rec-list"></div>
+      </section>
+
+      <section class="pf-card pf-danger">
+        <h2 id="pf-del-h"></h2>
+        <p class="pf-p" id="pf-del-p"></p>
+        <button class="pf-btn danger" id="pf-del" type="button"></button>
+        <div id="pf-del-box" hidden class="pf-del-box">
+          <div class="pf-photo-actions"><button class="pf-btn danger" id="pf-del-yes" type="button"></button><button class="pf-btn" id="pf-del-no" type="button"></button></div>
+          <p class="pf-st" id="pf-del-msg" role="status" aria-live="polite"></p>
+        </div>
+      </section>
+
       <button class="pf-btn danger" id="pf-out" type="button"></button>
     </div>
   </div>
 </div>
-<script type="module" src="js/app-4-module.js?v=2af6a11e"></script>
-<script src="js/profile-page.js?v=0aaf19d8"></script>
+<script type="module" src="js/app-4-module.js?v=03a139ee"></script>
+<script src="js/profile-page.js?v=b972efd6"></script>
 </body>
 </html>

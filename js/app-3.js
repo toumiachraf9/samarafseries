@@ -4406,8 +4406,6 @@
   });
   $('fixed-val').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btn-create').click(); });
   $('fixed-new').addEventListener('click', function () { var c = genCode(); if ($('fixed-code').checked) saveCode(c); $('fixed-val').value = c; });
-  $('copy-id').addEventListener('click', function () { copyText(fmtId(myDev) || $('dev-id').textContent, this); });
-  $('copy-code').addEventListener('click', function () { copyText(cleanCode($('fixed-val').value), this); });
   $('code').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btn-join').click(); });
   $('room-id').addEventListener('input', function (e) { e.target.value = fmtId(cleanId(e.target.value)); });
   $('room-id').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('code').focus(); });
@@ -5979,6 +5977,10 @@
   try { var notice = sessionStorage.getItem('a2g-notice'); if (notice) { sessionStorage.removeItem('a2g-notice'); $('home-error').textContent = notice; } } catch (e) {}
   if (hm) enterInviteMode(hm[1], hm[2]);
   else if (sess) restoreSession(sess);
-  else { $('room-id').value = fmtId(lastJoinId()); $('code').value = lastJoinCode(); }
+  else {
+    var jq = ''; try { jq = new URLSearchParams(location.search).get('join') || ''; } catch (e) {}
+    if (/^[1-9][0-9]{8}$/.test(jq)) { $('room-id').value = fmtId(jq); $('home-error').textContent = ''; $('code').value = ''; $('code').focus(); }   // lien depuis « Mon profil » : ID prérempli, le code reste à saisir
+    else { $('room-id').value = fmtId(lastJoinId()); $('code').value = lastJoinCode(); }
+  }
   Array.prototype.forEach.call(document.querySelectorAll('img.app-icon'), function (im) { im.src = $('app-icon').href; });
 })();
