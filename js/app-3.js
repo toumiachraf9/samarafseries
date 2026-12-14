@@ -5832,7 +5832,8 @@
     $('authpage').hidden = false; $('authpage').scrollTop = 0;
     // flèche « retour » du navigateur : revient à la page précédente (l'accueil) au lieu de quitter le site
     try {
-      if (!authPushed) { window.history.pushState({ a2gAuth: 1 }, ''); authPushed = true; }
+      // sur la page de connexion, pas d'entrée d'historique : « retour » du navigateur ramène simplement à l'accueil
+      if (!authPushed && !window.__A2G_LOGIN_PAGE) { window.history.pushState({ a2gAuth: 1 }, ''); authPushed = true; }
     } catch (e) {}
   }
   var authPushed = false;

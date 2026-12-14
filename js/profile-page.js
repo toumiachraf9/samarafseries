@@ -38,7 +38,7 @@
     $('pf-del-h').textContent = T.del_h; $('pf-del-p').textContent = T.del_p; $('pf-del').textContent = T.del_btn;
     $('pf-rec-h').textContent = T.rec_h; $('pf-rec-note').textContent = T.rec_note;
     $('pf-del-yes').textContent = T.del_yes; $('pf-del-no').textContent = T.del_cancel;
-    $('pf-title').textContent = T.title; $('pf-back').setAttribute('aria-label', T.back); $('pf-back').title = T.back;
+    $('pf-title').textContent = T.title; $('pf-back').setAttribute('aria-label', T.close || T.back); $('pf-back').title = T.close || T.back;
     $('pf-h-prof').textContent = T.h_prof; $('pf-h-theme').textContent = T.h_theme; $('pf-h-acct').textContent = T.h_acct;
     $('pf-l-name').textContent = T.nick; $('prof-save').textContent = T.save;
     $('pf-cam').title = T.photo; $('pf-cam').setAttribute('aria-label', T.photo); $('pf-rmphoto').textContent = T.photo_rm;
