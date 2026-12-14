@@ -5820,11 +5820,11 @@
       if (card) { card.classList.remove('busy'); card.removeAttribute('aria-busy'); }
       group.forEach(function (b) { b.disabled = false; }); if (btn) btn.classList.remove('is-busy');
     }
-    whenAuth(10000).then(fn).then(function () { end(); closeAuth(); }, function (e) { end(); er.textContent = auErr(e); });
+    whenAuth(10000).then(fn).then(function () { end(); closeAuth(); }, function (e) { end(); er.textContent = auErr(e); if (errId === 'li-err' && $('li-retry')) $('li-retry').hidden = false; });
   }
   function openAuth(view) {
     // la page de connexion est séparée : sur l'accueil, on l'ouvre dans un autre onglet (la salle reste ouverte)
-    if (!$('au-login')) { window.open('login.html?view=' + (view === 'signup' ? 'signup' : 'login'), '_blank'); return; }
+    if (!$('au-login')) { window.location.href = 'login.html?view=' + (view === 'signup' ? 'signup' : 'login'); return; }
     setAcctMenu(false);
     $('au-login').hidden = view !== 'login'; $('au-signup').hidden = view !== 'signup';
     ['li-err', 'su-err'].forEach(function (i) { $(i).textContent = ''; });
@@ -5900,7 +5900,11 @@
   $('li-go').addEventListener('click', function () {
     var em = $('li-email').value.trim();
     if (!em || !$('li-pass').value) { $('li-err').textContent = tr('au_need'); return; }
+    $('li-retry').hidden = true;
     auRun(function (A) { return A.signIn(em, $('li-pass').value); }, 'li-err', 'li-go');
+  });
+  $('li-retry').addEventListener('click', function () {   // échec de connexion : on revient au formulaire, prêt à réessayer
+    $('li-retry').hidden = true; $('li-err').textContent = ''; $('li-pass').value = ''; $('li-email').focus();
   });
   $('li-pass').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('li-go').click(); });
   $('li-g').addEventListener('click', function () { auRun(function (A) { return A.google(); }, 'li-err', 'li-g'); });

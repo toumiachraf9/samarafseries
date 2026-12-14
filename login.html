@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="login-page">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://apis.google.com https://www.googletagmanager.com https://unpkg.com https://cdn.jsdelivr.net https://www.youtube.com https://www.gstatic.com https://player.twitch.tv https://open.spotify.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://i.ytimg.com https://lh3.googleusercontent.com https://static-cdn.jtvnw.net; media-src 'self' blob: data: https:; worker-src 'self' blob:; connect-src 'self' blob: https://*.workers.dev https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com wss://0.peerjs.com https://0.peerjs.com https://*.googleapis.com https://*.firebaseapp.com https://accounts.spotify.com https://api.spotify.com; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.twitch.tv https://www.twitch.tv https://clips.twitch.tv https://player.kick.com https://kick.com https://www.dailymotion.com https://www.facebook.com https://web.facebook.com https://open.spotify.com https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
@@ -1525,6 +1525,7 @@
 #pane-chat .send .poll-opts input { animation: fadeUp .18s ease both; }
 #pane-chat .send .poll-title { animation: fadeIn .2s ease both; }
 </style>
+<style>html.login-page #home, html.login-page #room { display: none !important; }</style>
 </head>
 <body>
 
@@ -1895,6 +1896,7 @@
         </div>
         <button class="linkbtn ap-center" id="li-reset" type="button" data-i18n="au_forgot">Forgot password?</button>
         <p class="error ap-center" id="li-err" role="alert"></p>
+        <button class="linkbtn ap-center" id="li-retry" type="button" hidden>Try again</button>
         <button class="btn primary ap-main" id="li-go" type="button" data-i18n="au_login_btn">Log in</button>
         <button class="btn ap-main" id="li-g" type="button" data-i18n="au_google">Continue with Google</button>
         <hr class="ap-hr">
