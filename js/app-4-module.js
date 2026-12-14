@@ -11,8 +11,13 @@
       projectId: "anything2gether-9be31",
       storageBucket: "anything2gether-9be31.firebasestorage.app",
       messagingSenderId: "904544548153",
-      appId: "1:904544548153:web:9d38f5cee9b80af31de4e8"
+      appId: "1:904544548153:web:9d38f5cee9b80af31de4e8",
+      measurementId: "G-V8HE0YQ3HR"
     });
+    // Statistiques d'audience (Firebase Analytics, anonymes, sans contenu ni données personnelles).
+    // Ne s'active que si l'identifiant de mesure G-… est renseigné ci-dessous (console Firebase > Paramètres > Application web).
+    var MEASUREMENT_ID = 'G-V8HE0YQ3HR';
+    if (MEASUREMENT_ID) { try { var an = await import(base + 'firebase-analytics.js'); an.getAnalytics(app); } catch (e) {} }
     var auth = U.getAuth(app);
     auth.languageCode = 'fr';
     var db = F.getFirestore(app);
