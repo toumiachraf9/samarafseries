@@ -717,6 +717,10 @@
     pvLoadSrc(url, t, wasPlaying, null, function () {
       me.swapping = false; me.active = false; me.on = false; me.segs = []; me.batch = [];
       vpSpin(false);
+      // si le fichier complet n'a pas pu être chargé dans le lecteur (erreur ou pas de métadonnées),
+      // on le relance tel quel : sinon la carte « Réception » reste à l'écran et rien ne se lance
+      if (video.error || video.readyState < 1) { pv.done = true; startVideo(url, label); return; }
+      $('drop').hidden = true;
     });
     $('fname').textContent = label;
   }
