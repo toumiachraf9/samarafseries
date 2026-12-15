@@ -2806,14 +2806,16 @@
       try { video.currentTime = resumeAt; } catch (x) {}
       tryPlay();
     });
-    addMsg('', 'Erreur de lecture : la vidéo reprend à la même position.', 'sys');
+    sysOnce('restart', 'Erreur de lecture : la vidéo reprend à la même position.', 30000);
     return true;
   }
   video.addEventListener('error', function () {
     var e = video.error;
     if (!e || !hasVideo) return;
     if (pv.active && !pv.done) { if (!pv.waitingSince) pv.waitingSince = Date.now(); return; }   // données encore incomplètes : géré par la lecture progressive
-    if (roomMode === 'file' && !yt.active && !embedSrc && restartFromStart()) return;
+    // erreur venant d'une autre source (pub, Multi-vidéo, lecteur intégré) : on ne recharge pas le fichier
+    console.warn('[lecteur] erreur', e.code, e.message || '', video.currentSrc || '');
+    if (roomMode === 'file' && !yt.active && !embedSrc && !(typeof multi !== 'undefined' && multi.active) && restartFromStart()) return;
     // lecture de MON fichier (hôte) interrompue par une erreur de lecture disque : on rouvre le fichier et on reprend là où on était
     if (localFile && e.code === 2 && recoverLocal()) return;
     if (Date.now() - lastErrAt < 4000) return;
@@ -2823,7 +2825,7 @@
     } else if (localFile && e.code === 2) {
       addMsg('', "Le navigateur n'arrive plus à lire ton fichier (erreur « " + (e.message || 'lecture') + " »). Re-sélectionne la vidéo depuis la mémoire du téléphone (dossier Téléchargements ou Films, pas depuis Drive, Photos ou une carte réseau) avec « Choisir un fichier ».", 'sys');
     } else {
-      addMsg('', 'Erreur de lecture (code ' + e.code + (e.message ? ' : ' + e.message : '') + '). Si elle continue, demande à ton ami de renvoyer la vidéo.', 'sys');
+      sysOnce('lecerr', 'Erreur de lecture (code ' + e.code + (e.message ? ' : ' + e.message : '') + '). Si elle continue, demande à ton ami de renvoyer la vidéo.', 30000);
     }
   });
 
@@ -6050,5 +6052,107 @@
     if (/^[1-9][0-9]{8}$/.test(jq)) { $('room-id').value = fmtId(jq); $('home-error').textContent = ''; $('code').value = ''; $('code').focus(); }   // lien depuis « Mon profil » : ID prérempli, le code reste à saisir
     else { $('room-id').value = fmtId(lastJoinId()); $('code').value = lastJoinCode(); }
   }
+  /* présentation : lecteur sur mesure (mêmes commandes que le lecteur des salles), miniature avant lecture */
+  (function () {
+    var vp = $('promo-vp'), v = $('promo-video');
+    if (!vp || !v) return;
+    var seek = $('promo-seek'), big = $('promo-big'), playB = $('promo-play'), muteB = $('promo-mute'), vol = $('promo-vol'), cur = $('promo-cur'), dur = $('promo-dur'), fsB = $('promo-fs');
+    var mq = window.matchMedia ? matchMedia('(max-width: 700px)') : { matches: false };
+    function poster() { v.poster = mq.matches ? 'assets/promo-poster-mobile.jpg' : 'assets/promo-poster-pc.jpg'; }
+    poster();
+    if (mq.addEventListener) mq.addEventListener('change', function () { poster(); try { v.load(); } catch (e) {} });
+    function fmt(t) { if (!isFinite(t) || t < 0) t = 0; var m = Math.floor(t / 60), s = Math.floor(t % 60); return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s; }
+    function upd() {
+      var d = v.duration || 0, t = v.currentTime || 0;
+      vp.style.setProperty('--vp-fill', d ? (t / d * 100) + '%' : '0%');
+      cur.textContent = fmt(t); dur.textContent = fmt(d);
+      seek.setAttribute('aria-valuenow', d ? Math.round(t / d * 100) : 0);
+      try { if (d && v.buffered.length) vp.style.setProperty('--vp-buf', (v.buffered.end(v.buffered.length - 1) / d * 100) + '%'); } catch (e) {}
+    }
+    var tm;
+    function wake() { vp.classList.add('show'); clearTimeout(tm); if (!v.paused) tm = setTimeout(function () { vp.classList.remove('show'); }, 2500); }
+    function toggle() { if (v.paused) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } else v.pause(); }
+    v.addEventListener('play', function () { vp.classList.remove('is-paused'); wake(); });
+    v.addEventListener('pause', function () { vp.classList.add('is-paused', 'show'); clearTimeout(tm); });
+    v.addEventListener('ended', function () { vp.classList.add('is-paused', 'show'); });
+    v.addEventListener('waiting', function () { vp.classList.add('is-loading'); });
+    ['playing', 'canplay', 'pause'].forEach(function (e) { v.addEventListener(e, function () { vp.classList.remove('is-loading'); }); });
+    ['timeupdate', 'progress', 'loadedmetadata', 'durationchange', 'seeked'].forEach(function (e) { v.addEventListener(e, upd); });
+    v.addEventListener('click', toggle); big.addEventListener('click', toggle); playB.addEventListener('click', toggle);
+    muteB.addEventListener('click', function () { v.muted = !v.muted; vp.classList.toggle('is-muted', v.muted); });
+    vol.addEventListener('input', function () { v.volume = +vol.value; v.muted = v.volume === 0; vp.classList.toggle('is-muted', v.muted); vol.style.setProperty('--vv', (vol.value * 100) + '%'); });
+    var drag = false;
+    function seekTo(e) { var r = seek.getBoundingClientRect(), d = v.duration; if (!d || !r.width) return; v.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * d; upd(); }
+    seek.addEventListener('pointerdown', function (e) { drag = true; try { seek.setPointerCapture(e.pointerId); } catch (x) {} seekTo(e); });
+    seek.addEventListener('pointermove', function (e) { if (drag) seekTo(e); });
+    function endDrag() { drag = false; }
+    seek.addEventListener('pointerup', endDrag); seek.addEventListener('pointercancel', endDrag);
+    seek.addEventListener('keydown', function (e) {
+      var d = v.duration || 0; if (!d) return;
+      if (e.key === 'ArrowRight') { v.currentTime = Math.min(d, v.currentTime + 5); e.preventDefault(); }
+      else if (e.key === 'ArrowLeft') { v.currentTime = Math.max(0, v.currentTime - 5); e.preventDefault(); }
+    });
+    function fsEl() { return document.fullscreenElement || document.webkitFullscreenElement; }
+    fsB.addEventListener('click', function () {
+      if (fsEl()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+      var rq = vp.requestFullscreen || vp.webkitRequestFullscreen;
+      if (rq) { try { var p = rq.call(vp); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+      else if (v.webkitEnterFullscreen) { try { v.webkitEnterFullscreen(); } catch (e) {} }
+    });
+    function fsChange() { vp.classList.toggle('is-fs', fsEl() === vp); }
+    document.addEventListener('fullscreenchange', fsChange); document.addEventListener('webkitfullscreenchange', fsChange);
+    ['pointermove', 'pointerdown', 'keydown'].forEach(function (e) { vp.addEventListener(e, wake); });
+    upd();
+  })();
+  /* icône « i » : les deux boutons se rejoignent au centre et disparaissent, puis la présentation apparaît en cascade (vidéo, puis texte ligne par ligne) */
+  (function () {
+    var btn = $('how-btn'), box = $('intro-box'), wrap = document.querySelector('#home .home-wrap');
+    if (!btn || !box || !wrap) return;
+    var back = $('how-back'), busy = false;
+    function clear(el) { try { el.getAnimations().forEach(function (x) { x.cancel(); }); } catch (e) {} }
+    function anim(el, kf, ms, ease, delay) {
+      if (!el || !el.animate) return Promise.resolve();
+      var d = (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) ? 0 : 1;
+      try { return el.animate(kf, { duration: ms * d, delay: (delay || 0) * d, easing: ease, fill: 'both' }).finished.catch(function () {}); } catch (e) { return Promise.resolve(); }
+    }
+    function dist() { var c = $('chooser'); return c && c.offsetParent ? Math.round(c.getBoundingClientRect().width * 0.55) : 0; }
+    function open() {
+      busy = true; btn.setAttribute('aria-expanded', 'true');
+      var a = $('choose-create'), b = $('choose-join'), x = dist(), vis = { opacity: 1, transform: 'none' };
+      Promise.all(x ? [
+        anim(a, [vis, { opacity: 0, transform: 'translateX(' + x + 'px) scale(.9)' }], 380, 'cubic-bezier(.5,0,.75,0)'),
+        anim(b, [vis, { opacity: 0, transform: 'translateX(' + (-x) + 'px) scale(.9)' }], 380, 'cubic-bezier(.5,0,.75,0)')
+      ] : []).then(function () {
+        return anim(wrap, [{ opacity: 1 }, { opacity: 0 }], 160, 'ease-out');
+      }).then(function () {
+        wrap.hidden = true; clear(wrap); clear(a); clear(b);
+        box.hidden = false;
+        var items = [$('promo-vp'), box.querySelector('.how h2')].concat([].slice.call(box.querySelectorAll('.features li'))).concat([back]);
+        var rise = function (y, s) { return [{ opacity: 0, transform: 'translateY(' + y + 'px) scale(' + s + ')' }, { opacity: 1, transform: 'none' }]; };
+        return Promise.all(items.map(function (el, i) {
+          return i === 0 ? anim(el, rise(22, .95), 560, 'cubic-bezier(.2,.8,.2,1)') : anim(el, rise(10, 1), 380, 'ease-out', 380 + (i - 1) * 90);
+        })).then(function () { items.forEach(clear); });
+      }).then(function () { clear(box); busy = false; });
+    }
+    function close() {
+      busy = true; btn.setAttribute('aria-expanded', 'false');
+      var v = $('promo-video'); try { v && v.pause(); } catch (e) {}
+      var a = $('choose-create'), b = $('choose-join');
+      anim(box, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(10px)' }], 260, 'ease-in').then(function () {
+        box.hidden = true; clear(box); wrap.hidden = false;
+        var x = dist(), hid = { opacity: 0 }, vis = { opacity: 1, transform: 'none' };
+        return Promise.all([
+          anim(wrap, [hid, { opacity: 1 }], 160, 'ease-out'),
+          x ? anim(a, [{ opacity: 0, transform: 'translateX(' + x + 'px) scale(.9)' }, vis], 420, 'cubic-bezier(.2,.8,.2,1)') : null,
+          x ? anim(b, [{ opacity: 0, transform: 'translateX(' + (-x) + 'px) scale(.9)' }, vis], 420, 'cubic-bezier(.2,.8,.2,1)') : null
+        ]);
+      }).then(function () { clear(wrap); clear(a); clear(b); busy = false; });
+    }
+    function toggle() { if (busy) return; if (box.hidden) open(); else close(); }
+    function lab() { var x = tr('how_h', 'How it works'); btn.title = x; btn.setAttribute('aria-label', x); }
+    lab(); setTimeout(lab, 700); setTimeout(lab, 2000);
+    btn.addEventListener('click', toggle);
+    if (back) back.addEventListener('click', toggle);
+  })();
   Array.prototype.forEach.call(document.querySelectorAll('img.app-icon'), function (im) { im.src = $('app-icon').href; });
 })();

@@ -116,7 +116,7 @@
   .topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px)); padding-top: calc(10px + env(safe-area-inset-top, 0px)); background: var(--panel); border-bottom: 1px solid var(--line); }
   .topbar .logo { font-family: var(--f-display); font-size: 18px; font-weight: 700; letter-spacing: -0.02em; text-decoration: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 10px; color: var(--fg); }
   .app-icon { display: block; border-radius: 22%; }
-  .home-wrap .app-icon { width: 72px; height: 72px; margin: 0 auto 14px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+  .home-wrap .app-icon, .home-head .app-icon { width: 72px; height: 72px; margin: 0 auto 14px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
   .topbar .app-icon { width: 22px; height: 22px; }
   .topbar .logo-img { width: 30px; height: 30px; border-radius: 22%; display: block; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
   .topbar .logo b { color: var(--accent); font-weight: 700; }
@@ -453,6 +453,12 @@
   .msg .time { font-size: 11px; color: var(--muted); }
   .msg .who { font-size: 12px; font-weight: 700; color: var(--peer); }
   .msg.me .who { color: var(--accent); }
+  /* mes messages à droite, ceux des autres à gauche ; les messages système restent centrés */
+  .msg:not(.sys) { max-width: 82%; }
+  .msg.me:not(.sys) { margin-left: auto; text-align: end; }
+  .msg.me:not(.sys) .mhead { justify-content: flex-end; }
+  .msg:not(.me):not(.sys) { margin-right: auto; text-align: start; }
+  .msg.sys { text-align: center; }
   .msg.sys { color: var(--muted); font-size: 13px; font-style: italic; }
   .copychip { display: inline-block; margin: 0 1px; padding: 1px 8px; border: 1px solid var(--accent); border-radius: 8px; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--fg); font-family: inherit; font-weight: 700; font-size: 13px; line-height: 1.5; font-style: normal; letter-spacing: .05em; cursor: pointer; transition: background .2s ease, transform .15s ease; }
   .copychip:hover { background: color-mix(in srgb, var(--accent) 40%, transparent); }
@@ -1115,7 +1121,6 @@
   .hist h3 { font-size: 13px; color: var(--muted); margin: 0 0 6px; font-weight: 600; }
   .hist-list { display: flex; flex-wrap: wrap; gap: 6px; }
   .how h2 { font-family: var(--f-display); font-size: 15px; color: var(--accent); margin: 0; }
-  @media (max-height: 640px) { .how { display: none; } }
   .features { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 7px; max-width: 520px; text-align: start; }
   .features li { position: relative; padding-inline-start: 22px; font-size: 14px; line-height: 1.4; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55); }
   .features li::before { content: "✦"; position: absolute; inset-inline-start: 0; top: 0; color: var(--accent); }
@@ -1217,7 +1222,8 @@
   .home-wrap, .intro-box { width: 100%; max-width: 760px; margin-inline: auto; }
   .home-wrap { justify-items: center; }
   .home-wrap > * { width: 100%; }
-  .home-wrap .app-icon { display: block; margin: 0 auto 14px; }
+  .home-head { width: 100%; max-width: 760px; margin: 0 auto clamp(14px, 3vh, 28px); }
+  .home-wrap .app-icon, .home-head .app-icon { display: block; margin: 0 auto 14px; }
   .home-logo { display: block; width: fit-content; margin: 0 auto 14px; border-radius: 22%; }
   .home-logo .app-icon { margin: 0; transition: transform .2s ease; }
   .home-logo:hover .app-icon { transform: scale(1.04); }
@@ -1240,6 +1246,32 @@
   /* petits écrans : on laisse la place aux boutons Thème / Langue / Compte en haut */
   @media (max-width: 520px) { #home { padding-top: calc(64px + env(safe-area-inset-top, 0px)); align-content: start; } }
   @media (max-height: 500px) and (orientation: landscape) { #home { padding-top: 56px; align-content: start; } }
+  /* bouton « Comment ça marche » (à droite) : échange le panneau de création de salle contre la vidéo + le mode d'emploi */
+  .how-ico { align-self: center; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.05); color: #8fd9b8; cursor: pointer; opacity: .8; transition: opacity .15s, background .15s, transform .15s; }
+  .how-ico:hover, .how-ico:focus-visible { opacity: 1; background: rgba(52,211,153,.16); transform: scale(1.08); }
+  .how-green { background: #34d399; border-color: #34d399; color: #06281c; font-weight: 700; }
+  .how-green:hover { background: #4ade9f; border-color: #4ade9f; color: #06281c; }
+  #home #chooser { grid-template-columns: 1fr 1fr; max-width: min(400px, 100%); gap: clamp(6px, 2vw, 10px); align-items: center; }
+  #home #chooser .btn.primary { padding: 7px clamp(8px, 2.4vw, 14px); font-size: clamp(12.5px, 3.4vw, 14px); line-height: 1.2; }
+  /* icône « i » à côté du nom du site */
+  .home-head { text-align: center; }
+  .brand-row { position: relative; display: inline-block; max-width: 100%; }
+  .brand-row .how-ico { position: absolute; inset-inline-start: calc(100% + 8px); top: 50%; width: 26px; height: 26px; transform: translateY(-50%); }
+  .brand-row .how-ico:hover, .brand-row .how-ico:focus-visible { transform: translateY(-50%) scale(1.1); }
+  .brand-row .how-ico svg { width: 16px; height: 16px; }
+  /* lecteur de la présentation (même habillage que le lecteur des salles) */
+  .promo-vp { position: relative; inset: auto; width: 100%; max-width: 100%; aspect-ratio: 16 / 9; margin: 8px auto 6px; border-radius: 14px; }
+  .promo-vp video { cursor: pointer; }
+  .promo-vp:fullscreen { max-width: none; width: 100%; height: 100%; aspect-ratio: auto; margin: 0; border-radius: 0; }
+  .promo-vp:-webkit-full-screen { max-width: none; width: 100%; height: 100%; aspect-ratio: auto; margin: 0; border-radius: 0; }
+  @media (max-width: 700px) { .promo-vp { aspect-ratio: 9 / 16; max-width: min(100%, 340px); } }
+  /* pas de cadre autour de la vidéo et du texte */
+  #home .intro-box { background: none; border: 0; padding: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  #home .intro-box .how { border-top: 0; padding-top: 0; margin-top: 14px; }
+  #home .intro-box .features li, #home .intro-box .how h2 { text-shadow: 0 1px 8px rgba(0, 0, 0, .6); }
+  .intro-box .how-back { display: inline-flex; align-items: center; justify-content: center; margin: 0 0 8px; padding: 6px 12px; }
+  #home .intro-box { max-width: 640px; }
+  #home .home-wrap[hidden], #home .intro-box[hidden] { display: none !important; }
   /* animations des photos : apparition dans le chat, ouverture/fermeture de la visionneuse, fondu du message d'envoi */
   @keyframes photoIn { from { opacity: 0; transform: translateY(14px) scale(.9); } to { opacity: 1; transform: none; } }
   @keyframes lbIn { from { opacity: 0; } to { opacity: 1; } }
@@ -1552,14 +1584,13 @@
       </div>
     </div>
   </div>
-  <div class="home-wrap">
-    <div>
+  <div class="home-head">
       <a class="home-logo" href="index.html?intro=1" aria-label="Home" title="Home"><img class="app-icon" src="assets/icon-02-02f68231.png" alt="" width="72" height="72" fetchpriority="high"></a>
-      <h1 class="brand" id="brand">anything<span>2</span>gether</h1>
+      <div class="brand-row"><h1 class="brand" id="brand">anything<span>2</span>gether</h1><button class="how-ico" id="how-btn" type="button" aria-controls="intro-box" aria-expanded="false" title="How it works" aria-label="How it works"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 11v5.2"/><circle cx="12" cy="7.8" r=".7" fill="currentColor"/></svg></button></div>
       
       <p class="invite" id="invite" hidden><span data-i18n="inv_pre">You are invited to room</span> <b id="invite-code"></b> · <button class="linkbtn" id="invite-own" type="button" data-i18n="inv_own">Create my own room</button></p>
-    </div>
-
+  </div>
+  <div class="home-wrap">
     <div class="field namefield">
       <label for="name" id="name-label" data-i18n="name">Your nickname</label>
       <input type="text" id="name" name="pseudo-accueil" maxlength="20" placeholder="Ex. Achraf" autocomplete="off" autocapitalize="words" data-lpignore="true" data-1p-ignore="true" data-form-type="other">
@@ -1608,8 +1639,26 @@
     <p class="error" id="home-error" role="alert"></p>
     <p class="note" id="note" data-i18n="note">In the room, whoever has the video chooses it. For an MP4, the other can start playback after a few seconds. For other formats, you have to wait until the transfer finishes. Keep the tab open.</p>
   </div>
-  <div class="intro-box">
-      <ul class="features" aria-label="Features"><li data-i18n="f1">Watch Dailymotion, YouTube, Twitch, Kick and Facebook videos together</li><li data-i18n="f2">Live video file sharing</li><li data-i18n="f3">Synced play, pause and seek</li><li data-i18n="f4">Chat, emojis and photos during the movie</li><li data-i18n="f5">Shared theme and wallpaper</li><li data-i18n="f6">No server: the file goes directly between you</li></ul>
+  <div class="intro-box" id="intro-box" hidden>
+      <button class="btn small how-back" id="how-back" type="button" data-i18n-aria="how_back" data-i18n-title="how_back" title="Back" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+      <div class="vp promo-vp is-paused loaded show" id="promo-vp">
+        <video id="promo-video" playsinline preload="metadata" poster="assets/promo-poster-pc.jpg" aria-label="Présentation de anything2gether">
+          <source src="assets/promo-mobile.mp4" type="video/mp4" media="(max-width: 700px)">
+          <source src="assets/promo-pc.mp4" type="video/mp4">
+        </video>
+        <div class="vp-spin" aria-hidden="true"></div>
+        <button class="vp-big" id="promo-big" type="button" data-i18n-aria="pb_play" aria-label="Play / pause"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></button>
+        <div class="vp-bar">
+          <div class="vp-seek" id="promo-seek" role="slider" tabindex="0" aria-label="Position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="vp-track"><div class="vp-buf"></div><div class="vp-fill"></div></div><div class="vp-thumb"></div></div>
+          <div class="vp-row">
+            <button class="vp-btn vp-play" id="promo-play" type="button" data-i18n-aria="pb_play" aria-label="Play / pause"><svg class="i-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg><svg class="i-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
+            <button class="vp-btn vp-mute" id="promo-mute" type="button" aria-label="Son"><svg class="i-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg><svg class="i-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+            <input class="vp-vol" id="promo-vol" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume">
+            <span class="vp-time"><span id="promo-cur">00:00</span><span class="vp-sep">/</span><span id="promo-dur">00:00</span></span>
+            <button class="vp-btn vp-fs" id="promo-fs" type="button" data-i18n-aria="pb_fs" data-i18n-title="pb_fs" title="Full screen" aria-label="Full screen" style="margin-inline-start:auto"><svg class="i-enter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><svg class="i-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
+          </div>
+        </div>
+      </div>
       <section class="how" aria-labelledby="how-h"><h2 id="how-h" data-i18n="how_h">How it works</h2><ul class="features" aria-label="How it works"><li data-i18n="how_1">Create a room, or join your friend&#x27;s room with their ID and code.</li><li data-i18n="how_2">Pick a video: a YouTube, Dailymotion, Twitch, Kick or Facebook link, or a file from your device.</li><li data-i18n="how_3">Watch together: play, pause and position stay in sync, and you can chat as you watch.</li><li data-i18n="how_4">An account is optional.</li></ul></section>
       </div>
   <footer class="site-foot">
@@ -1992,7 +2041,7 @@
 <script src="js/quiz-banks.js?v=7c56017f"></script>
 <script src="js/games.js?v=9bc96e8f"></script>
 <script src="js/lang-boot.js"></script>
-<script src="js/app-3.js?v=e585b0e3"></script>
+<script src="js/app-3.js?v=73ac1439"></script>
 <script type="module" src="js/app-4-module.js?v=6b1782f6"></script>
 </body>
 </html>
