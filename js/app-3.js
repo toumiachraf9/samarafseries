@@ -6127,6 +6127,10 @@
       }).then(function () {
         wrap.hidden = true; clear(wrap); clear(a); clear(b);
         box.hidden = false;
+        if (window.matchMedia && matchMedia('(max-width: 700px)').matches) {
+          var pv = $('promo-vp'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+          requestAnimationFrame(function () { try { pv.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' }); } catch (e) { pv.scrollIntoView(); } });
+        }
         var items = [$('promo-vp'), box.querySelector('.how h2')].concat([].slice.call(box.querySelectorAll('.features li'))).concat([back]);
         var rise = function (y, s) { return [{ opacity: 0, transform: 'translateY(' + y + 'px) scale(' + s + ')' }, { opacity: 1, transform: 'none' }]; };
         return Promise.all(items.map(function (el, i) {
