@@ -3,16 +3,16 @@
   var $ = function (id) { return document.getElementById(id); };
   var KEY = "samaraf-theme", WPKEY = "samaraf-wp";
   var PRESETS = [
-    { n: "Nuit", c: ["#12111a", "#1f1a33", "#33203a"], a: 160, ac: "#ffb347", d: 0 },
+    { n: "Nuit", c: ["#12111a", "#1f1a33", "#12111a"], a: 360, ac: "#8ab4ff", d: 0 },
     { n: "Coucher de soleil", c: ["#2b1055", "#c0392b", "#ff9a3c"], a: 160, ac: "#ffd166", d: 25 },
     { n: "Océan", c: ["#021b2e", "#0b4f6c", "#20a4a8"], a: 170, ac: "#7ee8d4", d: 10 },
     { n: "Aurore", c: ["#0f2027", "#2c5364", "#7b2ff7"], a: 150, ac: "#5fd3c4", d: 10 },
     { n: "Forêt", c: ["#0b1a12", "#1e4d2b", "#7a9e3a"], a: 165, ac: "#c8f26b", d: 15 },
     { n: "Rose néon", c: ["#1a0a2e", "#7a1fa2", "#ff3d81"], a: 155, ac: "#ff8fb8", d: 15 },
-    { n: "Braise", c: ["#140806", "#5c1a0b", "#d9480f"], a: 165, ac: "#ffb347", d: 10 },
+    { n: "Braise", c: ["#140806", "#5c1a0b", "#d9480f"], a: 165, ac: "#8ab4ff", d: 10 },
     { n: "Minuit", c: ["#05060f", "#10204a", "#3a2a7a"], a: 160, ac: "#8ab4ff", d: 0 }
   ];
-  var DEF = { c: PRESETS[0].c.slice(), a: PRESETS[0].a, ac: PRESETS[0].ac, d: 0, p: 80, fit: "cover", ts: 0, wpId: "", sync: true };
+  var DEF = { c: PRESETS[0].c.slice(), a: PRESETS[0].a, ac: PRESETS[0].ac, d: 0, p: 70, fit: "cover", ts: 0, wpId: "", sync: true };
   var theme = JSON.parse(JSON.stringify(DEF)), wp = null, opener = null;
   var wpHave = "", send = null, getConns = function () { return []; }, notifyFn = null, amHost = function () { return false; }, pushT = null, wpBuf = null;
   var sendingWp = false, queuedWp = false, lastNote = 0, lastSent = { id: "", at: 0 }, CH = 30000;
@@ -21,7 +21,7 @@
   function clamp(v, a, b, def) { v = +v; return isFinite(v) ? Math.min(b, Math.max(a, v)) : def; }
   function ink(hex) {
     var n = parseInt(hex.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
-    return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? "#2a1a00" : "#ffffff";
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? "#0b1020" : "#ffffff";
   }
   function load() {
     try {
@@ -53,6 +53,7 @@
     var grad = "linear-gradient(" + theme.a + "deg," + c[0] + "," + c[1] + "," + c[2] + ")";
     r.setProperty("--bg-grad", grad);
     r.setProperty("--accent", theme.ac);
+    r.setProperty("--tc0", c[0]); r.setProperty("--tc1", c[1]); r.setProperty("--tc2", c[2]);   // couleurs du dégradé, utilisées par l'écran de transfert
     r.setProperty("--accent-ink", ink(theme.ac));
     r.setProperty("--pa", String(theme.p / 100));
     r.setProperty("--dim", String(theme.d / 100));
@@ -116,6 +117,7 @@
       wp = data; theme.wpId = newId(); wpHave = theme.wpId;
       if (theme.d < 25) theme.d = 35;
       commit();
+      if (stored) window.dispatchEvent(new Event("a2g-wallpaper-changed"));
       say(stored ? "Fond d'écran enregistré sur cet appareil." : "Image trop lourde pour être enregistrée : elle ne sera gardée que jusqu'à la fermeture de la page.");
     }, function () { say("Image illisible. Essaie un fichier JPG ou PNG."); });
   }
@@ -146,13 +148,13 @@
     if (locked()) return;
     wp = null;
     try { localStorage.removeItem(WPKEY); } catch (e) {}
-    theme.wpId = ""; wpHave = ""; commit(); say("Image retirée.");
+    theme.wpId = ""; wpHave = ""; commit(); window.dispatchEvent(new Event("a2g-wallpaper-changed")); say("Image retirée.");
   });
   $("t-reset").addEventListener("click", function () {
     if (locked()) return;
     var keep = theme.sync; theme = JSON.parse(JSON.stringify(DEF)); theme.sync = keep; wp = null; wpHave = "";
     try { localStorage.removeItem(WPKEY); } catch (e) {}
-    commit(); say("Thème d'origine rétabli.");
+    commit(); window.dispatchEvent(new Event("a2g-wallpaper-changed")); say("Thème d'origine rétabli.");
   });
   function openTheme(from) {
     opener = from; syncUI();
