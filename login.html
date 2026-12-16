@@ -97,7 +97,7 @@
   .card h2 { font-family: var(--f-display); font-weight: 500; font-size: 16px; margin: 0; }
   .card p { margin: 0; color: var(--muted); font-size: 14px; }
   .field { display: grid; gap: 6px; }
-  .namefield { max-width: 320px; }
+  .namefield { max-width: 400px; }
   .field label { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
   input[type="text"] { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
   input[type="text"]::placeholder { color: #6d6785; }
@@ -1284,10 +1284,21 @@
   @media (max-width: 700px) { .promo-vp { aspect-ratio: 9 / 16; max-width: min(100%, 340px); } }
   /* pas de cadre autour de la vidéo et du texte */
   #home .intro-box { background: none; border: 0; padding: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
-  #home .intro-box .how { border-top: 0; padding-top: 0; margin-top: 14px; }
+  #home .intro-box .how { border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 16px; margin-top: 18px; }
   #home .intro-box .features li, #home .intro-box .how h2 { text-shadow: 0 1px 8px rgba(0, 0, 0, .6); }
   .intro-box .how-back { display: inline-flex; align-items: center; justify-content: center; margin: 0 0 8px; padding: 6px 12px; }
   #home .intro-box { max-width: 640px; }
+  /* accueil : boutons et pseudo plus étroits et plus arrondis ; le pseudo sur la même ligne que son libellé */
+  #home #chooser { max-width: 300px; }
+  #home .chooser .btn { border-radius: 20px; }
+  #home .namefield { width: min(400px, 100%); max-width: 400px; display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 20px; background: var(--panel-2); padding: 4px 6px 4px 14px; }
+  #home .namefield label { flex: none; border: 0; padding: 0; background: none; text-transform: none; letter-spacing: 0; font-size: 15px; color: var(--muted); }
+  #home .namefield input[type="text"]:focus, #home .namefield input[type="text"]:focus-visible, #home .namefield input[type="text"]:focus-within { outline: none; box-shadow: none; border: 0; }
+  #home .namefield input[type="text"] { flex: 1; min-width: 0; border: 0; background: transparent; border-radius: 0; padding: 8px 4px; }
+  #home .namefield input[type="text"] { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; min-width: 0; }
+  #home .namefield input[type="text"] { text-align: left; }
+  #home .namefield label { white-space: nowrap; }
+  /* lecteur de la présentation : les commandes (dont pause) restent toujours visibles */
   /* astuces plus lisibles : légère aura sombre derrière le texte */
   #note { position: relative; isolation: isolate; color: rgba(236, 240, 252, .94); font-size: 15px; text-shadow: 0 1px 10px rgba(0, 0, 0, .85), 0 0 3px rgba(0, 0, 0, .6); }
   #note::before { content: ""; position: absolute; inset: -16px -28px; z-index: -1; pointer-events: none; border-radius: 50%; background: radial-gradient(ellipse at center, rgba(4, 4, 12, .66) 0%, rgba(4, 4, 12, .42) 45%, transparent 72%); }
@@ -1310,7 +1321,7 @@
     #home .intro-box .how-back { position: absolute; top: 10px; inset-inline-start: 10px; z-index: 6; margin: 0; padding: 6px 10px; background: rgba(0, 0, 0, .5); border-color: rgba(255, 255, 255, .22); transition: opacity .3s ease; }
     #home .intro-box .promo-vp { margin-top: 0; }
     #home .intro-box:has(.promo-vp:not(.is-paused):not(.show)) .how-back { opacity: 0; pointer-events: none; }
-  }
+    }
   #home .home-wrap[hidden], #home .intro-box[hidden] { display: none !important; }
   /* animations des photos : apparition dans le chat, ouverture/fermeture de la visionneuse, fondu du message d'envoi */
   @keyframes photoIn { from { opacity: 0; transform: translateY(14px) scale(.9); } to { opacity: 1; transform: none; } }
@@ -1385,10 +1396,12 @@
   .mm-card { width: min(380px, 100%); padding: 14px; gap: 6px; }
   .lconf-card { width: min(90vw, 300px); padding: 18px 16px; }
   /* accueil : pseudo et boutons Créer / Rejoindre plus discrets */
-  #home .namefield { max-width: 280px; }
-  #home .namefield input[type="text"] { padding: 7px 12px; font-size: 14px; }
+  #home .namefield { width: min(360px, 100%); max-width: 360px; }
+  #home .namefield input[type="text"] { padding: 7px 10px; font-size: 14px; }
   #home .chooser { max-width: 440px; margin: 4px auto 12px; gap: 10px; grid-template-columns: 1fr 1fr; }
   #home .chooser .btn.primary { padding: 8px 14px; font-size: 14px; }
+  #home #chooser { align-items: stretch; }
+  #home #chooser .btn.primary { display: flex; align-items: center; justify-content: center; text-align: center; min-height: 48px; height: auto; box-sizing: border-box; margin: 0; }
   /* accueil : raccourcis pour copier l'ID et le code */
   .devid-val { display: flex; align-items: center; justify-content: center; gap: 8px; }
   .copy-ic { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; flex: none; }
@@ -1633,7 +1646,7 @@
   </div>
   <div class="home-wrap">
     <div class="field namefield">
-      <label for="name" id="name-label" data-i18n="name">Your nickname</label>
+      <label for="name" id="name-label" data-i18n="name_ph">Your nickname</label>
       <input type="text" id="name" name="pseudo-accueil" maxlength="20" placeholder="Ex. Achraf" autocomplete="off" autocapitalize="words" data-lpignore="true" data-1p-ignore="true" data-form-type="other">
     </div>
 
@@ -2121,7 +2134,12 @@
 <script src="js/quiz-banks.js?v=7c56017f"></script>
 <script src="js/games.js?v=9bc96e8f"></script>
 <script src="js/lang-boot.js"></script>
-<script src="js/app-3.js?v=8687e47f"></script>
+<script src="js/app-3.js?v=67f19f44"></script>
 <script type="module" src="js/app-4-module.js?v=6b1782f6"></script>
+<style id="namefield-adaptive">
+  #home .namefield { width: fit-content; max-width: 100%; flex-wrap: wrap; row-gap: 2px; }
+  #home .namefield input[type="text"] { flex: 0 1 auto; min-width: 0; padding-left: 2px; padding-right: 2px; }
+</style>
+<script src="js/namefield-adaptive.js?v=1"></script>
 </body>
 </html>

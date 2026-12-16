@@ -3996,7 +3996,14 @@
     var h = readHistory().slice(0, 2); list.textContent = ''; box.hidden = !h.length;   // seulement les 2 dernières salles
     h.forEach(function (id) {
       var b = document.createElement('button'); b.type = 'button'; b.className = 'btn small'; b.textContent = fmtId(id);
-      b.addEventListener('click', function () { $('room-id').value = fmtId(id); $('home-error').textContent = ''; $('code').focus(); });
+      b.addEventListener('click', function () {
+        $('home-error').textContent = '';
+        $('choose-join').click();                       // ouvre le panneau « Rejoindre » (sinon rien ne se voit)
+        var t0 = Date.now(), iv = setInterval(function () {
+          var r = $('room-id'); if (!r) return clearInterval(iv);
+          if (r.offsetParent || Date.now() - t0 > 2500) { clearInterval(iv); r.value = fmtId(id); $('code').focus(); }
+        }, 60);
+      });
       list.appendChild(b);
     });
   }
@@ -6078,7 +6085,20 @@
     v.addEventListener('waiting', function () { vp.classList.add('is-loading'); });
     ['playing', 'canplay', 'pause'].forEach(function (e) { v.addEventListener(e, function () { vp.classList.remove('is-loading'); }); });
     ['timeupdate', 'progress', 'loadedmetadata', 'durationchange', 'seeked'].forEach(function (e) { v.addEventListener(e, upd); });
-    v.addEventListener('click', toggle); big.addEventListener('click', toggle); playB.addEventListener('click', toggle);
+    var ptr = 'mouse';
+    vp.addEventListener('pointerdown', function (e) { ptr = e.pointerType || 'mouse'; }, true);
+    v.addEventListener('click', function () { if (ptr === 'touch' || ptr === 'pen') { wake(); return; } toggle(); });
+    big.addEventListener('click', toggle); playB.addEventListener('click', toggle);
+    /* retour automatique à la création de salle : 20 s après la fin de la vidéo, sans action */
+    var idleT = null, box = $('intro-box');
+    function idleOff() { clearTimeout(idleT); idleT = null; }
+    function idleOn() {
+      idleOff();
+      if (v.ended) idleT = setTimeout(function () { var bk = $('how-back'); if (bk && box && !box.hidden) bk.click(); }, 20000);
+    }
+    v.addEventListener('ended', idleOn);
+    v.addEventListener('play', idleOff);
+    if (box) ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function (ev) { box.addEventListener(ev, idleOn, { passive: true }); });
     muteB.addEventListener('click', function () { v.muted = !v.muted; vp.classList.toggle('is-muted', v.muted); });
     vol.addEventListener('input', function () { v.volume = +vol.value; v.muted = v.volume === 0; vp.classList.toggle('is-muted', v.muted); vol.style.setProperty('--vv', (vol.value * 100) + '%'); });
     var drag = false;
@@ -6175,17 +6195,17 @@
     }
     new MutationObserver(sync).observe(e, { childList: true, characterData: true, subtree: true });
   })();
-  /* astuces de l'accueil : la première est toujours celle du bouton « i », ensuite ordre vraiment aléatoire (sans répétition tant que toutes ne sont pas passées), changement toutes les 20 s avec un long fondu */
+  /* astuces de l'accueil : la première est toujours celle du bouton « i » ; ensuite chaque astuce est tirée au hasard, en évitant les 4 dernières affichées */
   (function () {
-    var el = $('note'), N = 13, FIRST = 12, idx = FIRST, bag = [], timer;
+    var el = $('note'), N = 13, FIRST = 12, idx = FIRST, hist = [FIRST], timer;
     if (!el) return;
-    function refill(last) {
-      bag = [];
-      for (var i = 0; i < N; i++) if (i !== FIRST && i !== last) bag.push(i);
-      for (var j = bag.length - 1; j > 0; j--) { var r = Math.floor(Math.random() * (j + 1)), t = bag[j]; bag[j] = bag[r]; bag[r] = t; }
+    function draw() {
+      var c = [];
+      for (var i = 0; i < N; i++) if (hist.indexOf(i) < 0) c.push(i);
+      var pick = c[Math.floor(Math.random() * c.length)];
+      hist.push(pick); if (hist.length > 4) hist.shift();
+      return pick;
     }
-    refill(FIRST);
-    function draw() { if (!bag.length) refill(idx); return bag.pop(); }
     function paint() {
       el.textContent = '';
       var tx = document.createElement('span'); tx.className = 'tip-txt'; tx.textContent = tr('tip_' + (idx + 1), '');
