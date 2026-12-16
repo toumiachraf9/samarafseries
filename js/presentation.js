@@ -292,7 +292,7 @@
     lang = l; var d = T[l];
     document.documentElement.lang = l;
     document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
-    document.title = d.title;
+    document.title = 'anything2gether';
     document.querySelectorAll('[data-t]').forEach(function (el) { var k = el.getAttribute('data-t'); if (d[k] != null) el.textContent = d[k]; });
     document.querySelectorAll('[data-ta]').forEach(function (el) { var k = el.getAttribute('data-ta'); if (d[k] != null) el.setAttribute('alt', d[k]); });
     var sel = document.getElementById('lang-sel'); if (sel) sel.value = l;

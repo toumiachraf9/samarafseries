@@ -30,7 +30,7 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="preconnect" href="https://www.youtube.com">
 <link rel="preconnect" href="https://i.ytimg.com">
-<title data-i18n="h_title">anything2gether: watch videos together</title>
+<title data-i18n="h_title">anything2gether</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
@@ -455,9 +455,9 @@
   .msg.me .who { color: var(--accent); }
   /* mes messages à droite, ceux des autres à gauche ; les messages système restent centrés */
   .msg:not(.sys) { max-width: 82%; }
-  .msg.me:not(.sys) { margin-left: auto; text-align: end; }
-  .msg.me:not(.sys) .mhead { justify-content: flex-end; }
-  .msg:not(.me):not(.sys) { margin-right: auto; text-align: start; }
+  .msg.me:not(.sys) { margin-right: auto; text-align: start; }
+  .msg:not(.me):not(.sys) { margin-left: auto; text-align: end; }
+  .msg:not(.me):not(.sys) .mhead { justify-content: flex-end; }
   .msg.sys { text-align: center; }
   .msg.sys { color: var(--muted); font-size: 13px; font-style: italic; }
   .copychip { display: inline-block; margin: 0 1px; padding: 1px 8px; border: 1px solid var(--accent); border-radius: 8px; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--fg); font-family: inherit; font-weight: 700; font-size: 13px; line-height: 1.5; font-style: normal; letter-spacing: .05em; cursor: pointer; transition: background .2s ease, transform .15s ease; }
@@ -556,6 +556,17 @@
   .bgl.in-layout { position: absolute; z-index: -1; display: none; }
   .layout.fs .bgl.in-layout { display: block; }
   .bgl .wp { position: absolute; inset: 0; background-position: center; background-repeat: no-repeat; background-size: cover; }
+  /* ambiance animée : images qui se fondent l'une dans l'autre avec un lent glissement */
+  .bgl .amb { position: absolute; inset: 0; overflow: hidden; opacity: 0; transition: opacity 1.2s ease; }
+  .bgl .amb.on { opacity: .42; }
+  .bgl .amb-s { position: absolute; top: 0; left: 0; width: 130%; height: 100%; background-size: cover; background-position: center; opacity: 0; transition: opacity 1.8s ease; will-change: transform, opacity; }
+  .bgl .amb-s.vis { opacity: 1; animation: ambPan 30s ease-in-out infinite alternate; }
+  @keyframes ambPan { from { transform: translateX(0); } to { transform: translateX(-23%); } }
+  @media (prefers-reduced-motion: reduce) { .bgl .amb-s.vis { animation: none; } }
+  /* message d'erreur de l'accueil : petite bulle qui apparaît puis s'efface */
+  #home-error:not(:empty) { display: block; width: fit-content !important; max-width: 100%; justify-self: center; box-sizing: border-box; padding: 7px 14px; margin-block: -7px; border-radius: 10px; background: rgba(255, 92, 92, .12); border: 1px solid rgba(255, 92, 92, .35); animation: errPop .35s cubic-bezier(.2, .8, .2, 1); transition: opacity .4s ease; }
+  #home-error.is-fading { opacity: 0; }
+  @keyframes errPop { from { opacity: 0; transform: translateY(-6px) scale(.96); } to { opacity: 1; transform: none; } }
   .bgl .dim { position: absolute; inset: 0; background: #000; opacity: var(--dim); }
   #home, #room { position: relative; z-index: 1; }
   .topbar, .filebar, .sizebar, .chat, .card, .invite { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
@@ -1271,6 +1282,29 @@
   #home .intro-box .features li, #home .intro-box .how h2 { text-shadow: 0 1px 8px rgba(0, 0, 0, .6); }
   .intro-box .how-back { display: inline-flex; align-items: center; justify-content: center; margin: 0 0 8px; padding: 6px 12px; }
   #home .intro-box { max-width: 640px; }
+  /* astuces plus lisibles : légère aura sombre derrière le texte */
+  #note { position: relative; isolation: isolate; color: rgba(236, 240, 252, .94); font-size: 15px; text-shadow: 0 1px 10px rgba(0, 0, 0, .85), 0 0 3px rgba(0, 0, 0, .6); }
+  #note::before { content: ""; position: absolute; inset: -16px -28px; z-index: -1; pointer-events: none; border-radius: 50%; background: radial-gradient(ellipse at center, rgba(4, 4, 12, .66) 0%, rgba(4, 4, 12, .42) 45%, transparent 72%); }
+  /* astuces façon jeu vidéo : une nouvelle à chaque visite, puis elles défilent avec un fondu */
+  #note { transition: opacity 1.3s ease; min-height: 3.6em; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  #note.tip-out { opacity: 0; }
+  @media (prefers-reduced-motion: reduce) { #note { transition: none; } }
+  /* pied de page (About, Privacy…) toujours en bas de la page ; le reste du contenu reste centré */
+  #home { align-content: stretch; grid-template-rows: 1fr auto auto 1fr auto; }
+  #home::before { content: ""; grid-row: 1; }
+  #home::after { content: ""; grid-row: 4; }
+  #home .home-head { grid-row: 2; }
+  #home .home-wrap, #home .intro-box { grid-row: 3; }
+  #home .site-foot { grid-row: 5; align-self: end; }
+  @media (max-width: 520px) { #home { grid-template-rows: 0 auto auto 1fr auto; } }
+  @media (max-height: 500px) and (orientation: landscape) { #home { grid-template-rows: 0 auto auto 1fr auto; } }
+  /* mobile : la flèche retour se place sur le coin haut-gauche de la vidéo (elle se masque avec la barre pendant la lecture) */
+  @media (max-width: 700px) {
+    #home .intro-box { position: relative; }
+    #home .intro-box .how-back { position: absolute; top: 10px; inset-inline-start: 10px; z-index: 6; margin: 0; padding: 6px 10px; background: rgba(0, 0, 0, .5); border-color: rgba(255, 255, 255, .22); transition: opacity .3s ease; }
+    #home .intro-box .promo-vp { margin-top: 0; }
+    #home .intro-box:has(.promo-vp:not(.is-paused):not(.show)) .how-back { opacity: 0; pointer-events: none; }
+  }
   #home .home-wrap[hidden], #home .intro-box[hidden] { display: none !important; }
   /* animations des photos : apparition dans le chat, ouverture/fermeture de la visionneuse, fondu du message d'envoi */
   @keyframes photoIn { from { opacity: 0; transform: translateY(14px) scale(.9); } to { opacity: 1; transform: none; } }
@@ -1637,7 +1671,7 @@
     </div>
     <div class="hist" id="hist" hidden><h3 data-i18n="hist_h">Recent rooms</h3><div class="hist-list" id="hist-list"></div></div>
     <p class="error" id="home-error" role="alert"></p>
-    <p class="note" id="note" data-i18n="note">In the room, whoever has the video chooses it. For an MP4, the other can start playback after a few seconds. For other formats, you have to wait until the transfer finishes. Keep the tab open.</p>
+    <p class="note" id="note">MP4 files can start playing after a few seconds. Keep this tab open while you watch.</p>
   </div>
   <div class="intro-box" id="intro-box" hidden>
       <button class="btn small how-back" id="how-back" type="button" data-i18n-aria="how_back" data-i18n-title="how_back" title="Back" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
@@ -2008,6 +2042,11 @@
         <div class="trange"><label for="t-ang" data-i18n="h_angle">Gradient angle</label><span id="t-ang-v"></span><input type="range" id="t-ang" min="0" max="360" step="5"></div>
       </div>
       <div class="tsec">
+        <h4 data-i18n="h_amb">Animated background</h4>
+        <label class="tchk" for="t-amb"><input type="checkbox" id="t-amb"> <span data-i18n="h_amb">Animated background</span></label>
+        <p class="tmsg" data-i18n="h_amb_note">Images slowly drifting in the background. They replace your custom image while turned on.</p>
+      </div>
+      <div class="tsec">
         <h4 data-i18n="h_wallpaper">Wallpaper</h4>
         <div class="trow">
           <button class="btn small primary" id="t-pick" type="button" data-i18n="h_pick_img">Choose an image</button>
@@ -2041,7 +2080,7 @@
 <script src="js/quiz-banks.js?v=7c56017f"></script>
 <script src="js/games.js?v=9bc96e8f"></script>
 <script src="js/lang-boot.js"></script>
-<script src="js/app-3.js?v=95f5e36d"></script>
+<script src="js/app-3.js?v=8687e47f"></script>
 <script type="module" src="js/app-4-module.js?v=6b1782f6"></script>
 </body>
 </html>

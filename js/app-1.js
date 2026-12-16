@@ -12,7 +12,7 @@
     { n: "Braise", c: ["#140806", "#5c1a0b", "#d9480f"], a: 165, ac: "#8ab4ff", d: 10 },
     { n: "Minuit", c: ["#05060f", "#10204a", "#3a2a7a"], a: 160, ac: "#8ab4ff", d: 0 }
   ];
-  var DEF = { c: PRESETS[0].c.slice(), a: PRESETS[0].a, ac: PRESETS[0].ac, d: 0, p: 70, fit: "cover", ts: 0, wpId: "", sync: true };
+  var DEF = { c: PRESETS[0].c.slice(), a: PRESETS[0].a, ac: PRESETS[0].ac, d: 0, p: 70, fit: "cover", ts: 0, wpId: "", sync: true, amb: true };
   var theme = JSON.parse(JSON.stringify(DEF)), wp = null, opener = null;
   var wpHave = "", send = null, getConns = function () { return []; }, notifyFn = null, amHost = function () { return false; }, pushT = null, wpBuf = null;
   var sendingWp = false, queuedWp = false, lastNote = 0, lastSent = { id: "", at: 0 }, CH = 30000;
@@ -24,6 +24,7 @@
     return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? "#0b1020" : "#ffffff";
   }
   function load() {
+    var hadAmb = false;
     try {
       var raw = localStorage.getItem(KEY);
       if (raw) {
@@ -36,10 +37,12 @@
         theme.fit = t.fit === "stretch" ? "stretch" : "cover";
         theme.ts = clamp(t.ts, 0, 9e15, 0);
         theme.wpId = (typeof t.wpId === "string" && /^[\w-]{1,32}$/.test(t.wpId)) ? t.wpId : "";
+        if (typeof t.amb === "boolean") { theme.amb = t.amb; hadAmb = true; }
         theme.sync = true;
       }
     } catch (e) {}
     try { wp = localStorage.getItem(WPKEY) || null; if (wp && wp.indexOf("data:image/") !== 0) wp = null; } catch (e) { wp = null; }
+    if (!hadAmb && wp) theme.amb = false;                            // ancien thème avec une image : on garde l'image
     if (wp && !theme.wpId) theme.wpId = newId();
     if (!wp) theme.wpId = "";
     wpHave = wp ? theme.wpId : "";
@@ -60,14 +63,16 @@
     [$("bg"), $("bgfs")].forEach(function (el) {
       if (!el) return;
       var w = el.querySelector(".wp");
-      w.style.backgroundImage = wp ? 'url("' + wp + '")' : "none";
+      w.style.backgroundImage = (wp && !theme.amb) ? 'url("' + wp + '")' : "none";
       w.style.backgroundSize = theme.fit === "stretch" ? "100% 100%" : "cover";
     });
+    ambience(!!theme.amb);
     var m = document.querySelector('meta[name="theme-color"]');
     if (m) m.setAttribute("content", c[0]);
     $("t-prev").style.background = grad;
   }
   function syncUI() {
+    $("t-amb").checked = !!theme.amb;
     ["t-c0", "t-c1", "t-c2"].forEach(function (id, i) { $(id).value = theme.c[i]; });
     $("t-ac").value = theme.ac;
     $("t-ang").value = theme.a; $("t-ang-v").textContent = theme.a + "°";
@@ -114,12 +119,38 @@
         try { localStorage.setItem(WPKEY, data); stored = true; } catch (e) {}
       }
       if (!stored) { try { localStorage.removeItem(WPKEY); } catch (e) {} }
-      wp = data; theme.wpId = newId(); wpHave = theme.wpId;
+      wp = data; theme.wpId = newId(); wpHave = theme.wpId; theme.amb = false;
       if (theme.d < 25) theme.d = 35;
       commit();
       if (stored) window.dispatchEvent(new Event("a2g-wallpaper-changed"));
       say(stored ? "Fond d'écran enregistré sur cet appareil." : "Image trop lourde pour être enregistrée : elle ne sera gardée que jusqu'à la fermeture de la page.");
     }, function () { say("Image illisible. Essaie un fichier JPG ou PNG."); });
+  }
+
+  /* ---------- ambiance animée : 3 images qui se fondent l'une dans l'autre (chargées seulement si l'option est activée) ---------- */
+  var AMB = ["assets/ambiance/amb-1.jpg", "assets/ambiance/amb-2.jpg", "assets/ambiance/amb-3.jpg"], ambBuilt = false, ambTimer = null, ambPos = 0;
+  function ambLayers() { return [$("bg"), $("bgfs")].filter(Boolean).map(function (el) { return el.querySelector(".amb"); }).filter(Boolean); }
+  function ambShow() {
+    ambLayers().forEach(function (l) {
+      Array.prototype.forEach.call(l.children, function (s, i) { s.classList.toggle("vis", i === ambPos); });
+    });
+  }
+  function ambience(on) {
+    if (on && !ambBuilt) {
+      ambBuilt = true;
+      [$("bg"), $("bgfs")].forEach(function (el) {
+        if (!el) return;
+        var box = document.createElement("div"); box.className = "amb";
+        AMB.forEach(function (u) { var s = document.createElement("div"); s.className = "amb-s"; s.style.backgroundImage = 'url("' + u + '")'; box.appendChild(s); });
+        el.insertBefore(box, el.querySelector(".dim"));
+      });
+    }
+    ambLayers().forEach(function (l) { l.classList.toggle("on", on); });
+    clearInterval(ambTimer); ambTimer = null;
+    if (on) {
+      ambShow();
+      ambTimer = setInterval(function () { if (document.hidden) return; ambPos = (ambPos + 1) % AMB.length; ambShow(); }, 7000);
+    }
   }
 
   /* ---------- interface ---------- */
@@ -142,6 +173,7 @@
   $("t-dim").addEventListener("input", function () { theme.d = clamp(this.value, 0, 85, 0); commit(); });
   $("t-pa").addEventListener("input", function () { theme.p = clamp(this.value, 40, 100, 80); commit(); });
   $("t-fit").addEventListener("change", function () { theme.fit = this.value === "stretch" ? "stretch" : "cover"; commit(); });
+  $("t-amb").addEventListener("change", function () { theme.amb = this.checked; commit(); });
   $("t-pick").addEventListener("click", function () { $("t-file").click(); });
   $("t-file").addEventListener("change", function (e) { setWallpaper(e.target.files[0]); e.target.value = ""; });
   $("t-nowp").addEventListener("click", function () {
@@ -184,7 +216,7 @@
   }
   function snapshot() {
     if (!amHost()) return null;                                   // seul l'hôte envoie son thème
-    return { t: "theme", th: { c: theme.c.slice(), a: theme.a, ac: theme.ac, d: theme.d, p: theme.p, fit: theme.fit }, ts: theme.ts, wpId: theme.wpId };
+    return { t: "theme", th: { c: theme.c.slice(), a: theme.a, ac: theme.ac, d: theme.d, p: theme.p, fit: theme.fit, amb: !!theme.amb }, ts: theme.ts, wpId: theme.wpId };
   }
   function ask(id, n) {
     if (!send || !theme.sync || wpHave === id || theme.wpId !== id) return;
@@ -222,6 +254,7 @@
       theme.c = t.c.slice(0, 3); theme.ac = t.ac;
       theme.a = clamp(t.a, 0, 360, 160); theme.d = clamp(t.d, 0, 85, 0); theme.p = clamp(t.p, 40, 100, 80);
       theme.fit = t.fit === "stretch" ? "stretch" : "cover";
+      theme.amb = t.amb === true;
       theme.ts = typeof d.ts === "number" ? d.ts : Date.now();
       var wid = (typeof d.wpId === "string" && /^[\w-]{1,32}$/.test(d.wpId)) ? d.wpId : "";
       theme.wpId = wid;

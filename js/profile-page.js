@@ -26,7 +26,7 @@
   try { var sv = localStorage.getItem('a2g-lang'); if (sv && D[sv]) lang = sv; else { var nv = ((navigator.languages && navigator.languages[0]) || navigator.language || 'en').slice(0, 2).toLowerCase(); if (D[nv]) lang = nv; } } catch (e) {}
   var T = D[lang];
   document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
-  document.title = T.title + ' — anything2gether';
+  document.title = 'anything2gether';
   window.addEventListener('storage', function (e) { if (e.key === 'a2g-lang' && D[e.newValue] && e.newValue !== lang) location.reload(); });
 
   var acct = null, pending = null, removePhoto = false, dirty = false, settled = false, loaded = false;

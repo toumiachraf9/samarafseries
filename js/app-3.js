@@ -6120,21 +6120,21 @@
       busy = true; btn.setAttribute('aria-expanded', 'true');
       var a = $('choose-create'), b = $('choose-join'), x = dist(), vis = { opacity: 1, transform: 'none' };
       Promise.all(x ? [
-        anim(a, [vis, { opacity: 0, transform: 'translateX(' + x + 'px) scale(.9)' }], 380, 'cubic-bezier(.5,0,.75,0)'),
-        anim(b, [vis, { opacity: 0, transform: 'translateX(' + (-x) + 'px) scale(.9)' }], 380, 'cubic-bezier(.5,0,.75,0)')
+        anim(a, [vis, { opacity: 0, transform: 'translateX(' + x + 'px) scale(.9)' }], 750, 'cubic-bezier(.5,0,.75,0)'),
+        anim(b, [vis, { opacity: 0, transform: 'translateX(' + (-x) + 'px) scale(.9)' }], 750, 'cubic-bezier(.5,0,.75,0)')
       ] : []).then(function () {
-        return anim(wrap, [{ opacity: 1 }, { opacity: 0 }], 160, 'ease-out');
+        return anim(wrap, [{ opacity: 1 }, { opacity: 0 }], 320, 'ease-out');
       }).then(function () {
         wrap.hidden = true; clear(wrap); clear(a); clear(b);
         box.hidden = false;
-        if (window.matchMedia && matchMedia('(max-width: 700px)').matches) {
+        {
           var pv = $('promo-vp'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-          requestAnimationFrame(function () { try { pv.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' }); } catch (e) { pv.scrollIntoView(); } });
+          requestAnimationFrame(function () { try { pv.scrollIntoView({ block: 'center', behavior: 'auto' }); } catch (e) { pv.scrollIntoView(); } });
         }
         var items = [$('promo-vp'), box.querySelector('.how h2')].concat([].slice.call(box.querySelectorAll('.features li'))).concat([back]);
         var rise = function (y, s) { return [{ opacity: 0, transform: 'translateY(' + y + 'px) scale(' + s + ')' }, { opacity: 1, transform: 'none' }]; };
         return Promise.all(items.map(function (el, i) {
-          return i === 0 ? anim(el, rise(22, .95), 560, 'cubic-bezier(.2,.8,.2,1)') : anim(el, rise(10, 1), 380, 'ease-out', 380 + (i - 1) * 90);
+          return i === 0 ? anim(el, [{ opacity: 0 }, { opacity: 1 }], 1500, 'ease-in-out') : anim(el, rise(12, 1), 700, 'ease-out', 700 + (i - 1) * 160);
         })).then(function () { items.forEach(clear); });
       }).then(function () { clear(box); busy = false; });
     }
@@ -6142,13 +6142,13 @@
       busy = true; btn.setAttribute('aria-expanded', 'false');
       var v = $('promo-video'); try { v && v.pause(); } catch (e) {}
       var a = $('choose-create'), b = $('choose-join');
-      anim(box, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(10px)' }], 260, 'ease-in').then(function () {
+      anim(box, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(14px)' }], 520, 'ease-in').then(function () {
         box.hidden = true; clear(box); wrap.hidden = false;
         var x = dist(), hid = { opacity: 0 }, vis = { opacity: 1, transform: 'none' };
         return Promise.all([
-          anim(wrap, [hid, { opacity: 1 }], 160, 'ease-out'),
-          x ? anim(a, [{ opacity: 0, transform: 'translateX(' + x + 'px) scale(.9)' }, vis], 420, 'cubic-bezier(.2,.8,.2,1)') : null,
-          x ? anim(b, [{ opacity: 0, transform: 'translateX(' + (-x) + 'px) scale(.9)' }, vis], 420, 'cubic-bezier(.2,.8,.2,1)') : null
+          anim(wrap, [hid, { opacity: 1 }], 320, 'ease-out'),
+          x ? anim(a, [{ opacity: 0, transform: 'translateX(' + x + 'px) scale(.9)' }, vis], 800, 'cubic-bezier(.2,.8,.2,1)') : null,
+          x ? anim(b, [{ opacity: 0, transform: 'translateX(' + (-x) + 'px) scale(.9)' }, vis], 800, 'cubic-bezier(.2,.8,.2,1)') : null
         ]);
       }).then(function () { clear(wrap); clear(a); clear(b); busy = false; });
     }
@@ -6157,6 +6157,47 @@
     lab(); setTimeout(lab, 700); setTimeout(lab, 2000);
     btn.addEventListener('click', toggle);
     if (back) back.addEventListener('click', toggle);
+  })();
+  /* messages de l'accueil : bulle qui apparaît, puis s'efface au bout de quelques secondes (sauf « Connexion… » en cours) */
+  (function () {
+    var e = $('home-error'), tm;
+    if (!e || !window.MutationObserver) return;
+    function sync() {
+      clearTimeout(tm); e.classList.remove('is-fading');
+      var t = e.textContent;
+      if (!t) return;
+      e.style.animation = 'none'; void e.offsetWidth; e.style.animation = '';
+      if (/…\s*$|\.\.\.\s*$/.test(t)) return;
+      tm = setTimeout(function () {
+        e.classList.add('is-fading');
+        setTimeout(function () { if (e.textContent === t) { e.textContent = ''; e.classList.remove('is-fading'); } }, 450);
+      }, 5000);
+    }
+    new MutationObserver(sync).observe(e, { childList: true, characterData: true, subtree: true });
+  })();
+  /* astuces de l'accueil : la première est toujours celle du bouton « i », ensuite ordre vraiment aléatoire (sans répétition tant que toutes ne sont pas passées), changement toutes les 20 s avec un long fondu */
+  (function () {
+    var el = $('note'), N = 13, FIRST = 12, idx = FIRST, bag = [], timer;
+    if (!el) return;
+    function refill(last) {
+      bag = [];
+      for (var i = 0; i < N; i++) if (i !== FIRST && i !== last) bag.push(i);
+      for (var j = bag.length - 1; j > 0; j--) { var r = Math.floor(Math.random() * (j + 1)), t = bag[j]; bag[j] = bag[r]; bag[r] = t; }
+    }
+    refill(FIRST);
+    function draw() { if (!bag.length) refill(idx); return bag.pop(); }
+    function paint() {
+      el.textContent = '';
+      var tx = document.createElement('span'); tx.className = 'tip-txt'; tx.textContent = tr('tip_' + (idx + 1), '');
+      el.appendChild(tx);
+    }
+    function next() {
+      if (document.hidden || !el.offsetParent) return;
+      el.classList.add('tip-out');
+      setTimeout(function () { idx = draw(); paint(); el.classList.remove('tip-out'); }, 1300);
+    }
+    paint(); setTimeout(paint, 700);
+    timer = setInterval(next, 20000);
   })();
   Array.prototype.forEach.call(document.querySelectorAll('img.app-icon'), function (im) { im.src = $('app-icon').href; });
 })();
