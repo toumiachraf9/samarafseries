@@ -1665,6 +1665,7 @@
     sendConn = {};
     stopYT(true); stopEmbed(true);
     if (screenStream) stopScreen();
+    resetVideo();                                    // remise à zéro complète : multi, spot, YouTube, embed, écran, audio
     try { video.pause(); video.removeAttribute('src'); video.load(); } catch (e) {}
     localFile = null; hasVideo = false; pendingState = null; liveMode = false;
     layout.classList.remove('livemode');
@@ -4446,7 +4447,7 @@
   $('room-id').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('code').focus(); });
   $('name').addEventListener('keydown', function (e) { if (e.key === 'Enter' && inviteMode) $('btn-join').click(); });
   $('btn-pick').addEventListener('click', openModePicker);
-  $('btn-change').addEventListener('click', openModePicker);
+  $('btn-change').addEventListener('click', function () { pClear(false); });
   $('mode-ok').addEventListener('click', function () {
     var ch = document.querySelector('input[name="mode-send"]:checked');
     try { localStorage.setItem('a2g-mode', ch && ch.value === 'file' ? 'file' : 'stream'); } catch (e) {}
