@@ -2467,7 +2467,6 @@
     if (multi.active && isHost) { c.send({ t: 'multi', a: multi.a, b: multi.b }); c.send({ t: 'mmute', k: 'A', on: !!multi.mutedA }); c.send({ t: 'mmute', k: 'B', on: !!multi.mutedB }); }
     if (embedSrc) c.send({ t: 'embed', src: embedSrc, label: embedLabel, name: myName });
     if (spot.active && isHost) c.send({ t: 'spot', uri: spot.uri, name: myName });
-    var thm = window.__theme && window.__theme.snapshot(); if (thm) c.send(thm);
     if (isHost && history.length) sendHistory(c);
   }
   function handle(d, c) {
@@ -2669,7 +2668,6 @@
       case 'mmute': if (multi.active) mSetLocalMute(d.k, d.on, false); break;
       case 'spotstop': if (!isHost && spot.active) stopSpot(false); break;
       case 'yths': onYtHeartbeat(d); break;
-      case 'theme': case 'wpneed': case 'wpchunk': if (window.__theme) window.__theme.receive(d, c.peerName); break;
       case 'clear': pClear(true); break;
       case 'ytstop': if (yt.active) { stopYT(true); addMsg('', (d.name || tr('m_your_friend')) + tr('m_yt_stop_rest'), 'sys'); } break;
     }
@@ -6011,7 +6009,6 @@
     if (f) loadFile(f);
   });
 
-  if (window.__theme) window.__theme.bind(broadcast, openConns, function (t) { addMsg('', t, 'sys'); }, function () { return isHost; });
 
   /* ---------- clavier du téléphone ----------
      Deux cas :
