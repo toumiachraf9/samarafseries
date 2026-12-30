@@ -2,15 +2,15 @@
    friends.html : page complète (recherche, demandes, liste). Ailleurs : la cloche ouvre seulement les notifications (+ « inviter » dans une salle). */
 (function () {
   var TXT = {
-    fr: { back: 'Retour au salon…', here: 'Déjà ici', invCard: 't’invite dans sa salle', later: 'Ignorer', joining: 'Connexion à la salle…', slow: 'Cela peut prendre jusqu’à 30 secondes selon le réseau.', stop: 'Annuler', title: 'Amis', bell: 'Notifications', manage: 'Mes amis', invTitle: 'Inviter un ami', noFriend: 'Pas encore d’ami.', login: 'Connecte-toi pour ajouter des amis.', signin: 'Se connecter', wait: 'Chargement…', notif: 'Notifications', none: 'Aucune notification.', wants: 'veut être ton ami', inv: 't’invite dans sa salle', ok: 'Accepter', no: 'Refuser', join: 'Rejoindre',
+    fr: { here: 'Déjà ici', invCard: 't’invite dans sa salle', later: 'Ignorer', joining: 'Connexion à la salle…', slow: 'Cela peut prendre jusqu’à 30 secondes selon le réseau.', stop: 'Annuler', title: 'Amis', bell: 'Notifications', manage: 'Mes amis', invTitle: 'Inviter un ami', noFriend: 'Pas encore d’ami.', login: 'Connecte-toi pour ajouter des amis.', signin: 'Se connecter', wait: 'Chargement…', notif: 'Notifications', none: 'Aucune notification.', wants: 'veut être ton ami', inv: 't’invite dans sa salle', ok: 'Accepter', no: 'Refuser', join: 'Rejoindre',
       search: 'Chercher un pseudo (ou pseudo#CODE)', nores: 'Aucun résultat.', add: 'Ajouter', sent: 'Demande envoyée', cancel: 'Annuler', friend: 'Déjà ami', mine: 'Mon nom à partager', copy: 'Copier', copied: 'Copié',
       list: 'Mes amis', empty: 'Pas encore d’ami. Cherche un pseudo ci-dessus.', invite: 'Inviter', invited: 'Invité ✓', remove: 'Retirer', sure: 'Confirmer ?', hide: 'Ne pas apparaître dans la recherche',
       err: 'Impossible pour le moment. Réessaie plus tard.', close: 'Fermer' },
-    en: { back: 'Going back to your room…', here: 'Already here', invCard: 'invites you to their room', later: 'Ignore', joining: 'Joining the room…', slow: 'This can take up to 30 seconds depending on the network.', stop: 'Cancel', title: 'Friends', bell: 'Notifications', manage: 'My friends', invTitle: 'Invite a friend', noFriend: 'No friends yet.', login: 'Sign in to add friends.', signin: 'Sign in', wait: 'Loading…', notif: 'Notifications', none: 'No notifications.', wants: 'wants to be your friend', inv: 'invites you to their room', ok: 'Accept', no: 'Decline', join: 'Join',
+    en: { here: 'Already here', invCard: 'invites you to their room', later: 'Ignore', joining: 'Joining the room…', slow: 'This can take up to 30 seconds depending on the network.', stop: 'Cancel', title: 'Friends', bell: 'Notifications', manage: 'My friends', invTitle: 'Invite a friend', noFriend: 'No friends yet.', login: 'Sign in to add friends.', signin: 'Sign in', wait: 'Loading…', notif: 'Notifications', none: 'No notifications.', wants: 'wants to be your friend', inv: 'invites you to their room', ok: 'Accept', no: 'Decline', join: 'Join',
       search: 'Search a nickname (or nickname#CODE)', nores: 'No results.', add: 'Add', sent: 'Request sent', cancel: 'Cancel', friend: 'Already friends', mine: 'My name to share', copy: 'Copy', copied: 'Copied',
       list: 'My friends', empty: 'No friends yet. Search a nickname above.', invite: 'Invite', invited: 'Invited ✓', remove: 'Remove', sure: 'Confirm?', hide: 'Do not show me in search',
       err: 'Not possible right now. Try again later.', close: 'Close' },
-    ar: { back: 'العودة إلى الغرفة…', here: 'موجود هنا', invCard: 'يدعوك إلى غرفته', later: 'تجاهل', joining: 'جارٍ دخول الغرفة…', slow: 'قد يستغرق الأمر حتى 30 ثانية حسب الشبكة.', stop: 'إلغاء', title: 'الأصدقاء', bell: 'الإشعارات', manage: 'أصدقائي', invTitle: 'ادعُ صديقًا', noFriend: 'لا يوجد أصدقاء بعد.', login: 'سجّل الدخول لإضافة أصدقاء.', signin: 'تسجيل الدخول', wait: 'جارٍ التحميل…', notif: 'الإشعارات', none: 'لا توجد إشعارات.', wants: 'يريد أن يكون صديقك', inv: 'يدعوك إلى غرفته', ok: 'قبول', no: 'رفض', join: 'انضمام',
+    ar: { here: 'موجود هنا', invCard: 'يدعوك إلى غرفته', later: 'تجاهل', joining: 'جارٍ دخول الغرفة…', slow: 'قد يستغرق الأمر حتى 30 ثانية حسب الشبكة.', stop: 'إلغاء', title: 'الأصدقاء', bell: 'الإشعارات', manage: 'أصدقائي', invTitle: 'ادعُ صديقًا', noFriend: 'لا يوجد أصدقاء بعد.', login: 'سجّل الدخول لإضافة أصدقاء.', signin: 'تسجيل الدخول', wait: 'جارٍ التحميل…', notif: 'الإشعارات', none: 'لا توجد إشعارات.', wants: 'يريد أن يكون صديقك', inv: 'يدعوك إلى غرفته', ok: 'قبول', no: 'رفض', join: 'انضمام',
       search: 'ابحث عن اسم مستعار', nores: 'لا توجد نتائج.', add: 'إضافة', sent: 'تم إرسال الطلب', cancel: 'إلغاء', friend: 'صديق بالفعل', mine: 'اسمي للمشاركة', copy: 'نسخ', copied: 'تم النسخ',
       list: 'أصدقائي', empty: 'لا يوجد أصدقاء بعد. ابحث عن اسم أعلاه.', invite: 'دعوة', invited: 'تمت الدعوة ✓', remove: 'حذف', sure: 'تأكيد؟', hide: 'عدم الظهور في البحث',
       err: 'تعذر ذلك الآن. حاول لاحقًا.', close: 'إغلاق' }
@@ -50,6 +50,8 @@
     '.fr-ban{display:flex;align-items:center;gap:12px}.fr-ban div{flex:1;min-width:0}.fr-ban b{display:block;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fr-card .fr-ban p{font-size:13px;opacity:.7}' +
     '.fr-card .fr-av{width:52px;height:52px;font-size:21px;flex:none;animation:none}' +
     '.fr-btns{display:flex;gap:10px}.fr-card .fr-btns .btn,.fr-card .fr-btns .btn.primary{flex:1;width:auto;border-radius:99px;padding:12px;font-size:15px}' +
+    '#rejoin-go.fr-busy{pointer-events:none;display:flex;align-items:center;justify-content:center;gap:10px}#rejoin-go.fr-busy::before{content:"";width:18px;height:18px;flex:none;border-radius:50%;border:3px solid rgba(0,0,0,.25);border-top-color:currentColor;animation:frTurn .8s linear infinite}' +
+    '#fr-toggle{width:100%;min-height:44px}' +
     '.fr-card .fr-spin{width:30px;height:30px;border-width:4px;flex:none}' +
     '@keyframes frDrop{from{transform:translateY(-120%);opacity:0}}@media (prefers-reduced-motion:reduce){.fr-card{animation:none}}' +
     /* menu déroulant sous le bouton, comme le menu du compte */
@@ -74,7 +76,7 @@
   var mode = 'notif';
   if (rb) { rb.style.marginLeft = 'auto'; leave.style.marginLeft = '8px'; }
   /* « Inviter un ami » : un bloc en bas de l'onglet Personnes (app-3 le replace à chaque rafraîchissement de la liste) */
-  var here = el('div', 'fr-here'), hereSig = ''; here.id = 'fr-here'; here.hidden = true;
+  var here = el('div', 'fr-here'), hereSig = '', hereOpen = false; here.id = 'fr-here'; here.hidden = true;
   if (!page) window.a2gInviteEl = here;
 
   var back = el('div', 'fr-back'); back.id = 'fr-modal'; back.hidden = true;
@@ -184,21 +186,32 @@
   }
 
   var rj = document.getElementById('rejoin-go');   // « Retour au salon » : même attente que pour une invitation
-  if (rj) rj.addEventListener('click', function () { waiting(T('back')); });
+  if (rj) rj.addEventListener('click', function () {
+    if (rj.classList.contains('fr-busy')) return;
+    rj.classList.add('fr-busy'); rj.setAttribute('aria-busy', 'true');
+    var t0 = Date.now(), timer = setInterval(function () {
+      var dt = Date.now() - t0, err = document.getElementById('home-error');
+      if (document.body.classList.contains('in-room') || (dt > 1500 && err && err.textContent.trim()) || rj.offsetParent === null || dt > 45000) {
+        clearInterval(timer); rj.classList.remove('fr-busy'); rj.removeAttribute('aria-busy');
+      }
+    }, 300);
+  });
 
   function renderHere() {
     if (page) return;
     var tok = user && room() && room().token ? room().token() : '';
-    here.hidden = !tok; if (!tok) { hereSig = ''; here.textContent = ''; return; }
+    here.hidden = !tok; if (!tok) { hereOpen = false; hereSig = ''; here.textContent = ''; return; }
     var rows = data.friends.map(function (uid) {
       need(uid);
       var c = cards[uid] || {}, inside = !!(room().here && room().here(uid)), done = Date.now() - (invited[uid + tok] || 0) < 20000;
       return { uid: uid, inside: inside, done: done, key: [uid, c.name, c.tag, (c.avatar || '').length, inside, done].join(',') };
     });
-    var sig = [document.documentElement.lang, tok, broken].concat(rows.map(function (r) { return r.key; })).join('|');
+    var sig = [document.documentElement.lang, tok, broken, hereOpen].concat(rows.map(function (r) { return r.key; })).join('|');
     if (sig === hereSig && here.firstChild) return;      // rien de neuf : on ne reconstruit pas (évite de rater un toucher)
     hereSig = sig; here.textContent = '';
-    here.appendChild(el('h3', '', T('invTitle')));
+    var tg = btn(T('invTitle') + (hereOpen ? '  ▴' : '  ▾'), function () { hereOpen = !hereOpen; renderHere(); }, hereOpen ? '' : 'primary');
+    tg.id = 'fr-toggle'; tg.setAttribute('aria-expanded', String(hereOpen)); here.appendChild(tg);
+    if (!hereOpen) return;
     if (broken) here.appendChild(el('p', 'fr-muted', T('err')));
     else if (!rows.length) here.appendChild(el('p', 'fr-muted', T('noFriend')));
     rows.forEach(function (r) {
