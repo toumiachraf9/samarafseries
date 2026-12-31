@@ -77,14 +77,34 @@
     this.send = send;
     this.getQuality = getQuality;
     this.conns = {};
+    this.tries = {};   // relances par spectateur
   }
 
   Broadcaster.prototype.addViewer = function (peerId) {
     var self = this;
     this.removeViewer(peerId);
-    var pc = new RTCPeerConnection({ iceServers: CONFIG.iceServers, iceTransportPolicy: CONFIG.iceTransportPolicy });
+    // après 2 échecs, un essai sur deux passe uniquement par le relais TURN (utile en 4G)
+    var n = this.tries[peerId] || 0;
+    var policy = (n >= 2 && n % 2 === 0) ? 'relay' : CONFIG.iceTransportPolicy;
+    var pc = new RTCPeerConnection({ iceServers: CONFIG.iceServers, iceTransportPolicy: policy });
     var entry = { pc: pc, ice: new IceQueue(pc), offerSent: false, outIce: [] };
     this.conns[peerId] = entry;
+    // connexion cassée ou jamais établie : on en recrée une (6 essais de suite au maximum)
+    function retry() {
+      if (self.conns[peerId] !== entry || pc.connectionState === 'connected') return;
+      var k = self.tries[peerId] || 0;
+      if (k >= 6) return;
+      self.tries[peerId] = k + 1;
+      self.addViewer(peerId).catch(function (err) { console.error('[diffusion]', err); });
+    }
+    function plan(ms) { clearTimeout(entry.timer); entry.timer = setTimeout(retry, ms); }
+    pc.onconnectionstatechange = function () {
+      var st = pc.connectionState;
+      if (st === 'connected') { clearTimeout(entry.timer); self.tries[peerId] = 0; }
+      else if (st === 'failed') plan(2000);
+      else if (st === 'disconnected') plan(8000);   // coupure brève : on lui laisse le temps de revenir
+    };
+    plan(30000);   // pas connecté après 30 s : on recommence
     this.stream.getTracks().forEach(function (t) {
       if (t.kind === 'video' && CONFIG.videoCodec) {
         var trn = pc.addTransceiver(t, { direction: 'sendonly', streams: [self.stream] });
@@ -127,7 +147,7 @@
 
   Broadcaster.prototype.removeViewer = function (peerId) {
     var e = this.conns[peerId];
-    if (e) { e.pc.close(); delete this.conns[peerId]; }
+    if (e) { clearTimeout(e.timer); e.pc.close(); delete this.conns[peerId]; }
   };
 
   // renégocie toutes les connexions (utilisé quand le codec change)

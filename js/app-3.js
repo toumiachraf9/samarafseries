@@ -798,9 +798,9 @@
      Sans service worker (navigateur non compatible) : l'ancien système d'instantanés reste utilisé.
      ===================================================== */
   var RG_BLK = 524288, RG_MAX = 2097152, RG_FRAME = 61440;   // blocs de 512 Ko (une requête = un bloc)
-  var RG_HEDGE = 3000, RG_TMO = 8000;   // après 3 s sans réponse : requête de secours sur une autre connexion ; délai max 8 s
+  var RG_HEDGE = 7000, RG_TMO = 8000;   // après 3 s sans réponse : requête de secours sur une autre connexion ; délai max 8 s
   // TEST : nombre de connexions WebRTC parallèles pour récupérer les plages (4 par défaut, ?rgc=1 = comportement d'origine)
-  var RG_CONNS = (function () { var q = parseInt(new URLSearchParams(location.search).get('rgc'), 10); return q >= 1 && q <= 8 ? q : 4; })();
+  var RG_CONNS = (function () { var q = parseInt(new URLSearchParams(location.search).get('rgc'), 10); return q >= 1 && q <= 8 ? q : 2; })();
   var swOK = false, rg = null;
   (function swInit() {
     if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
@@ -843,18 +843,53 @@
     $('fname').textContent = label;
     pv.done = true; pv.on = false;
   }
+  // garde en mémoire les morceaux reçus qui ne sont pas encore validés sur le disque
+  var RG_TAIL = 33554432, RG_NEAR = 4194304, RG_MIN = 262144;
+  function rgKeep(st, d) {
+    var u = ArrayBuffer.isView(d) ? new Uint8Array(d.buffer, d.byteOffset, d.byteLength) : new Uint8Array(d);
+    var t = st.tail || (st.tail = []);
+    t.push({ o: st.got, u: u });
+    while (t.length && (t[0].o + t[0].u.byteLength <= st.ck || st.got + u.byteLength - t[0].o > RG_TAIL)) t.shift();
+  }
+  async function rgLocal(me, a, b) {
+    // la demande est juste devant la réception : on attend un court instant qu'elle arrive
+    var st = me.st;
+    while (rg === me && st && !st.done && !st.err && a <= st.got + RG_NEAR &&
+           st.got < Math.min(b, a + RG_MIN) && Date.now() - st.lastAt < 4000) await sleep(100);
+    st = me.st;
+    if (!st || !st.meta) return null;
+    var end = Math.min(b, st.got);
+    if (end < Math.min(b, a + RG_MIN)) return null;
+    var out = new Uint8Array(end - a), pos = a, ck = st.ck;
+    var tail = (st.tail || []).slice();
+    if (pos < ck) {
+      if (!st.fh) return null;
+      try {
+        if (!me.dfile || me.dfileCk !== ck) { me.dfile = await st.fh.getFile(); me.dfileCk = ck; }
+        var n = Math.min(end, ck) - pos;
+        var disk = new Uint8Array(await me.dfile.slice(pos, pos + n).arrayBuffer());
+        if (disk.byteLength !== n) return null;
+        out.set(disk, 0); pos += n;
+      } catch (e) { me.dfile = null; me.dfileCk = -1; return null; }
+    }
+    for (var i = 0; i < tail.length && pos < end; i++) {
+      var c = tail[i], last = c.o + c.u.byteLength;
+      if (last <= pos) continue;
+      if (c.o > pos) return null;
+      var part = c.u.subarray(pos - c.o, Math.min(last, end) - c.o);
+      out.set(part, pos - a); pos += part.byteLength;
+    }
+    return pos === end ? out.buffer : null;
+  }
   async function rgRead(me, a, b) {
     b = Math.min(me.size, b > a ? b : me.size, a + RG_MAX);
     if (a >= b) return new ArrayBuffer(0);
     if (me.full) return me.full.slice(a, b).arrayBuffer();
     var st = me.st;
 
-    if (st && st.fh && st.ck >= b) {                                // zone déjà validée sur le disque
-      try {
-        if (!me.dfile || me.dfileCk !== st.ck) { me.dfile = await st.fh.getFile(); me.dfileCk = st.ck; }
-        return await me.dfile.slice(a, b).arrayBuffer();
-      } catch (e) { me.dfile = null; me.dfileCk = -1; }              // fichier modifié entre-temps : on passe par l'hôte
-    }
+    // 1) ce que la réception normale a déjà apporté (ou va apporter dans un instant) n'est pas redemandé à l'hôte
+    var local = await rgLocal(me, a, b);
+    if (local) return local;
     var out = new Uint8Array(b - a), pos = a;
     var b0 = Math.floor(a / RG_BLK), b1 = Math.floor((b - 1) / RG_BLK);
     var pre = []; for (var k = b0; k <= b1; k++) pre.push(rgBlock(me, k));   // blocs demandés en parallèle
@@ -1028,6 +1063,7 @@
       }
       if (!st.meta || st.err) return;
       st.lastAt = Date.now();
+      rgKeep(st, d);
       st.got += d.byteLength; st.n++;
       pvFeed(d);
       st.chain = st.chain.then(function () {
