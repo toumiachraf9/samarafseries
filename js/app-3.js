@@ -2074,17 +2074,12 @@
     if (!pageInBackground()) return;
     unread++; document.title = '(' + unread + ') ' + baseTitle;
     if (chatCfg.sound) playPing();
-    if ('Notification' in window && Notification.permission === 'granted') {
-      try {
-        var n = new Notification(who + ' · anything2gether', { body: text, tag: 'samaraf-chat', icon: $('app-icon').href });
-        n.onclick = function () { window.focus(); n.close(); };
-      } catch (e) {}
-    }
+    if (window.a2gPush) window.a2gPush.show(who + ' · anything2gether', text, 'samaraf-chat');
   }
   function clearUnread() { if (!pageInBackground()) { unread = 0; document.title = baseTitle; } }
   document.addEventListener('visibilitychange', clearUnread);
   window.addEventListener('focus', clearUnread);
-  // au premier clic sur la page : demande l'autorisation des notifications et prépare le son
+  // au premier clic sur la page : prépare le son
   document.addEventListener('pointerdown', function arm() {
     document.removeEventListener('pointerdown', arm);
     try { getAudio(); } catch (e) {}
@@ -5869,9 +5864,11 @@
   $('cfg-font').addEventListener('change', function () { chatCfg.font = this.value; saveChatCfg(); applyChatCfg(); });
   $('cfg-times').addEventListener('change', function () { chatCfg.times = this.checked; saveChatCfg(); applyChatCfg(); });
   $('cfg-clear').addEventListener('click', function () {
-    if (!confirm('Effacer les messages affichés sur cet écran ? Vos amis gardent les leurs.')) return;
-    msgsBox.innerHTML = ''; $('gchat-log').innerHTML = '';
-    lastWho = null; lastDayKey = null; awayCount = 0; setCfgPop(false); updateJump();
+    window.a2gAsk('clear').then(function (ok) {
+      if (!ok) return;
+      msgsBox.innerHTML = ''; $('gchat-log').innerHTML = '';
+      lastWho = null; lastDayKey = null; awayCount = 0; setCfgPop(false); updateJump();
+    });
   });
 
   // icône ↩ au survol d'un message (ordinateur uniquement ; sur téléphone : appui long)

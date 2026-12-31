@@ -10,9 +10,11 @@
     { n: "Forêt", c: ["#0b1a12", "#1e4d2b", "#7a9e3a"], a: 165, ac: "#c8f26b", d: 20 },
     { n: "Rose néon", c: ["#1a0a2e", "#7a1fa2", "#ff3d81"], a: 155, ac: "#ff8fb8", d: 20 },
     { n: "Braise", c: ["#140806", "#5c1a0b", "#d9480f"], a: 165, ac: "#8ab4ff", d: 20 },
-    { n: "Minuit", c: ["#05060f", "#10204a", "#3a2a7a"], a: 160, ac: "#8ab4ff", d: 20 }
+    { n: "Minuit", c: ["#05060f", "#10204a", "#3a2a7a"], a: 160, ac: "#8ab4ff", d: 20 },
+    { n: "Graphite", c: ["#0b0d11", "#1c1f26", "#2a2e38"], a: 170, ac: "#f4f5f7", d: 20 }
   ];
-  var DEF = { v: 3, c: PRESETS[2].c.slice(), a: PRESETS[2].a, ac: PRESETS[2].ac, d: 20, p: 50, fit: "cover", ts: 0, wpId: "", amb: true, ambSet: "ocean" };
+  var G = PRESETS[PRESETS.length - 1];                              // thème par défaut
+  var DEF = { v: 3, c: G.c.slice(), a: G.a, ac: G.ac, d: 20, p: 50, fit: "cover", ts: 0, wpId: "", amb: true, ambSet: "ocean" };
   var theme = JSON.parse(JSON.stringify(DEF)), wp = null, opener = null;
   var wpHave = "";
 
@@ -57,6 +59,7 @@
     var grad = "linear-gradient(" + theme.a + "deg," + c[0] + "," + c[1] + "," + c[2] + ")";
     r.setProperty("--bg-grad", grad);
     r.setProperty("--accent", theme.ac);
+    if (window.a2gSkin) window.a2gSkin(c);
     r.setProperty("--tc0", c[0]); r.setProperty("--tc1", c[1]); r.setProperty("--tc2", c[2]);   // couleurs du dégradé, utilisées par l'écran de transfert
     r.setProperty("--accent-ink", ink(theme.ac));
     r.setProperty("--pa", String(theme.p / 100));
@@ -150,7 +153,7 @@
   function ambience(on) {
     var name = ambName(theme.ambSet);
     if (on && ambBuilt !== name) {
-      ambBuilt = name; ambPos = 0;
+      ambBuilt = name; ambPos = window.a2gAmbPos(AMB_SETS[name].length);
       [$("bg"), $("bgfs")].forEach(function (el) {
         if (!el) return;
         var box = el.querySelector(".amb");
@@ -158,14 +161,14 @@
         box.textContent = "";
         box.classList.toggle("color", name !== "classic");       // les nouvelles ambiances restent en couleur
         AMB_SETS[name].forEach(function (u) { var s = document.createElement("div"); s.className = "amb-s"; s.style.backgroundImage = 'url("' + u + '")'; box.appendChild(s); });
-        void box.offsetWidth;
+        window.a2gAmbResume(box);
       });
     }
     ambLayers().forEach(function (l) { l.classList.toggle("on", on); });
     clearInterval(ambTimer); ambTimer = null;
     if (on) {
       ambShow();
-      ambTimer = setInterval(function () { if (document.hidden) return; ambPos = (ambPos + 1) % AMB_SETS[name].length; ambShow(); }, 40000);
+      ambTimer = setInterval(function () { if (document.hidden) return; var p = window.a2gAmbPos(AMB_SETS[name].length); if (p !== ambPos) { ambPos = p; ambShow(); } }, 1000);
     }
   }
 
