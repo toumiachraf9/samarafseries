@@ -68,6 +68,41 @@
     document.addEventListener(n, function (e) { if (e.target.tagName === 'VIDEO') note(n + ' à ' + Math.round(e.target.currentTime) + ' s'); }, true);
   });
 
+  // connexion WebRTC en échec, ou coupée depuis plus de 8 s
+  var Orig = window.RTCPeerConnection, nPc = 0;
+  if (Orig) {
+    window.RTCPeerConnection = function (cfg, extra) {
+      var pc = new Orig(cfg, extra), num = ++nPc, t = null;
+      pc.addEventListener('connectionstatechange', function () {
+        var s = pc.connectionState;
+        note('connexion ' + num + ' ' + s);
+        clearTimeout(t);
+        if (s === 'failed') report('connexion', 'n°' + num + ' en échec');
+        else if (s === 'disconnected') t = setTimeout(function () {
+          if (pc.connectionState === 'disconnected') report('connexion', 'n°' + num + ' coupée depuis 8 s');
+        }, 8000);
+      });
+      return pc;
+    };
+    window.RTCPeerConnection.prototype = Orig.prototype;
+    if (Orig.generateCertificate) window.RTCPeerConnection.generateCertificate = Orig.generateCertificate.bind(Orig);
+  }
+
+  // image figée : la lecture est en cours, la page visible, mais plus rien n'avance depuis 8 s
+  var last = '', since = 0, told = false, freezes = 0;
+  setInterval(function () {
+    var v = document.querySelector('video');
+    if (!v || v.paused || v.ended || document.visibilityState !== 'visible' || !(v.currentSrc || v.srcObject)) { last = ''; return; }
+    var q = v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality().totalVideoFrames : 0;
+    // en direct, le son peut continuer alors que l'image est figée : on regarde les images affichées
+    var mark = q && v.videoWidth ? 'i' + q : 't' + v.currentTime;
+    if (mark !== last) { last = mark; since = Date.now(); told = false; return; }
+    if (!told && Date.now() - since >= 8000) {
+      told = true;
+      report('image figée', 'n°' + (++freezes) + ' à ' + Math.round(v.currentTime) + ' s, ' + (v.srcObject ? 'direct' : 'fichier'));
+    }
+  }, 2000);
+
   // blocage de plus de 8 s pendant la lecture
   var timer = null, stalls = 0;
   document.addEventListener('waiting', function (e) {
