@@ -12,7 +12,8 @@
     '.a2g-confirm[data-k=unfriend] .mmodal-box': ['Amis', 'Friends', 'الأصدقاء'],
     '#fr-card .fr-card': ['Invitation', 'Invitation', 'دعوة'],
     '#fr-info .fr-info-card': ['Profil', 'Profile', 'الملف الشخصي'],
-    '#fr-wait .fr-card': ['Salle', 'Room', 'الغرفة']
+    '#fr-wait .fr-card': ['Salle', 'Room', 'الغرفة'],
+    '.a2g-confirm[data-k=notif] .mmodal-box': ['Notifications', 'Notifications', 'الإشعارات']
   };
   var labels = Object.keys(HEAD).map(function (k) {
     var t = HEAD[k];
@@ -23,7 +24,7 @@
   var css = document.createElement('style');
   css.textContent =
     'html body .mmodal,html body #fr-card,html body #fr-info{display:flex;align-items:flex-end;justify-content:center;padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px))}' +
-    'html body .mmodal[hidden]{display:none}html body .a2g-confirm{z-index:2147482700}' +
+    'html body .mmodal{position:fixed;inset:0}html body .mmodal[hidden]{display:none}html body .a2g-confirm{z-index:2147482700}' +
     'html body .mmodal,html body #fr-info{background:rgba(4,7,12,.66)}' +
     each('') + '{--tk-card:color-mix(in srgb,var(--tc1,#1c1f26) 50%,#1c1f26);--tk-soft:color-mix(in srgb,var(--tc1,#1c1f26) 40%,#333844);--tk-line:color-mix(in srgb,var(--tc1,#1c1f26) 40%,#505665);--tk-ink:#f4f5f7;--tk-mute:color-mix(in srgb,var(--tc1,#1c1f26) 18%,#a6acbe);' +
       'box-sizing:border-box;width:min(400px,100%);max-width:100%;max-height:calc(100dvh - 24px);overflow:auto;display:flex;flex-direction:column;align-items:stretch;gap:12px;margin:0;padding:0 18px 18px;border:0;border-radius:28px;' +

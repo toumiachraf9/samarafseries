@@ -181,6 +181,9 @@
         await drop('invites', uid + '_' + other); await drop('invites', other + '_' + uid);
       },
       invite: function (to, room) { var uid = me(); return F.setDoc(ref('invites', uid + '_' + to), { from: uid, to: to, room: room, at: Date.now() }).then(function () { if (window.a2gPush) window.a2gPush.send('inv', to); }); },
+      // l'invitation reste valable tant que celui qui invite est dans la salle : rafraîchie (sans push), puis retirée
+      refreshInvite: function (to) { return F.updateDoc(ref('invites', me() + '_' + to), { at: Date.now() }); },
+      cancelInvite: function (to) { return drop('invites', me() + '_' + to); },
       dropInvite: function (from) { return drop('invites', from + '_' + me()); },
       // écoute en direct ; cb reçoit { requests, sent, friends, invites }
       watch: function (cb, err) {

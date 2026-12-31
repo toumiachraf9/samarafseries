@@ -15,7 +15,7 @@
       list: 'أصدقائي', empty: 'لا يوجد أصدقاء بعد. ابحث عن اسم أعلاه.', invite: 'دعوة', invited: 'تمت الدعوة ✓', remove: 'حذف', sure: 'تأكيد؟', hide: 'عدم الظهور في البحث',
       err: 'تعذر ذلك الآن. حاول لاحقًا.', ldAcct: 'جارٍ تحميل حسابك…', ldNotif: 'جارٍ تحميل الإشعارات…', ldFriends: 'جارٍ تحميل أصدقائك…', ldName: 'جارٍ تحميل اسمك…', ldProf: 'جارٍ تحميل الملف…', ldSearch: 'جارٍ البحث…', ldBusy: 'انتظر…', info: 'عرض الملف الشخصي', close: 'إغلاق', since: 'أصدقاء منذ', unfriend: 'حذف الصديق', inviteRoom: 'دعوة' }
   };
-  var LIFE = 30 * 60 * 1000;
+  var LIFE = 210 * 1000;          // sans nouvelle de la personne qui invite (salle quittée, appli fermée), l'invitation disparaît
   var user = null, card = null, data = { requests: [], sent: [], friends: [], invites: [] }, cards = {}, off = null, results = null, seq = 0, seen = null, invited = {}, broken = false, loaded = false, searching = false, authFailed = !!window.__a2gAuthFailed;
   function T(k) { var l = (document.documentElement.lang || 'en').slice(0, 2); return (TXT[l] || TXT.en)[k]; }
   var page = document.getElementById('fr-page'), authKnown = false;
@@ -51,7 +51,7 @@
         var done = Date.now() - (invited[uid + tok] || 0) < 20000;
         var ib = btn(done ? T('invited') : T('inviteRoom'), function (bt) {
           busy(bt);
-          run(api().invite(uid, tok)).then(function () { invited[uid + tok] = Date.now(); closeInfo(); paint(); }, function () { closeInfo(); paint(); });
+          run(sendInvite(uid, tok)).then(function () { invited[uid + tok] = Date.now(); closeInfo(); paint(); }, function () { closeInfo(); paint(); });
         }, 'primary');
         ib.disabled = done; acts.appendChild(ib);
       }
@@ -198,8 +198,8 @@
   var cardEl = null, cardKey = '', skipped = {};
   function inviteUI() {
     var tok = room() && room().token ? room().token() : '';
-    var i = freshInvites().filter(function (x) { return !skipped[x.from + x.at]; }).sort(function (a, b) { return b.at - a.at; })[0];
-    var key = i ? i.from + i.at : '';
+    var i = freshInvites().filter(function (x) { return !skipped[x.from + x.room]; }).sort(function (a, b) { return b.at - a.at; })[0];
+    var key = i ? i.from + i.room : '';
     if (key === cardKey && (!key || (cardEl && cardEl.isConnected))) return;
     if (cardEl) cardEl.remove(); cardEl = null; cardKey = '';
     if (!i || document.getElementById('fr-wait')) return;
@@ -259,12 +259,35 @@
       else {
         var b = btn(r.done ? T('invited') : T('invite'), function (bt) {
           busy(bt);
-          run(api().invite(r.uid, tok)).then(function () { invited[r.uid + tok] = Date.now(); renderHere(); }, function () { hereSig = ''; renderHere(); });
+          run(sendInvite(r.uid, tok)).then(function () { invited[r.uid + tok] = Date.now(); renderHere(); }, function () { hereSig = ''; renderHere(); });
         }, 'primary');
         b.disabled = r.done; row.appendChild(b);
       }
       here.appendChild(row);
     });
+  }
+
+  /* mes invitations envoyées depuis cet onglet : gardées en vie tant que je suis dans la salle, retirées quand je la quitte */
+  var SENT = 'a2g-invited', mineSent = {};
+  try { mineSent = JSON.parse(sessionStorage.getItem(SENT) || '{}') || {}; } catch (e) {}
+  function keepSent() { try { sessionStorage.setItem(SENT, JSON.stringify(mineSent)); } catch (e) {} }
+  function sendInvite(uid, tok) {
+    return api().invite(uid, tok).then(function () { mineSent[uid] = { tok: tok, at: Date.now() }; keepSent(); });
+  }
+  function watchSent() {
+    if (!user || !api()) return;
+    var now = Date.now(), tok = !page && room() && room().token && document.body.classList.contains('in-room') ? room().token() : '';
+    Object.keys(mineSent).forEach(function (to) {
+      var s = mineSent[to], done = false;
+      if (tok === s.tok) {
+        delete s.gone;
+        if (room().here && room().here(to)) done = true;                 // il est arrivé
+        else if (now - s.at >= 45000) { s.at = now; api().refreshInvite(to).catch(function () { delete mineSent[to]; keepSent(); }); }
+      } else if (!s.gone) s.gone = now;
+      else if (now - s.gone >= 8000) done = true;                        // salle quittée
+      if (done) { delete mineSent[to]; api().cancelInvite(to); }
+    });
+    keepSent();
   }
 
   function joinRoomOf(inv) {
@@ -355,7 +378,7 @@
         var done = Date.now() - (invited[uid + tok] || 0) < 20000;   // on peut réinviter après 20 s
         var ib = btn(done ? T('invited') : T('invite'), function (b) {
           busy(b);
-          run(api().invite(uid, tok)).then(function () { invited[uid + tok] = Date.now(); paint(); }, function () { paint(); });
+          run(sendInvite(uid, tok)).then(function () { invited[uid + tok] = Date.now(); paint(); }, function () { paint(); });
         }, 'primary');
         ib.disabled = !!done; row.appendChild(ib);
       }
@@ -384,7 +407,7 @@
   }
   function announce() {                    // petit message quand une demande ou une invitation arrive
     var now = data.requests.map(function (u) { return { id: 'r' + u, uid: u, k: 'wants' }; })
-      .concat(freshInvites().map(function (i) { return { id: 'i' + i.from + i.at, uid: i.from, k: 'inv' }; }));
+      .concat(freshInvites().map(function (i) { return { id: 'i' + i.from + i.room, uid: i.from, k: 'inv' }; }));
     now.forEach(function (n) {
       if (seen && seen[n.id]) return;
       api().card(n.uid).then(function (c) { if (c) { cards[n.uid] = c; if (!page && back.hidden && n.k !== 'inv') toast(c.name + ' ' + T(n.k)); paint(); inviteUI(); } }).catch(function () {});
@@ -424,7 +447,7 @@
   else if (page) paint();
   new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   setInterval(function () { paint(); inviteUI(); }, 60000);
-  setInterval(function () { renderHere(); inviteUI(); }, 2500);     // « Déjà ici » à jour                     // les invitations expirent après 30 minutes
+  setInterval(function () { renderHere(); inviteUI(); watchSent(); }, 2500);     // « Déjà ici » à jour                     // les invitations expirent après 30 minutes
 
   // invitation acceptée depuis une autre salle : la page s'est rechargée, on entre maintenant
   var pend = null; if (!page) try { pend = sessionStorage.getItem('a2g-invite'); sessionStorage.removeItem('a2g-invite'); } catch (e) {}
