@@ -218,7 +218,7 @@
     // Données
     var d = section(T('s_data'));
     btnRow(d, T('clear_hist'), function () { r.clearHistory(); r.toast(T('cleared')); });
-    if (deferredInstall) btnRow(d, T('install'), function () { var ev = deferredInstall; deferredInstall = null; try { ev.prompt(); } catch (e) {} render(); });
+    if (deferredInstall && !(window.a2gInstalled && window.a2gInstalled())) btnRow(d, T('install'), function () { var ev = deferredInstall; deferredInstall = null; try { ev.prompt(); } catch (e) {} render(); });
     // les sections repliées par l'utilisateur le restent
     var closed = Array.prototype.map.call(shown.querySelectorAll('details:not([open]) > summary span'), function (x) { return x.textContent; });
     Array.prototype.forEach.call(bodyBox.querySelectorAll('details'), function (x) { if (closed.indexOf(x.querySelector('summary span').textContent) >= 0) x.open = false; });
@@ -388,7 +388,7 @@
       var slot = $('ad-slot'); if (slot) slot.hidden = false;
       try { ads.load($('ad-box')); } catch (e) {}
     }
-    window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); if (!(window.a2gInstalled && window.a2gInstalled())) deferredInstall = e; });
+    window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferredInstall = e; });
     window.addEventListener('appinstalled', function () { deferredInstall = null; });
     R().onCfg(function () { if (openFlag) render(); });
     window.a2gDrawer = { open: open, close: close };

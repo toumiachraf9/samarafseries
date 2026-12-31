@@ -8,5 +8,14 @@
   if ((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true) mark();
   window.addEventListener('appinstalled', mark);
   if (navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then(function (l) { if (l.length) mark(); }).catch(function () {});
-  window.addEventListener('beforeinstallprompt', function (e) { if (window.a2gInstalled()) e.preventDefault(); });
+  window.addEventListener('beforeinstallprompt', function (e) {
+    if (!window.a2gInstalled()) return;
+    e.preventDefault();
+    // l'application a peut-être été désinstallée depuis : si le téléphone le confirme, on repropose l'installation
+    if (navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then(function (l) {
+      if (l.length) return;
+      try { localStorage.removeItem(KEY); } catch (x) {}
+      window.dispatchEvent(new Event('a2g-push'));          // le menu ☰ et la cloche se mettent à jour
+    }).catch(function () {});
+  });
 })();
