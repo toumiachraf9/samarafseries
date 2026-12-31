@@ -574,7 +574,8 @@
         console.error('[fichier]', e);
         if (e && e.message === 'stall' && id === xferId && tries < 4) {
           try { c.close(); } catch (x) {}
-          setTimeout(function () { sendWholeFile(pid, tries + 1, from); }, 2000 * (tries + 1));
+          // l'ami redemande la suite depuis son dernier point enregistré : on lui laisse le temps avant de renvoyer depuis « from »
+          setTimeout(function () { if (sendConn[pid] === c) sendWholeFile(pid, tries + 1, from); }, 15000);
           return;
         }
         if (id === xferId) {
@@ -2592,7 +2593,9 @@
         if (isHost) { gApply(d.act, String(d.cid || '').slice(0, 40), String(d.name || '').slice(0, 20)); gBroadcast(); }
         break;
       case 'react': applyReact(d.mid, d.e); break;
+      case 'ack': delete outbox[d.mid]; break;
       case 'chat':
+        if (isHost && c && d.mid) { try { c.send({ t: 'ack', mid: d.mid }); } catch (e) {} }   // aussi pour un doublon
         delete typers[d.cid]; renderTyping();
         if (typeof d.text !== 'string') break;
         if (d.mid) { if (seenMids[d.mid]) break; seenMids[d.mid] = 1; }
@@ -5725,6 +5728,17 @@
     clearTimeout(flashSend.f); flashSend.f = setTimeout(function () { sendBtn.classList.remove('fly'); }, 700);
     if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) {} }
   }
+  // messages de l'ami gardés jusqu'à l'accusé de réception de l'hôte, puis renvoyés si besoin
+  var outbox = {};
+  setInterval(function () {
+    var c = openConns()[0];
+    if (isHost || !c) return;
+    Object.keys(outbox).forEach(function (mid) {
+      if (Date.now() - outbox[mid].at < 4000) return;
+      outbox[mid].at = Date.now();
+      try { c.send(outbox[mid].msg); } catch (e) {}
+    });
+  }, 2000);
   function sendComposed() {
     var text = msgIn.value.trim();
     if (!text && !pendingPhotos.length) return;
@@ -5740,7 +5754,9 @@
       seenMids[mid] = 1;
       if (isHost) pushHistory(mid, myName, text, myCid, ts, null, myColor());
       setTimeout(function () { addMsg(myName, text, 'me', ts, myColor()); tagMsg(mid); attachQuote(msgsBox.lastElementChild, rq); }, 300);
-      broadcast({ t: 'chat', name: myName, text: text, cid: myCid, mid: mid, ts: ts, rq: rq || undefined, color: myColor() });
+      var out = { t: 'chat', name: myName, text: text, cid: myCid, mid: mid, ts: ts, rq: rq || undefined, color: myColor() };
+      if (!isHost) outbox[mid] = { msg: out, at: Date.now() };
+      broadcast(out);
       lastTypingSent = 0;
     }
     msgIn.value = ''; autoGrow();
