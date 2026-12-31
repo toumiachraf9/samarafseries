@@ -2,7 +2,8 @@
 (function () {
   'use strict';
   var URL_DIAG = 'https://a2g-diag.toumiachraf9.workers.dev';
-  var session = Math.random().toString(36).slice(2, 8), count = 0, seen = {};
+  var session = Math.random().toString(36).slice(2, 8), count = 0, seen = {}, journal = [], started = Date.now();
+  function note(m) { journal.push(Math.round((Date.now() - started) / 1000) + 's ' + String(m).slice(0, 110)); if (journal.length > 8) journal.shift(); }
 
   function clean(x) {
     var s = x && x.message ? (x.name || 'Error') + ': ' + x.message : typeof x === 'string' ? x : x && x.type ? 'event:' + x.type : typeof x;
@@ -12,13 +13,27 @@
       .replace(/samaraf-series-\S+|\b\d{6,}\b/g, '[id]')
       .slice(0, 300);
   }
-  function report(kind, detail) {
+  // où l'erreur s'est produite : fonctions, fichiers et lignes (adresses raccourcies au nom du fichier)
+  function trace(err) {
+    if (!err || !err.stack) return '';
+    return String(err.stack).split('\n').filter(function (l) { return /^\s*at |@/.test(l); }).slice(0, 6).map(function (l) {
+      return l.trim().replace(/(https?|blob):[^\s)]*\//g, '').replace(/\?[^:\s)]*/g, '').replace(/#[^:\s)]*/g, '');
+    }).join(' | ').slice(0, 500);
+  }
+  function connexions() {
+    return (window.__a2gPCs || []).filter(function (p) { return p.connectionState !== 'closed'; }).slice(-6)
+      .map(function (p) { return p.connectionState + '/' + p.iceConnectionState; }).join(', ');
+  }
+  function report(kind, detail, err) {
     var key = kind + detail;
     if (count >= 15 || seen[key]) return;   // jamais de rafale
     seen[key] = 1; count++;
     var v = document.querySelector('video'), x = document.getElementById('xfer');
     var body = {
-      session: session, kind: kind, detail: detail,
+      session: session, kind: kind, detail: detail, trace: trace(err),
+      video: v ? 'durée ' + Math.round(v.duration || 0) + ' s, pause ' + v.paused + ', réseau ' + v.networkState + ', tampon jusqu’à ' + (v.buffered.length ? Math.round(v.buffered.end(v.buffered.length - 1)) : 0) + ' s' : '',
+      connexions: connexions(), online: navigator.onLine, visible: document.visibilityState,
+      since: Math.round((Date.now() - started) / 1000), journal: journal.join(' / '),
       page: location.pathname.split('/').pop(),
       time: v ? Math.round(v.currentTime) : null,
       ready: v ? v.readyState : null,
@@ -31,14 +46,27 @@
 
   window.addEventListener('error', function (e) {
     if (e.target && e.target.tagName === 'VIDEO') report('erreur vidéo', 'code ' + (e.target.error && e.target.error.code));
-    else if (e.message) report('erreur JS', clean(e.message) + ' @ ' + String(e.filename || '').split('/').pop().split('?')[0] + ':' + e.lineno);
+    else if (e.message) report('erreur JS', clean(e.message) + ' @ ' + String(e.filename || '').split('/').pop().split('?')[0] + ':' + e.lineno + ':' + e.colno, e.error);
   }, true);
-  window.addEventListener('unhandledrejection', function (e) { report('promesse rejetée', clean(e.reason)); });
+  window.addEventListener('unhandledrejection', function (e) { report('promesse rejetée', clean(e.reason), e.reason); });
   var orig = console.error;
   console.error = function () {
     orig.apply(console, arguments);
-    try { report('console', Array.prototype.map.call(arguments, clean).join(' ').slice(0, 300)); } catch (e) {}
+    try {
+      var err = Array.prototype.filter.call(arguments, function (a) { return a && a.stack; })[0];
+      report('console', Array.prototype.map.call(arguments, clean).join(' ').slice(0, 300), err);
+    } catch (e) {}
   };
+  var origWarn = console.warn;
+  console.warn = function () {
+    origWarn.apply(console, arguments);
+    try { note('warn ' + Array.prototype.map.call(arguments, clean).join(' ')); } catch (e) {}
+  };
+  ['online', 'offline'].forEach(function (n) { window.addEventListener(n, function () { note('réseau ' + n); }); });
+  document.addEventListener('visibilitychange', function () { note('page ' + document.visibilityState); });
+  ['play', 'pause', 'seeking', 'waiting'].forEach(function (n) {
+    document.addEventListener(n, function (e) { if (e.target.tagName === 'VIDEO') note(n + ' à ' + Math.round(e.target.currentTime) + ' s'); }, true);
+  });
 
   // blocage de plus de 8 s pendant la lecture
   var timer = null, stalls = 0;
