@@ -1,7 +1,7 @@
 /* Style « billet » des fenêtres du site (choisi : C2 graphite). Les couleurs suivent le thème de chacun (--tc0, --tc1, --accent). */
 (function () {
   'use strict';
-  var BOX = 'html body .mmodal .mmodal-box, html body #fr-card .fr-card, html body #fr-info .fr-info-card';
+  var BOX = 'html body #fr-wait .fr-card, html body .mmodal .mmodal-box, html body #fr-card .fr-card, html body #fr-info .fr-info-card';
   function each(suffix) { return BOX.split(',').map(function (s) { return s.trim() + suffix; }).join(','); }
   /* titre de catégorie, en haut de chaque billet */
   var HEAD = {
@@ -11,7 +11,8 @@
     '.a2g-confirm[data-k=clear] .mmodal-box': ['Messages', 'Messages', 'الرسائل'],
     '.a2g-confirm[data-k=unfriend] .mmodal-box': ['Amis', 'Friends', 'الأصدقاء'],
     '#fr-card .fr-card': ['Invitation', 'Invitation', 'دعوة'],
-    '#fr-info .fr-info-card': ['Profil', 'Profile', 'الملف الشخصي']
+    '#fr-info .fr-info-card': ['Profil', 'Profile', 'الملف الشخصي'],
+    '#fr-wait .fr-card': ['Salle', 'Room', 'الغرفة']
   };
   var labels = Object.keys(HEAD).map(function (k) {
     var t = HEAD[k];
@@ -40,6 +41,12 @@
     'html body .mmodal .mmodal-btns .btn,html body #fr-card .fr-btns .btn,html body #fr-info .fr-btns .btn{flex:1;width:auto;max-width:170px;min-height:40px;margin:0;padding:8px 10px;border:0;border-radius:13px;background:var(--tk-soft);color:var(--tk-ink);font-family:inherit;font-size:14px;font-weight:600;line-height:1.3;box-shadow:none}' +
     'html body .mmodal .mmodal-btns .btn.primary,html body #fr-card .fr-btns .btn.primary,html body #fr-info .fr-btns .btn.primary{background:var(--accent,#f4f5f7);color:var(--accent-ink,#14161b)}' +
     'html body #fr-info .fr-btns .btn.danger{background:var(--tk-soft);color:#ff9aa8}' +
+    /* attente « Connexion à la salle » : au milieu de l'écran */
+    'html body #fr-wait{align-items:center;background:rgba(4,7,12,.66)}' +
+    'html body #fr-wait .fr-ban{flex-direction:column;gap:14px;text-align:center}html body #fr-wait .fr-ban div{flex:none;width:100%}' +
+    'html body #fr-wait .fr-ban p{margin:0;font-size:15px;color:var(--tk-ink);opacity:1}html body #fr-wait .fr-ban p+p{margin-top:6px;font-size:13px;color:var(--tk-mute)}' +
+    'html body #fr-wait .fr-spin{width:46px;height:46px;border-width:4px;border-color:var(--tk-soft);border-top-color:var(--accent,#f4f5f7)}' +
+    'html body #fr-wait .fr-btns{justify-content:center}html body #fr-wait .fr-btns .btn{flex:1;max-width:170px;min-height:40px;padding:8px 10px;border:0;border-radius:13px;background:var(--tk-soft);color:var(--tk-ink);font-size:14px;font-weight:600}' +
     /* invitation et profil */
     'html body #fr-card .fr-ban p{color:var(--tk-mute);opacity:1}' +
     'html body #fr-card .fr-av,html body #fr-info .fr-big{border-radius:32px;box-shadow:none;background-color:var(--tk-soft)}' +

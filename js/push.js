@@ -5,12 +5,12 @@
   'use strict';
   var API = 'https://a2g-salles.toumiachraf9.workers.dev';
   var TXT = {
-    fr: { open: 'Pour les notifications, ouvrez l’application installée.', on: '🔔 Activer les notifications', off: 'Désactiver les notifications', wait: 'Activation…', full: 'Notifications activées, même quand l’application est fermée.', local: 'Notifications activées tant que l’application reste ouverte.', denied: 'Notifications bloquées : autorisez-les dans les réglages du navigateur.', ios: 'Pour les notifications, installez l’application : Partager puis « Sur l’écran d’accueil ».', install: 'Pour les notifications, installez l’application : menu ⋮ du navigateur puis « Installer l’application ».', inv: 'vous invite dans sa salle', req: 'veut être votre ami' },
-    en: { open: 'To get notifications, open the installed app.', on: '🔔 Turn on notifications', off: 'Turn off notifications', wait: 'Turning on…', full: 'Notifications are on, even when the app is closed.', local: 'Notifications are on while the app stays open.', denied: 'Notifications are blocked: allow them in your browser settings.', ios: 'To get notifications, install the app: Share, then “Add to Home Screen”.', install: 'To get notifications, install the app: browser menu ⋮, then “Install app”.', inv: 'invites you to their room', req: 'wants to be your friend' },
-    ar: { open: 'لتصلك الإشعارات افتح التطبيق المثبّت.', on: '🔔 تفعيل الإشعارات', off: 'إيقاف الإشعارات', wait: 'جارٍ التفعيل…', full: 'الإشعارات مفعّلة حتى عندما يكون التطبيق مغلقًا.', local: 'الإشعارات مفعّلة ما دام التطبيق مفتوحًا.', denied: 'الإشعارات محظورة: اسمح بها من إعدادات المتصفح.', ios: 'لتصلك الإشعارات ثبّت التطبيق: «مشاركة» ثم «إضافة إلى الشاشة الرئيسية».', install: 'لتصلك الإشعارات ثبّت التطبيق: قائمة المتصفح ⋮ ثم «تثبيت التطبيق».', inv: 'يدعوك إلى غرفته', req: 'يريد أن يكون صديقك' }
+    fr: { open: 'Pour les notifications, ouvrez l’application installée.', on: '🔔 Activer les notifications', off: 'Désactiver les notifications', wait: 'Activation…', full: 'Notifications activées, même quand l’application est fermée.', local: 'Notifications activées tant que l’application reste ouverte.', denied: 'Notifications bloquées : autorisez-les dans les réglages du navigateur.', ios: 'Pour les notifications, installez l’application : Partager puis « Sur l’écran d’accueil ».', install: 'Pour les notifications, installez l’application : menu ⋮ du navigateur puis « Installer l’application ».', inv: 'vous invite dans sa salle', req: 'veut être votre ami', why: 'Raison :' },
+    en: { open: 'To get notifications, open the installed app.', on: '🔔 Turn on notifications', off: 'Turn off notifications', wait: 'Turning on…', full: 'Notifications are on, even when the app is closed.', local: 'Notifications are on while the app stays open.', denied: 'Notifications are blocked: allow them in your browser settings.', ios: 'To get notifications, install the app: Share, then “Add to Home Screen”.', install: 'To get notifications, install the app: browser menu ⋮, then “Install app”.', inv: 'invites you to their room', req: 'wants to be your friend', why: 'Reason:' },
+    ar: { open: 'لتصلك الإشعارات افتح التطبيق المثبّت.', on: '🔔 تفعيل الإشعارات', off: 'إيقاف الإشعارات', wait: 'جارٍ التفعيل…', full: 'الإشعارات مفعّلة حتى عندما يكون التطبيق مغلقًا.', local: 'الإشعارات مفعّلة ما دام التطبيق مفتوحًا.', denied: 'الإشعارات محظورة: اسمح بها من إعدادات المتصفح.', ios: 'لتصلك الإشعارات ثبّت التطبيق: «مشاركة» ثم «إضافة إلى الشاشة الرئيسية».', install: 'لتصلك الإشعارات ثبّت التطبيق: قائمة المتصفح ⋮ ثم «تثبيت التطبيق».', inv: 'يدعوك إلى غرفته', req: 'يريد أن يكون صديقك', why: 'السبب:' }
   };
   var OFF = 'a2g-push-off', UID = 'a2g-push-uid';
-  var full = false, working = false, uid = '';
+  var full = false, working = false, uid = '', why = '';
   function lang() { var l = (document.documentElement.lang || 'en').slice(0, 2); return TXT[l] ? l : 'en'; }
   function T(k) { return TXT[lang()][k]; }
   function get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
@@ -40,8 +40,8 @@
         return s || x[0].pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(x[1].key) });
       });
     }).then(function (s) { return post('/push/sub', { sub: s.toJSON(), lang: lang() }); })
-      .then(function () { full = true; set(UID, mine); changed(); })
-      .catch(function (e) { full = false; console.warn('[notifications]', e && e.message || e); changed(); });
+      .then(function () { full = true; why = ''; set(UID, mine); changed(); })
+      .catch(function (e) { full = false; why = String(e && e.message || e).slice(0, 80); console.warn('[notifications]', why); changed(); });
   }
   function unsubscribe() {
     full = false; set(UID, '');
@@ -75,7 +75,10 @@
     var b = document.createElement('button'); b.type = 'button'; b.className = 'btn small';
     b.textContent = T(working ? 'wait' : enabled() ? 'off' : 'on'); b.disabled = working;
     b.addEventListener('click', toggle); box.appendChild(b);
-    if (enabled() && !working) note(full ? 'full' : 'local');
+    if (enabled() && !working) {
+      note(full ? 'full' : 'local');
+      if (!full && why) { var w = document.createElement('small'); w.textContent = T('why') + ' ' + why; w.style.cssText = 'opacity:.6;overflow-wrap:anywhere'; box.appendChild(w); }
+    }
     return box;
   }
 
@@ -88,6 +91,9 @@
   }
   window.addEventListener('a2g-user', function (e) { onUser(e.detail); });
   if (window.__a2gUser) onUser(window.__a2gUser);
+
+  // échec précédent (réseau, serveur pas à jour) : on réessaie au retour sur l'application
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && uid && !full) subscribe(); });
 
   window.a2gPush = {
     row: row,
