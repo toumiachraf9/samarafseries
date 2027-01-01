@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mode test du Worker</title>
+<style>body{font:17px system-ui;background:#0f141b;color:#eee;padding:20px;text-align:center}button,a{display:block;width:100%;box-sizing:border-box;margin:14px 0;padding:14px;font:inherit;border-radius:10px;border:0;background:#2b3a4f;color:#fff;text-decoration:none}</style>
+</head><body>
+<h3>Mode test du Worker</h3>
+<p id="etat"></p>
+<button id="on">Activer sur cet appareil</button>
+<button id="off">Désactiver</button>
+<a href="app.html">Ouvrir le site</a>
+<script>
+function show() {
+  var on = false; try { on = localStorage.getItem('a2g_sig') === '1'; } catch (e) {}
+  document.getElementById('etat').textContent = on ? 'ACTIVÉ : Worker, avec PeerJS en secours' : 'Désactivé : PeerJS comme d’habitude';
+}
+document.getElementById('on').onclick = function () { try { localStorage.setItem('a2g_sig', '1'); } catch (e) {} show(); };
+document.getElementById('off').onclick = function () { try { localStorage.removeItem('a2g_sig'); } catch (e) {} show(); };
+show();
+</script>
+</body></html>

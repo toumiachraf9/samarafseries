@@ -2928,6 +2928,32 @@
     }).observe(el, { childList: true, characterData: true, subtree: true });
   })();
   var evictions = 0;
+  // Mise en relation : PeerJS (public) + notre Worker « a2g-signal ».
+  // L'hôte s'inscrit sur les deux. L'ami ne passe par le Worker qu'en mode test (test-worker.html), avec PeerJS en secours.
+  var SIG = { host: 'a2g-signal.toumiachraf9.workers.dev', port: 443, secure: true, path: '/' };
+  var sigDown = false, sigStep = 0, sigJoin = null;
+  function sigTest() { try { return localStorage.getItem('a2g_sig') === '1'; } catch (e) { return false; } }
+  function ajouterSecondRelais(main, id, token) {
+    if (main.alt) return;
+    var alt = main.alt = new Peer(id, Object.assign({}, PEER_OPTS, SIG, token ? { token: token } : {})), viaAlt = {};
+    var connect = main.connect.bind(main), destroy = main.destroy.bind(main);
+    main.connect = function (pid, opts) { return viaAlt[pid] && alt.open ? alt.connect(pid, opts) : connect(pid, opts); };
+    main.destroy = function () { try { alt.destroy(); } catch (e) {} destroy(); };
+    main.on('connection', function (c) { viaAlt[c.peer] = c.provider === alt; });
+    alt.on('connection', function (c) { main.emit('connection', c); });
+    alt.on('disconnected', function () { setTimeout(function () { if (!alt.destroyed) try { alt.reconnect(); } catch (e) {} }, 5000); });
+    alt.on('error', function (e) { console.warn('[worker]', e.type); });   // sans effet sur la salle : PeerJS reste actif
+  }
+  // l'ami en mode test : si le Worker ne répond pas (ou ignore cette salle), on repart avec PeerJS
+  function secoursPeerJS(mine, raison) {
+    if (peer !== mine || sigDown || isHost || openConns().length || !sigJoin) return false;
+    sigDown = true;
+    console.warn('[worker] secours PeerJS :', raison);
+    try { mine.destroy(); } catch (e) {}
+    peer = null;
+    joinRoom(sigJoin.id, sigJoin.code, true, sigStep);
+    return true;
+  }
   function startPeerNow(id, onOpen) {
     if (typeof Peer === 'undefined') {
       $('home-error').textContent = tr('m_direct_load_fail');
@@ -2937,7 +2963,14 @@
     if (isHost) applyRoute(routePref()); else if (ICE_FULL) applyRoute('auto');
     PEER_OPTS.config.iceTransportPolicy = (isHost ? routePref() === 'relay' : relayOnly) ? 'relay' : 'all';   // hôte : réglage choisi ; ami : relais après un échec
     var token = id ? deviceToken() : '';
-    peer = id ? new Peer(id, token ? Object.assign({}, PEER_OPTS, { token: token }) : PEER_OPTS) : new Peer(PEER_OPTS);
+    var viaWorker = !id && !isHost && sigTest() && !sigDown && sigStep < 2;   // 3e essai : toujours PeerJS
+    peer = id ? new Peer(id, token ? Object.assign({}, PEER_OPTS, { token: token }) : PEER_OPTS)
+      : new Peer(viaWorker ? Object.assign({}, PEER_OPTS, SIG) : PEER_OPTS);
+    var cur = peer;
+    if (viaWorker) {
+      cur.on('error', function (e) { if (/peer-unavailable|network|server-error|socket-/.test(e.type)) secoursPeerJS(cur, e.type); });
+      setTimeout(function () { if (!cur.open && !cur.destroyed) secoursPeerJS(cur, 'pas de réponse'); }, 6000);
+    }
     // ancienne session encore ouverte côté serveur : avec le même jeton il nous accepte mais n'envoie pas « open ».
     // On ferme alors cette liaison (ce qui libère l'ID) et on recommence aussitôt.
     if (token) {
@@ -2952,6 +2985,7 @@
     }
     peer.on('open', function (pid) {
       evictions = 0;
+      if (id && isHost) try { ajouterSecondRelais(cur, id, token); } catch (e) { console.warn('[worker]', e); }
       if (firstOpen) { firstOpen = false; onOpen(pid); }
       else if (!isHost && !openConns().length) { try { setupConn(peer.connect(peerId(roomId), { reliable: true })); } catch (e) {} }   // lien de signalisation rétabli
     });
@@ -2968,6 +3002,7 @@
       }
     });
     peer.on('error', function (e) {
+      if (viaWorker && (sigDown || peer !== cur)) return;
       if (e.type === 'peer-unavailable') {
         if (isHost) return;                                   // un ami est parti : la salle reste ouverte, sans message
         if (joinedOnce) {                                   // déjà entré dans la salle : on réessaie, sans renvoyer à l'accueil
@@ -4846,14 +4881,14 @@
   // Les candidats ICE passent un par un par le serveur PeerJS et peuvent se perdre : tant que la liaison
   // n'est pas ouverte, on les renvoie, espacés (un doublon est sans effet).
   function renvoyerCandidats(c) {
-    var pc = c.peerConnection, liste = [], moi = peer;
+    var pc = c.peerConnection, liste = [], salle = peer, moi = c.provider || peer;
     if (!pc || !pc.addEventListener) return;
     pc.addEventListener('icecandidate', function (e) { if (e.candidate) liste.push(e.candidate); });
     [4000, 10000].forEach(function (delai) {
       setTimeout(function () {
         liste.slice().forEach(function (cand, i) {
           setTimeout(function () {
-            if (c.open || peer !== moi || !moi || !moi.socket || pc.signalingState === 'closed') return;
+            if (c.open || peer !== salle || !moi || !moi.socket || pc.signalingState === 'closed') return;
             moi.socket.send({ type: 'CANDIDATE', payload: { candidate: cand, type: c.type, connectionId: c.connectionId }, dst: c.peer });
           }, i * 150);
         });
@@ -4861,7 +4896,9 @@
     });
   }
   function joinRoom(id, code, afterRelayFail, step) {
-    step = step || 0;   // 0 et 1 : automatique (P2P possible), 2 : relais seul
+    step = step || 0;
+    sigStep = step; sigJoin = { id: id, code: code };
+    if (!afterRelayFail) sigDown = false;   // 0 et 1 : automatique (P2P possible), 2 : relais seul
     if (!afterRelayFail) relayOnly = false;   // nouvelle entrée : on tente d'abord la connexion directe
     isHost = false; roomId = id; roomCode = code; roomMode = 'stream';
     joinedOnce = false; noReconnect = false; lastTry = Date.now();
@@ -4878,7 +4915,7 @@
         iceResume(p).then(function (res) {
         if (myTry !== joinTry || jc.open || isHost) return;   // pour le diagnostic : l'hôte a-t-il répondu, et où la liaison bloque-t-elle ?
         console.error('[rejoindre] essai ' + (step + 1) + (relayOnly ? ' relais' : ' auto') + ' : ' +
-          (p && p.remoteDescription ? 'hôte a répondu, ICE ' + p.iceConnectionState : 'aucune réponse de l’hôte') + (turnOk ? ', relais chargé' : ', SANS relais') + ' | ' + res);
+          (p && p.remoteDescription ? 'hôte a répondu, ICE ' + p.iceConnectionState : 'aucune réponse de l’hôte') + (turnOk ? ', relais chargé' : ', SANS relais') + (peer && peer.options && peer.options.host === SIG.host ? ', Worker' : ', PeerJS') + ' | ' + res);
         if (step < 2) {
           relayOnly = step === 1;   // deux essais avec P2P possible, puis relais seul
           try { peer.destroy(); } catch (e) {}
