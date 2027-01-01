@@ -197,22 +197,33 @@
   function mount(n) { (document.fullscreenElement || document.body).appendChild(n); }
   /* grande carte quand on reçoit une invitation (la cloche seule passait inaperçue) */
   var cardEl = null, cardKey = '', skipped = {};
+  // une invitation n'ouvre sa grande carte qu'une fois : après un rechargement ou un changement de page, elle reste seulement dans la cloche
+  var SHOWN = 'a2g-inv-shown', before = {};
+  try { before = JSON.parse(localStorage.getItem(SHOWN) || '{}') || {}; } catch (e) {}
+  function invKey(i) { return i.from + i.room + i.at; }
+  function markShown(k) {
+    try {
+      var m = JSON.parse(localStorage.getItem(SHOWN) || '{}') || {}, now = Date.now();
+      Object.keys(m).forEach(function (x) { if (now - m[x] > 10 * 60000) delete m[x]; });
+      m[k] = now; localStorage.setItem(SHOWN, JSON.stringify(m));
+    } catch (e) {}
+  }
   function inviteUI() {
     var tok = room() && room().token ? room().token() : '';
-    var i = freshInvites().filter(function (x) { return !skipped[x.from + x.room]; }).sort(function (a, b) { return b.at - a.at; })[0];
-    var key = i ? i.from + i.room : '';
+    var i = freshInvites().filter(function (x) { return !skipped[invKey(x)] && !before[invKey(x)]; }).sort(function (a, b) { return b.at - a.at; })[0];
+    var key = i ? invKey(i) : '';
     if (key === cardKey && (!key || (cardEl && cardEl.isConnected))) return;
     if (cardEl) cardEl.remove(); cardEl = null; cardKey = '';
     if (!i || document.getElementById('fr-wait')) return;
     var c = cards[i.from];
     if (!c) { need(i.from); return; }          // la fiche arrive : paint() rappellera inviteUI
-    cardKey = key;
+    cardKey = key; markShown(key);
     var ov = el('div', 'fr-ov'); ov.id = 'fr-card';
     var cd = el('div', 'fr-card'); cd.setAttribute('role', 'alertdialog'); cd.dir = document.documentElement.lang === 'ar' ? 'rtl' : 'ltr';
     var av = el('span', 'fr-av', c.avatar ? '' : (c.name || '?').charAt(0).toUpperCase()); if (c.avatar) av.style.backgroundImage = 'url("' + c.avatar.replace(/["\\\n]/g, '') + '")';
     var head = el('div', 'fr-ban'), who = el('div'), acts = el('div', 'fr-btns');
     who.appendChild(el('b', '', c.name)); who.appendChild(el('p', '', T('invCard'))); head.appendChild(av); head.appendChild(who);
-    acts.appendChild(btn(T('later'), function () { skipped[key] = 1; inviteUI(); }));
+    acts.appendChild(btn(T('later'), function () { skipped[key] = 1; inviteUI(); api().dropInvite(i.from); }));   // « Ignorer » la retire aussi de la cloche
     acts.appendChild(btn(T('join'), function () { skipped[key] = 1; inviteUI(); joinRoomOf(i); }, 'primary'));
     cd.appendChild(head); cd.appendChild(acts);
     ov.appendChild(cd); mount(ov); if (ov.id === 'fr-card') cardEl = ov;
@@ -451,13 +462,13 @@
   }
   function announce() {                    // petit message quand une demande ou une invitation arrive
     var now = data.requests.map(function (u) { return { id: 'r' + u, uid: u, k: 'wants' }; })
-      .concat(freshInvites().map(function (i) { return { id: 'i' + i.from + i.room, uid: i.from, k: 'inv' }; }));
+      .concat(freshInvites().map(function (i) { return { id: 'i' + invKey(i), key: invKey(i), uid: i.from, k: 'inv' }; }));
     now.forEach(function (n) {
       if (seen && seen[n.id]) return;
       api().card(n.uid).then(function (c) { if (c) { cards[n.uid] = c; if (!page && back.hidden && n.k !== 'inv') toast(c.name + ' ' + T(n.k)); paint(); inviteUI(); } }).catch(function () {});
     });
     if (document.hidden && window.a2gPush) now.forEach(function (n) {
-      if (seen && seen[n.id]) return;
+      if ((seen && seen[n.id]) || before[n.key]) return;
       api().card(n.uid).then(function (c) { if (c) window.a2gPush.local(n.k === 'inv' ? 'inv' : 'req', c.name, n.uid, OKPIC.test(c.avatar) ? c.avatar : ''); }).catch(function () {});
     });
     seen = seen || {}; now.forEach(function (n) { seen[n.id] = 1; });
