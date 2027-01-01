@@ -1041,6 +1041,7 @@
   function receiveWhole(c) {
     if (rx && rx.conn) {
       try { rx.conn.close(); } catch (e) {}
+      rx.dead = true;   // remplacée : ses écritures encore en attente sont ignorées
       if (rx.w) rx.w.abort().catch(function () {});
     }
     var st = { conn: c, meta: null, id: null, got: 0, n: 0, written: 0, total: 0, lastAt: Date.now(), done: false,
@@ -1068,10 +1069,11 @@
       st.got += d.byteLength; st.n++;
       pvFeed(d);
       st.chain = st.chain.then(function () {
-        if (st.err) return;
+        if (st.err || st.dead) return;
         if (st.w) return st.w.write(d).then(function () { st.wbytes += d.byteLength; });
         st.parts.push(d);                                                    // secours : pas de disque disponible
       }).then(function () {
+        if (st.dead) return;
         st.written++;
         var pr = st.got / st.meta.size;
         if (!st.err && c.open && (pr - st.lastProg >= 0.001 || st.got >= st.meta.size)) {   // progression envoyée toutes les 0,1 % : l'hôte affiche les mêmes valeurs que l'ami
@@ -1086,6 +1088,7 @@
       }).then(function () {
         if (st.w && !st.err && !st.done && st.wbytes - st.ck >= 16777216) return checkpoint(st);
       }).catch(function (e) {
+        if (st.dead) return;   // écriture interrompue parce que la réception a été remplacée : ce n'est pas une panne
         st.err = e; console.error('[réception]', e);
         if (st.w) st.w.abort().catch(function () {});
       });
@@ -1204,7 +1207,7 @@
   function teardownRx() {
     var st = rx; rx = null; setXfer('');
     clearTimeout(askTimer);
-    if (st) { try { st.conn.close(); } catch (e) {} if (st.w) st.w.abort().catch(function () {}); }
+    if (st) { st.dead = true; try { st.conn.close(); } catch (e) {} if (st.w) st.w.abort().catch(function () {}); }
   }
   // redemande le fichier à l'hôte toutes les 3 s tant que l'envoi n'a pas commencé (une demande perdue bloquait tout)
   function askFile(c, key, src) {
@@ -4807,7 +4810,8 @@
   // même Wi-Fi : la liaison directe peut être bloquée par le routeur. Si la connexion ne s'ouvre pas,
   // on refait une fois la tentative en passant par le relais (accessible depuis le réseau local aussi).
   var relayOnly = false, joinTry = 0;
-  function joinRoom(id, code, afterRelayFail) {
+  function joinRoom(id, code, afterRelayFail, step) {
+    step = step || 0;   // 0 : automatique, 1 : relais seul, 2 : automatique à nouveau
     if (!afterRelayFail) relayOnly = false;   // nouvelle entrée : on tente d'abord la connexion directe
     isHost = false; roomId = id; roomCode = code; roomMode = 'stream';
     joinedOnce = false; noReconnect = false; lastTry = Date.now();
@@ -4819,15 +4823,18 @@
       jc.on('open', function () { if (myTry === joinTry && !isHost) enterRoom(); });   // la salle ne s'affiche qu'une fois l'hôte joint
       setTimeout(function () {
         if (myTry !== joinTry || jc.open || isHost) return;
-        if (!relayOnly) {
-          relayOnly = true;
+        var p = jc.peerConnection;   // pour le diagnostic : l'hôte a-t-il répondu, et où la liaison bloque-t-elle ?
+        console.error('[rejoindre] essai ' + (step + 1) + (relayOnly ? ' relais' : ' auto') + ' : ' +
+          (p && p.remoteDescription ? 'hôte a répondu, ICE ' + p.iceConnectionState : 'aucune réponse de l’hôte'));
+        if (step < 2) {
+          relayOnly = step === 0;
           try { peer.destroy(); } catch (e) {}
           peer = null;
-          joinRoom(id, code, true);
+          joinRoom(id, code, true, step + 1);
         } else {
           if ($('room').hidden) backHome(tr('m_relay_fail')); else sysOnce('join-fail', tr('m_relay_fail'), 60000);
         }
-      }, 10000);
+      }, 18000);   // une 4G lente peut demander plus de 10 s
     });
   }
 
