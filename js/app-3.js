@@ -2823,19 +2823,13 @@
   // Relais TURN : « openrelay » est un service public partagé, il peut être lent ou saturé.
   // Pour une connexion plus fiable, ajoute ici tes propres identifiants TURN (compte gratuit chez un fournisseur TURN),
   // puis garde openrelay en secours.
-  // openrelay : gardé en dernier, comme secours
-  var OPENRELAY = [
-    { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
-    { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
-    { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
-  ];
   var PEER_OPTS = {
     config: {
       iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
         { urls: 'stun:stun1.l.google.com:19302' }
-      ].concat(OPENRELAY),
-      iceCandidatePoolSize: 4
+      ],
+      iceCandidatePoolSize: 0
     }
   };
   // mêmes serveurs STUN/TURN pour la diffusion vidéo que pour la connexion PeerJS (indispensable sur 4G / Wi-Fi différents)
@@ -2855,9 +2849,12 @@
         if (!j || !j.iceServers || !j.iceServers.length) throw new Error('réponse sans serveur');
         if (turnOk) return;
         turnOk = true;
-        // ordre : STUN, Cloudflare, puis openrelay
-        var stun = PEER_OPTS.config.iceServers.filter(function (s) { return OPENRELAY.indexOf(s) < 0; });
-        PEER_OPTS.config.iceServers = stun.concat(j.iceServers, OPENRELAY);
+        // moins d'adresses Cloudflare = moins de candidats à transmettre (UDP, TCP et TLS suffisent)
+        var utiles = j.iceServers.map(function (srv) {
+          var urls = [].concat(srv.urls).filter(function (u) { return /^turn:.*:3478\?transport=(udp|tcp)$|^turns:.*:443\?transport=tcp$/.test(u); });
+          return urls.length ? { urls: urls, username: srv.username, credential: srv.credential } : null;
+        }).filter(Boolean);
+        PEER_OPTS.config.iceServers = PEER_OPTS.config.iceServers.concat(utiles.length ? utiles : j.iceServers);
         RTCCore.CONFIG.iceServers = PEER_OPTS.config.iceServers;
         ICE_FULL = null;   // la liste a changé : applyRoute doit repartir de la nouvelle
       })
@@ -2959,6 +2956,7 @@
       else if (!isHost && !openConns().length) { try { setupConn(peer.connect(peerId(roomId), { reliable: true })); } catch (e) {} }   // lien de signalisation rétabli
     });
     peer.on('connection', function (c) {
+      renvoyerCandidats(c);
       if (c.label === 'file') receiveWhole(c);
       else if (c.label === 'range') { if (isHost) rgServe(c); }
       else if (isHost) {
@@ -4845,6 +4843,23 @@
       return etat + ', moi ' + txt(loc) + ', reçus ' + txt(dist) + ', paires ' + paires;
     }).catch(function () { return etat; });
   }
+  // Les candidats ICE passent un par un par le serveur PeerJS et peuvent se perdre : tant que la liaison
+  // n'est pas ouverte, on les renvoie, espacés (un doublon est sans effet).
+  function renvoyerCandidats(c) {
+    var pc = c.peerConnection, liste = [], moi = peer;
+    if (!pc || !pc.addEventListener) return;
+    pc.addEventListener('icecandidate', function (e) { if (e.candidate) liste.push(e.candidate); });
+    [4000, 10000].forEach(function (delai) {
+      setTimeout(function () {
+        liste.slice().forEach(function (cand, i) {
+          setTimeout(function () {
+            if (c.open || peer !== moi || !moi || !moi.socket || pc.signalingState === 'closed') return;
+            moi.socket.send({ type: 'CANDIDATE', payload: { candidate: cand, type: c.type, connectionId: c.connectionId }, dst: c.peer });
+          }, i * 150);
+        });
+      }, delai);
+    });
+  }
   function joinRoom(id, code, afterRelayFail, step) {
     step = step || 0;   // 0 et 1 : automatique (P2P possible), 2 : relais seul
     if (!afterRelayFail) relayOnly = false;   // nouvelle entrée : on tente d'abord la connexion directe
@@ -4854,6 +4869,7 @@
     var myTry = ++joinTry;
     startPeer(null, function () {
       var jc = peer.connect(peerId(roomId), { reliable: true });
+      renvoyerCandidats(jc);
       setupConn(jc);
       jc.on('open', function () { if (myTry === joinTry && !isHost) enterRoom(); });   // la salle ne s'affiche qu'une fois l'hôte joint
       setTimeout(function () {
