@@ -1811,7 +1811,7 @@
       var x = f.copy || f.live;
       linkTok = tok; lastAttempt = { mode: 'join', name: name, id: x.id, code: x.code };
       if (f.copy) { revive = f.copy; reviveRoom(); }
-      else { revive = null; if (linkViaRelay) { relayOnly = true; joinRoom(x.id, x.code, true); } else joinRoom(x.id, x.code); }   // relais déjà nécessaire : inutile de retenter en direct (10 s de gagnées)
+      else { revive = null; joinRoom(x.id, x.code); }   // relais déjà nécessaire : inutile de retenter en direct (10 s de gagnées)
     });
   };
   // Stop / Clear : visibles au survol (PC) ou après un tap sur la vidéo (mobile), puis cachés de nouveau
@@ -2961,7 +2961,13 @@
     peer.on('connection', function (c) {
       if (c.label === 'file') receiveWhole(c);
       else if (c.label === 'range') { if (isHost) rgServe(c); }
-      else if (isHost) setupConn(c);
+      else if (isHost) {
+        setupConn(c);
+        setTimeout(function () {
+          if (c.open) return;
+          iceResume(c.peerConnection).then(function (res) { console.error('[hôte] liaison non ouverte (' + new Date().toLocaleTimeString() + ') ' + res); });
+        }, 15000);
+      }
     });
     peer.on('error', function (e) {
       if (e.type === 'peer-unavailable') {
@@ -4824,6 +4830,21 @@
   // même Wi-Fi : la liaison directe peut être bloquée par le routeur. Si la connexion ne s'ouvre pas,
   // on refait une fois la tentative en passant par le relais (accessible depuis le réseau local aussi).
   var relayOnly = false, joinTry = 0;
+  // diagnostic : quels chemins (candidats ICE) chaque côté a trouvés et reçus. Jamais d'adresse IP.
+  function iceResume(pc) {
+    if (!pc || !pc.getStats) return Promise.resolve('pas de liaison');
+    var etat = pc.iceConnectionState + '/' + pc.iceGatheringState;
+    return pc.getStats().then(function (stats) {
+      var loc = {}, dist = {}, paires = 0;
+      stats.forEach(function (r) {
+        if (r.type === 'local-candidate') loc[r.candidateType] = (loc[r.candidateType] || 0) + 1;
+        else if (r.type === 'remote-candidate') dist[r.candidateType] = (dist[r.candidateType] || 0) + 1;
+        else if (r.type === 'candidate-pair') paires++;
+      });
+      function txt(o) { return Object.keys(o).map(function (k) { return k + ':' + o[k]; }).join(',') || 'aucun'; }
+      return etat + ', moi ' + txt(loc) + ', reçus ' + txt(dist) + ', paires ' + paires;
+    }).catch(function () { return etat; });
+  }
   function joinRoom(id, code, afterRelayFail, step) {
     step = step || 0;   // 0 et 1 : automatique (P2P possible), 2 : relais seul
     if (!afterRelayFail) relayOnly = false;   // nouvelle entrée : on tente d'abord la connexion directe
@@ -4837,9 +4858,11 @@
       jc.on('open', function () { if (myTry === joinTry && !isHost) enterRoom(); });   // la salle ne s'affiche qu'une fois l'hôte joint
       setTimeout(function () {
         if (myTry !== joinTry || jc.open || isHost) return;
-        var p = jc.peerConnection;   // pour le diagnostic : l'hôte a-t-il répondu, et où la liaison bloque-t-elle ?
+        var p = jc.peerConnection;
+        iceResume(p).then(function (res) {
+        if (myTry !== joinTry || jc.open || isHost) return;   // pour le diagnostic : l'hôte a-t-il répondu, et où la liaison bloque-t-elle ?
         console.error('[rejoindre] essai ' + (step + 1) + (relayOnly ? ' relais' : ' auto') + ' : ' +
-          (p && p.remoteDescription ? 'hôte a répondu, ICE ' + p.iceConnectionState : 'aucune réponse de l’hôte') + (turnOk ? ', relais chargé' : ', SANS relais'));
+          (p && p.remoteDescription ? 'hôte a répondu, ICE ' + p.iceConnectionState : 'aucune réponse de l’hôte') + (turnOk ? ', relais chargé' : ', SANS relais') + ' | ' + res);
         if (step < 2) {
           relayOnly = step === 1;   // deux essais avec P2P possible, puis relais seul
           try { peer.destroy(); } catch (e) {}
@@ -4848,6 +4871,7 @@
         } else {
           if ($('room').hidden) backHome(tr('m_relay_fail')); else sysOnce('join-fail', tr('m_relay_fail'), 60000);
         }
+        });
       }, 18000);   // une 4G lente peut demander plus de 10 s
     });
   }
