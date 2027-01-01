@@ -4113,11 +4113,11 @@
 
   /* ---------- la salle survit au départ de l'hôte ----------
      1) l'hôte envoie aux invités une copie de la salle (gratuit, P2P) ;
-     2) chaque appareil la garde 30 minutes (localStorage) ;
+     2) chaque appareil la garde 5 minutes (localStorage) ;
      3) si CLOUD_URL est rempli, l'hôte la dépose aussi, chiffrée, chez Cloudflare.
      Cloudflare muet ou quota épuisé : la copie de l'appareil prend le relais. */
   var CLOUD_URL = 'https://a2g-salles.toumiachraf9.workers.dev';   // adresse du Worker « a2g-salles », ex. 'https://a2g-salles.moncompte.workers.dev'
-  var ROOM_TTL = 30 * 60 * 1000;
+  var ROOM_TTL = 5 * 60 * 1000;
   var succ = { order: [], snap: null }, revive = null, takingOver = false, takeTries = 0, takeT = null, takeDone = null;
   var SURV = {
     en: { file: 'Choose the same file again to resume: ' },
@@ -4147,7 +4147,7 @@
   function validSnap(x, tok) {
     return !!(x && x.v === 1 && x.tok === tok && /^[1-9][0-9]{8}$/.test(x.id) && /^[A-Z0-9]{6}$/.test(x.code) && Array.isArray(x.msgs) && Array.isArray(x.queue) && Date.now() - x.at < 24 * 3600000);
   }
-  // copie sur l'appareil, effacée après 30 minutes
+  // copie sur l'appareil, effacée après 5 minutes
   var LS_ROOM = 'a2g-room-';
   function saveLocal(x) { try { localStorage.setItem(LS_ROOM + x.tok, JSON.stringify({ at: Date.now(), s: x })); } catch (e) {} }
   function loadLocal(tok) {
@@ -4677,7 +4677,7 @@
     $('rejoin-x').textContent = L.x;
     if (mine) $('rejoin-id').textContent = fmtId(mine.id);
   }
-  // d'abord : la salle est-elle encore là ? en direct (quelqu'un y est) ou dans sa copie de 30 minutes
+  // d'abord : la salle est-elle encore là ? en direct (quelqu'un y est) ou dans sa copie de 5 minutes
   function lookRoom(x, done) {
     resolveLink(x.tok, function (r) {
       if (r) { done({ live: r }); return; }

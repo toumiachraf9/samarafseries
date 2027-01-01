@@ -1,9 +1,9 @@
-// anything2gether — garde une salle 30 minutes après le départ de l'hôte.
+// anything2gether — garde une salle 5 minutes après le départ de l'hôte.
 // Ne reçoit que des données chiffrées par le navigateur : impossible de les lire ici.
 // Envoie aussi les notifications « push » (demandes d'ami, invitations) : chemins /push/...
 import { DurableObject } from 'cloudflare:workers';
 
-const TTL = 30 * 60 * 1000, SAFETY = 24 * 60 * 60 * 1000, MAX = 250000;
+const TTL = 5 * 60 * 1000, SAFETY = 24 * 60 * 60 * 1000, MAX = 250000;
 const ORIGINS = [
   'https://toumiachraf9.github.io',
   'https://anything2gether.com',

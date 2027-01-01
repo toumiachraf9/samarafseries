@@ -5,6 +5,18 @@ try { var t = localStorage.getItem('samaraf-theme'); if (t && /#7ee8d4/i.test(t)
 (function () {
   'use strict';
   var G = ['#0b0d11', '#1c1f26', '#2a2e38'], AC = '#f4f5f7', OLD = '#021b2e,#0b4f6c,#20a4a8';
+  /* Remise à zéro unique du thème (2027-01-01) : chaque appareil repart une fois du thème par défaut, puis chacun choisit librement.
+     La date est fixe : un thème choisi après elle (ici ou sur le compte) est conservé ; un thème de compte plus ancien est remplacé. */
+  var RESET = 1798789619000, FLAG = 'a2g-theme-reset';
+  try {
+    if (localStorage.getItem(FLAG) !== String(RESET)) {
+      localStorage.removeItem('samaraf-wp');
+      localStorage.setItem('samaraf-theme', JSON.stringify({ v: 3, c: G, a: 170, ac: AC, d: 20, p: 50, fit: 'cover', ts: RESET, wpId: '', amb: true, ambSet: 'ocean' }));
+      localStorage.setItem('samaraf-theme-ts', String(RESET));
+      localStorage.setItem(FLAG, String(RESET));
+    }
+  } catch (e) {}
+
   var saved = null;
   try {
     saved = JSON.parse(localStorage.getItem('samaraf-theme') || 'null');

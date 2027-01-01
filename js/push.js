@@ -5,9 +5,9 @@
   'use strict';
   var API = 'https://a2g-salles.toumiachraf9.workers.dev';
   var TXT = {
-    fr: { open: 'Pour les notifications, ouvrez l’application installée.', on: '🔔 Activer les notifications', off: 'Désactiver les notifications', wait: 'Activation…', full: 'Notifications activées, même quand l’application est fermée.', local: 'Notifications activées tant que l’application reste ouverte.', denied: 'Notifications bloquées : autorisez-les dans les réglages du navigateur.', ios: 'Pour les notifications, installez l’application : Partager puis « Sur l’écran d’accueil ».', install: 'Pour les notifications, installez l’application : menu ⋮ du navigateur puis « Installer l’application ».', inv: 'vous invite dans sa salle', req: 'veut être votre ami', why: 'Raison :', sent: 'Notification envoyée au téléphone de votre ami.', none: 'Le serveur n’a joint aucun téléphone de votre ami (notifications non activées chez lui ?).', fail: 'Notification non envoyée. Code :', askT: 'Activer les notifications ?', askD: 'Recevez les invitations et les demandes d’ami, même quand l’application est fermée.', askY: 'Activer', askN: 'Plus tard' },
-    en: { open: 'To get notifications, open the installed app.', on: '🔔 Turn on notifications', off: 'Turn off notifications', wait: 'Turning on…', full: 'Notifications are on, even when the app is closed.', local: 'Notifications are on while the app stays open.', denied: 'Notifications are blocked: allow them in your browser settings.', ios: 'To get notifications, install the app: Share, then “Add to Home Screen”.', install: 'To get notifications, install the app: browser menu ⋮, then “Install app”.', inv: 'invites you to their room', req: 'wants to be your friend', why: 'Reason:', sent: 'Notification sent to your friend’s phone.', none: 'The server reached none of your friend’s phones (notifications not turned on there?).', fail: 'Notification not sent. Code:', askT: 'Turn on notifications?', askD: 'Get invitations and friend requests, even when the app is closed.', askY: 'Turn on', askN: 'Later' },
-    ar: { open: 'لتصلك الإشعارات افتح التطبيق المثبّت.', on: '🔔 تفعيل الإشعارات', off: 'إيقاف الإشعارات', wait: 'جارٍ التفعيل…', full: 'الإشعارات مفعّلة حتى عندما يكون التطبيق مغلقًا.', local: 'الإشعارات مفعّلة ما دام التطبيق مفتوحًا.', denied: 'الإشعارات محظورة: اسمح بها من إعدادات المتصفح.', ios: 'لتصلك الإشعارات ثبّت التطبيق: «مشاركة» ثم «إضافة إلى الشاشة الرئيسية».', install: 'لتصلك الإشعارات ثبّت التطبيق: قائمة المتصفح ⋮ ثم «تثبيت التطبيق».', inv: 'يدعوك إلى غرفته', req: 'يريد أن يكون صديقك', why: 'السبب:', sent: 'أُرسل الإشعار إلى هاتف صديقك.', none: 'لم يصل الخادم إلى أي هاتف لصديقك (ربما لم يفعّل الإشعارات).', fail: 'لم يُرسل الإشعار. الرمز:', askT: 'تفعيل الإشعارات؟', askD: 'استقبل الدعوات وطلبات الصداقة حتى عندما يكون التطبيق مغلقًا.', askY: 'تفعيل', askN: 'لاحقًا' }
+    fr: { open: 'Pour les notifications, ouvrez l’application installée.', on: '🔔 Activer les notifications', off: 'Désactiver les notifications', wait: 'Activation…', full: 'Notifications activées, même quand l’application est fermée.', local: 'Notifications activées tant que l’application reste ouverte.', denied: 'Notifications bloquées : autorisez-les dans les réglages du navigateur.', ios: 'Pour les notifications, installez l’application : Partager puis « Sur l’écran d’accueil ».', install: 'Pour les notifications, installez l’application : menu ⋮ du navigateur puis « Installer l’application ».', inv: 'vous invite dans sa salle', req: 'veut être votre ami', why: 'Raison :', sent: 'Notification envoyée au téléphone de votre ami.', none: 'Le serveur n’a joint aucun téléphone de votre ami (notifications non activées chez lui ?).', fail: 'Notification non envoyée. Code :', askT: 'Activer les notifications ?', askD: 'Recevez les invitations et les demandes d’ami, même quand l’application est fermée.', askY: 'Activer', askN: 'Plus tard', join: 'Rejoindre', accept: 'Accepter', refuse: 'Refuser' },
+    en: { open: 'To get notifications, open the installed app.', on: '🔔 Turn on notifications', off: 'Turn off notifications', wait: 'Turning on…', full: 'Notifications are on, even when the app is closed.', local: 'Notifications are on while the app stays open.', denied: 'Notifications are blocked: allow them in your browser settings.', ios: 'To get notifications, install the app: Share, then “Add to Home Screen”.', install: 'To get notifications, install the app: browser menu ⋮, then “Install app”.', inv: 'invites you to their room', req: 'wants to be your friend', why: 'Reason:', sent: 'Notification sent to your friend’s phone.', none: 'The server reached none of your friend’s phones (notifications not turned on there?).', fail: 'Notification not sent. Code:', askT: 'Turn on notifications?', askD: 'Get invitations and friend requests, even when the app is closed.', askY: 'Turn on', askN: 'Later', join: 'Join', accept: 'Accept', refuse: 'Decline' },
+    ar: { open: 'لتصلك الإشعارات افتح التطبيق المثبّت.', on: '🔔 تفعيل الإشعارات', off: 'إيقاف الإشعارات', wait: 'جارٍ التفعيل…', full: 'الإشعارات مفعّلة حتى عندما يكون التطبيق مغلقًا.', local: 'الإشعارات مفعّلة ما دام التطبيق مفتوحًا.', denied: 'الإشعارات محظورة: اسمح بها من إعدادات المتصفح.', ios: 'لتصلك الإشعارات ثبّت التطبيق: «مشاركة» ثم «إضافة إلى الشاشة الرئيسية».', install: 'لتصلك الإشعارات ثبّت التطبيق: قائمة المتصفح ⋮ ثم «تثبيت التطبيق».', inv: 'يدعوك إلى غرفته', req: 'يريد أن يكون صديقك', why: 'السبب:', sent: 'أُرسل الإشعار إلى هاتف صديقك.', none: 'لم يصل الخادم إلى أي هاتف لصديقك (ربما لم يفعّل الإشعارات).', fail: 'لم يُرسل الإشعار. الرمز:', askT: 'تفعيل الإشعارات؟', askD: 'استقبل الدعوات وطلبات الصداقة حتى عندما يكون التطبيق مغلقًا.', askY: 'تفعيل', askN: 'لاحقًا', join: 'انضمام', accept: 'قبول', refuse: 'رفض' }
   };
   var OFF = 'a2g-push-off', UID = 'a2g-push-uid';
   var full = false, working = false, uid = '', why = '';
@@ -50,9 +50,21 @@
       .then(function (s) { return s && s.unsubscribe(); }).catch(function () {});
   }
 
-  function show(title, body, tag, url) {
+  function show(title, body, tag, url, extra) {
     if (!enabled()) return;
-    reg().then(function (r) { return r.showNotification(title, { body: body, tag: tag, icon: 'assets/icon-512.png', data: { url: url || '' } }); }).catch(function () {});
+    var o = { body: body, tag: tag, icon: 'assets/icon-512.png', badge: 'assets/badge-96.png', data: { url: url || '' } };
+    for (var k in extra || {}) o[k] = extra[k];
+    reg().then(function (r) { return r.showNotification(title, o); }).catch(function () {});
+  }
+  // demande d'ami ou invitation : même présentation que la notification « application fermée »
+  function local(kind, name, from, pic) {
+    if (full) return;                                   // le « push » s'en charge
+    var t = TXT[lang()];
+    show(name, t[kind], 'a2g-' + kind + '-' + from, 'friends.html', {
+      icon: pic || 'assets/icon-512.png', requireInteraction: kind === 'inv',
+      actions: [{ action: 'yes', title: kind === 'inv' ? t.join : t.accept }, { action: 'no', title: t.refuse }],
+      data: { k: kind, from: from, url: 'friends.html' }
+    });
   }
 
   function toggle() {
@@ -131,7 +143,7 @@
   window.a2gPush = {
     row: row,
     show: show,
-    local: function (kind, name, from) { if (!full) show('anything2gether', name + ' ' + T(kind), 'a2g-' + kind + '-' + from, 'friends.html'); },
+    local: local,
     send: function (kind, to) {
       post('/push/send', { kind: kind, to: to }).then(function (r) { return r.json(); })
         .then(function (d) { tell(T(d && d.sent > 0 ? 'sent' : 'none')); })

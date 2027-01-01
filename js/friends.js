@@ -5,15 +5,15 @@
     fr: { back: 'Retour au salon…', here: 'Déjà ici', invCard: 't’invite dans sa salle', later: 'Ignorer', joining: 'Connexion à la salle…', slow: 'Cela peut prendre jusqu’à 30 secondes selon le réseau.', stop: 'Annuler', title: 'Amis', bell: 'Notifications', manage: 'Mes amis', invTitle: 'Inviter un ami', noFriend: 'Pas encore d’ami.', login: 'Connecte-toi pour ajouter des amis.', signin: 'Se connecter', wait: 'Chargement…', notif: 'Notifications', none: 'Aucune notification.', wants: 'veut être ton ami', inv: 't’invite dans sa salle', ok: 'Accepter', no: 'Refuser', join: 'Rejoindre',
       search: 'Chercher un pseudo (ou pseudo#CODE)', nores: 'Aucun résultat.', add: 'Ajouter', sent: 'Demande envoyée', cancel: 'Annuler', friend: 'Déjà ami', mine: 'Mon nom à partager', copy: 'Copier', copied: 'Copié',
       list: 'Mes amis', empty: 'Pas encore d’ami. Cherche un pseudo ci-dessus.', invite: 'Inviter', invited: 'Invité ✓', remove: 'Retirer', sure: 'Confirmer ?', hide: 'Ne pas apparaître dans la recherche',
-      err: 'Impossible pour le moment. Réessaie plus tard.', ldAcct: 'Chargement de votre compte…', ldNotif: 'Chargement des notifications…', ldFriends: 'Chargement de vos amis…', ldName: 'Chargement de votre nom…', ldProf: 'Chargement du profil…', ldSearch: 'Recherche en cours…', ldBusy: 'Patientez…', info: 'Voir le profil', close: 'Fermer', since: 'Amis depuis le', unfriend: 'Retirer des amis', inviteRoom: 'Inviter' },
+      err: 'Impossible pour le moment. Réessaie plus tard.', ldAcct: 'Chargement de votre compte…', ldNotif: 'Chargement des notifications…', ldFriends: 'Chargement de vos amis…', ldName: 'Chargement de votre nom…', ldProf: 'Chargement du profil…', ldSearch: 'Recherche en cours…', ldBusy: 'Patientez…', info: 'Voir le profil', close: 'Fermer', since: 'Amis depuis le', unfriend: 'Retirer des amis', inviteRoom: 'Inviter', gone: 'Cette salle n’est plus disponible.' },
     en: { back: 'Going back to your room…', here: 'Already here', invCard: 'invites you to their room', later: 'Ignore', joining: 'Joining the room…', slow: 'This can take up to 30 seconds depending on the network.', stop: 'Cancel', title: 'Friends', bell: 'Notifications', manage: 'My friends', invTitle: 'Invite a friend', noFriend: 'No friends yet.', login: 'Sign in to add friends.', signin: 'Sign in', wait: 'Loading…', notif: 'Notifications', none: 'No notifications.', wants: 'wants to be your friend', inv: 'invites you to their room', ok: 'Accept', no: 'Decline', join: 'Join',
       search: 'Search a nickname (or nickname#CODE)', nores: 'No results.', add: 'Add', sent: 'Request sent', cancel: 'Cancel', friend: 'Already friends', mine: 'My name to share', copy: 'Copy', copied: 'Copied',
       list: 'My friends', empty: 'No friends yet. Search a nickname above.', invite: 'Invite', invited: 'Invited ✓', remove: 'Remove', sure: 'Confirm?', hide: 'Do not show me in search',
-      err: 'Not possible right now. Try again later.', ldAcct: 'Loading your account…', ldNotif: 'Loading notifications…', ldFriends: 'Loading your friends…', ldName: 'Loading your name…', ldProf: 'Loading profile…', ldSearch: 'Searching…', ldBusy: 'Please wait…', info: 'View profile', close: 'Close', since: 'Friends since', unfriend: 'Unfriend', inviteRoom: 'Invite' },
+      err: 'Not possible right now. Try again later.', ldAcct: 'Loading your account…', ldNotif: 'Loading notifications…', ldFriends: 'Loading your friends…', ldName: 'Loading your name…', ldProf: 'Loading profile…', ldSearch: 'Searching…', ldBusy: 'Please wait…', info: 'View profile', close: 'Close', since: 'Friends since', unfriend: 'Unfriend', inviteRoom: 'Invite', gone: 'This room is no longer available.' },
     ar: { back: 'العودة إلى الغرفة…', here: 'موجود هنا', invCard: 'يدعوك إلى غرفته', later: 'تجاهل', joining: 'جارٍ دخول الغرفة…', slow: 'قد يستغرق الأمر حتى 30 ثانية حسب الشبكة.', stop: 'إلغاء', title: 'الأصدقاء', bell: 'الإشعارات', manage: 'أصدقائي', invTitle: 'ادعُ صديقًا', noFriend: 'لا يوجد أصدقاء بعد.', login: 'سجّل الدخول لإضافة أصدقاء.', signin: 'تسجيل الدخول', wait: 'جارٍ التحميل…', notif: 'الإشعارات', none: 'لا توجد إشعارات.', wants: 'يريد أن يكون صديقك', inv: 'يدعوك إلى غرفته', ok: 'قبول', no: 'رفض', join: 'انضمام',
       search: 'ابحث عن اسم مستعار', nores: 'لا توجد نتائج.', add: 'إضافة', sent: 'تم إرسال الطلب', cancel: 'إلغاء', friend: 'صديق بالفعل', mine: 'اسمي للمشاركة', copy: 'نسخ', copied: 'تم النسخ',
       list: 'أصدقائي', empty: 'لا يوجد أصدقاء بعد. ابحث عن اسم أعلاه.', invite: 'دعوة', invited: 'تمت الدعوة ✓', remove: 'حذف', sure: 'تأكيد؟', hide: 'عدم الظهور في البحث',
-      err: 'تعذر ذلك الآن. حاول لاحقًا.', ldAcct: 'جارٍ تحميل حسابك…', ldNotif: 'جارٍ تحميل الإشعارات…', ldFriends: 'جارٍ تحميل أصدقائك…', ldName: 'جارٍ تحميل اسمك…', ldProf: 'جارٍ تحميل الملف…', ldSearch: 'جارٍ البحث…', ldBusy: 'انتظر…', info: 'عرض الملف الشخصي', close: 'إغلاق', since: 'أصدقاء منذ', unfriend: 'حذف الصديق', inviteRoom: 'دعوة' }
+      err: 'تعذر ذلك الآن. حاول لاحقًا.', ldAcct: 'جارٍ تحميل حسابك…', ldNotif: 'جارٍ تحميل الإشعارات…', ldFriends: 'جارٍ تحميل أصدقائك…', ldName: 'جارٍ تحميل اسمك…', ldProf: 'جارٍ تحميل الملف…', ldSearch: 'جارٍ البحث…', ldBusy: 'انتظر…', info: 'عرض الملف الشخصي', close: 'إغلاق', since: 'أصدقاء منذ', unfriend: 'حذف الصديق', inviteRoom: 'دعوة', gone: 'لم تعد هذه الغرفة متاحة.' }
   };
   var LIFE = 210 * 1000;          // sans nouvelle de la personne qui invite (salle quittée, appli fermée), l'invitation disparaît
   var user = null, card = null, data = { requests: [], sent: [], friends: [], invites: [] }, cards = {}, off = null, results = null, seq = 0, seen = null, invited = {}, broken = false, loaded = false, searching = false, authFailed = !!window.__a2gAuthFailed;
@@ -290,6 +290,49 @@
     keepSent();
   }
 
+  /* notifications : la photo de chaque ami est gardée pour la notification, et la réponse choisie dessus est appliquée ici */
+  var faces = {}, wanted = null, wantedTimer = 0, joinAsked = !page && /[?&]join=1/.test(location.search);
+  function notifKey(k) { return new URL('__' + k, location.href).href; }
+  function saveFaces() {
+    if (!window.caches) return;
+    data.friends.forEach(function (uid) {
+      if (faces[uid]) return; faces[uid] = true;
+      Promise.resolve(cards[uid] || api().card(uid)).then(function (c) {
+        if (!c || !OKPIC.test(c.avatar)) return;
+        return caches.open('a2g-notif').then(function (ca) { return ca.put(notifKey('face/' + uid), new Response(c.avatar)); });
+      }).catch(function () { delete faces[uid]; });
+    });
+  }
+  function stopWaiting() { var w = document.getElementById('fr-wait'); if (w) w.remove(); }
+  function giveUp() { wanted = null; stopWaiting(); toast(T('gone')); }
+  function apply() {
+    if (!wanted || !user || !loaded) return;
+    var w = wanted, inv = w.k === 'inv';
+    if (w.act === 'no') { wanted = null; run(inv ? api().dropInvite(w.from) : api().refuse(w.from)).catch(paint); return; }
+    var hit = inv ? freshInvites().filter(function (i) { return i.from === w.from; })[0] : data.requests.indexOf(w.from) >= 0;
+    if (!hit) return;                                    // pas encore arrivée : on attend la suite
+    wanted = null; clearTimeout(wantedTimer);
+    if (inv) { stopWaiting(); joinRoomOf(hit); } else run(api().accept(w.from)).catch(paint);
+  }
+  function answer(boot) {
+    if (!window.caches) return;
+    caches.open('a2g-notif').then(function (ca) {
+      return ca.match(notifKey('intent')).then(function (r) {
+        if (!r) return null;
+        return r.json().then(function (v) { return ca.delete(notifKey('intent')).then(function (mine) { return mine ? v : null; }); });
+      });
+    }).then(function (v) {
+      if (v && Date.now() - v.at < (v.act === 'no' ? 864e5 : 15 * 60000)) {
+        wanted = v; clearTimeout(wantedTimer);
+        if (v.k === 'inv' && v.act === 'yes') { waiting(); wantedTimer = setTimeout(giveUp, 12000); }
+      }
+      apply();
+      if (boot && joinAsked && !wanted && !v) stopWaiting();        // adresse ouverte sans réponse à appliquer
+    }).catch(function () {});
+  }
+  if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', function (e) { if (e.data && e.data.a2g === 'intent') answer(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) answer(); });
+
   function joinRoomOf(inv) {
     var tok = inv.room;
     api().dropInvite(inv.from);
@@ -414,7 +457,7 @@
     });
     if (document.hidden && window.a2gPush) now.forEach(function (n) {
       if (seen && seen[n.id]) return;
-      api().card(n.uid).then(function (c) { if (c) window.a2gPush.local(n.k === 'inv' ? 'inv' : 'req', c.name, n.uid); }).catch(function () {});
+      api().card(n.uid).then(function (c) { if (c) window.a2gPush.local(n.k === 'inv' ? 'inv' : 'req', c.name, n.uid, OKPIC.test(c.avatar) ? c.avatar : ''); }).catch(function () {});
     });
     seen = seen || {}; now.forEach(function (n) { seen[n.id] = 1; });
   }
@@ -424,7 +467,7 @@
     user = u; authKnown = true; window.a2gUid = u ? u.uid : '';
     if (accFr) accFr.hidden = !u;
     if (!u) {
-      if (off) off(); off = null; myUid = ''; lastKey = ''; card = null; cards = {}; results = null; seen = null; loaded = false; searching = false; closeInfo();
+      if (off) off(); off = null; myUid = ''; lastKey = ''; card = null; cards = {}; results = null; seen = null; loaded = false; searching = false; closeInfo(); faces = {}; if (window.caches) caches.delete('a2g-notif').catch(function () {});
       data = { requests: [], sent: [], friends: [], invites: [] }; input.value = ''; close(); paint(); inviteUI(); return;
     }
     var key = u.uid + '|' + u.name + '|' + (u.avatar || '').length;
@@ -435,7 +478,7 @@
       card = c; broken = false;
       if (myUid !== u.uid) {
         if (off) off(); myUid = u.uid; seen = null; loaded = false;
-        off = api().watch(function (st) { data = st; loaded = true; announce(); paint(); inviteUI(); }, function () { broken = true; paint(); });
+        off = api().watch(function (st) { data = st; loaded = true; announce(); paint(); inviteUI(); saveFaces(); answer(); }, function () { broken = true; paint(); });
       }
       paint();
     }).catch(function (e) { lastKey = ''; broken = true; console.warn('[amis]', e && e.code || e); paint(); });
@@ -452,4 +495,10 @@
   // invitation acceptée depuis une autre salle : la page s'est rechargée, on entre maintenant
   var pend = null; if (!page) try { pend = sessionStorage.getItem('a2g-invite'); sessionStorage.removeItem('a2g-invite'); } catch (e) {}
   if (pend && room() && room().joinInvite) { waiting(); var n = ''; try { n = sessionStorage.getItem('a2g-invite-name') || JSON.parse(localStorage.getItem('a2g-mine') || '{}').name || ''; sessionStorage.removeItem('a2g-invite-name'); } catch (e) {} room().joinInvite(pend, n); }
+
+  // ouverte par le bouton « Rejoindre » de la notification : l'écran de connexion tout de suite
+  if (joinAsked) {
+    waiting(); history.replaceState(null, '', location.pathname + location.search.replace(/[?&]join=1/, '').replace(/^&/, '?') + location.hash);
+  }
+  answer(true);
 })();
