@@ -25,9 +25,10 @@
       .map(function (p) { return p.connectionState + '/' + p.iceConnectionState; }).join(', ');
   }
   function report(kind, detail, err) {
-    var key = kind + detail;
-    if (count >= 15 || seen[key]) return;   // jamais de rafale
-    seen[key] = 1; count++;
+    // les échecs de connexion arrivent en série (chaque nouvel essai a un numéro) : un seul rapport toutes les 5 minutes, le journal montre la suite
+    var key = kind === 'connexion' ? kind : kind + detail, now = Date.now();
+    if (count >= 15 || (seen[key] && (kind !== 'connexion' || now - seen[key] < 300000))) return;   // jamais de rafale
+    seen[key] = now; count++;
     var v = document.querySelector('video'), x = document.getElementById('xfer');
     var body = {
       session: session, kind: kind, detail: detail, trace: trace(err),
