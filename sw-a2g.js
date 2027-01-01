@@ -4,7 +4,7 @@
       Pages HTML : réseau d'abord (toujours à jour), cache en secours. Autres fichiers du site : cache d'abord, mis à jour en arrière-plan.
       Les vidéos, les requêtes partielles et tout ce qui vient d'un autre site ne sont jamais mis en cache.
    Pour forcer un rechargement de tout le cache après une mise en ligne, changer CACHE ci-dessous. */
-var CACHE = 'a2g-shell-v58';
+var CACHE = 'a2g-shell-v59';
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
@@ -91,12 +91,19 @@ self.addEventListener('push', function (e) {
   var d = {}; try { d = e.data.json(); } catch (x) {}
   var l = PUSH_TXT[d.l] ? d.l : 'en', t = PUSH_TXT[l], k = d.k === 'inv' ? 'inv' : 'req', from = String(d.f || '');
   e.waitUntil(face(from).then(function (pic) {
+    var at = Date.now(), tag = 'a2g-' + k + '-' + from;
     return self.registration.showNotification(String(d.n || '?').slice(0, 20), {
-      body: t[k], tag: 'a2g-' + k + '-' + from, renotify: true, lang: l, dir: l === 'ar' ? 'rtl' : 'ltr',
+      body: t[k], tag: tag, renotify: true, lang: l, dir: l === 'ar' ? 'rtl' : 'ltr',
       icon: pic || 'assets/icon-512.png', badge: 'assets/badge-96.png', vibrate: [150, 80, 150],
       requireInteraction: k === 'inv',
       actions: [{ action: 'yes', title: k === 'inv' ? t.join : t.accept }, { action: 'no', title: t.no }],
-      data: { k: k, from: from, url: 'friends.html' }
+      data: { k: k, from: from, url: 'friends.html', at: at }
+    }).then(function () {
+      if (k !== 'inv') return;
+      // l'invitation dure 1 minute : la notification est retirée ensuite (sauf si une plus récente l'a remplacée)
+      return new Promise(function (res) { setTimeout(res, 60000); })
+        .then(function () { return self.registration.getNotifications({ tag: tag }); })
+        .then(function (list) { list.forEach(function (n) { if (n.data && n.data.at === at) n.close(); }); });
     });
   }));
 });

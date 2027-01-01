@@ -182,7 +182,7 @@ async function push(req, env, path, origin) {
     await Promise.all(subs.map(async (s) => {
       try {
         const r = await fetch(s.endpoint, { method: 'POST', body: await encrypt(s, JSON.stringify({ k: kind, n: name, l: s.lang, f: uid })),
-          headers: { Authorization: await vapidAuth(s.endpoint, v), 'Content-Encoding': 'aes128gcm', TTL: kind === 'inv' ? '1800' : '86400', Urgency: 'high' } });
+          headers: { Authorization: await vapidAuth(s.endpoint, v), 'Content-Encoding': 'aes128gcm', TTL: kind === 'inv' ? '60' : '86400', Urgency: 'high' } });
         if (r.status === 404 || r.status === 410) dead.push(s.endpoint); else if (r.ok) sent++;
       } catch (e) {}
     }));

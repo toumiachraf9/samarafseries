@@ -15,7 +15,8 @@
       list: 'أصدقائي', empty: 'لا يوجد أصدقاء بعد. ابحث عن اسم أعلاه.', invite: 'دعوة', invited: 'تمت الدعوة ✓', remove: 'حذف', sure: 'تأكيد؟', hide: 'عدم الظهور في البحث',
       err: 'تعذر ذلك الآن. حاول لاحقًا.', ldAcct: 'جارٍ تحميل حسابك…', ldNotif: 'جارٍ تحميل الإشعارات…', ldFriends: 'جارٍ تحميل أصدقائك…', ldName: 'جارٍ تحميل اسمك…', ldProf: 'جارٍ تحميل الملف…', ldSearch: 'جارٍ البحث…', ldBusy: 'انتظر…', info: 'عرض الملف الشخصي', close: 'إغلاق', since: 'أصدقاء منذ', unfriend: 'حذف الصديق', inviteRoom: 'دعوة', gone: 'لم تعد هذه الغرفة متاحة.' }
   };
-  var LIFE = 210 * 1000;          // sans nouvelle de la personne qui invite (salle quittée, appli fermée), l'invitation disparaît
+  var LIFE = 60 * 1000;           // une invitation à une salle dure 1 minute
+  var GRACE = 15 * 1000;          // marge avant de la supprimer : « Rejoindre » touché à temps reste valable pendant l'ouverture de l'appli
   var user = null, card = null, data = { requests: [], sent: [], friends: [], invites: [] }, cards = {}, off = null, results = null, seq = 0, seen = null, invited = {}, broken = false, loaded = false, searching = false, authFailed = !!window.__a2gAuthFailed;
   function T(k) { var l = (document.documentElement.lang || 'en').slice(0, 2); return (TXT[l] || TXT.en)[k]; }
   var page = document.getElementById('fr-page'), authKnown = false;
@@ -267,7 +268,7 @@
     });
   }
 
-  /* mes invitations envoyées depuis cet onglet : gardées en vie tant que je suis dans la salle, retirées quand je la quitte */
+  /* mes invitations envoyées depuis cet onglet : supprimées au bout d'une minute, ou dès que je quitte la salle */
   var SENT = 'a2g-invited', mineSent = {};
   try { mineSent = JSON.parse(sessionStorage.getItem(SENT) || '{}') || {}; } catch (e) {}
   function keepSent() { try { sessionStorage.setItem(SENT, JSON.stringify(mineSent)); } catch (e) {} }
@@ -282,9 +283,9 @@
       if (tok === s.tok) {
         delete s.gone;
         if (room().here && room().here(to)) done = true;                 // il est arrivé
-        else if (now - s.at >= 45000) { s.at = now; api().refreshInvite(to).catch(function () { delete mineSent[to]; keepSent(); }); }
       } else if (!s.gone) s.gone = now;
       else if (now - s.gone >= 8000) done = true;                        // salle quittée
+      if (now - s.at >= LIFE + GRACE) done = true;                       // expirée
       if (done) { delete mineSent[to]; api().cancelInvite(to); }
     });
     keepSent();
@@ -309,7 +310,7 @@
     if (!wanted || !user || !loaded) return;
     var w = wanted, inv = w.k === 'inv';
     if (w.act === 'no') { wanted = null; run(inv ? api().dropInvite(w.from) : api().refuse(w.from)).catch(paint); return; }
-    var hit = inv ? freshInvites().filter(function (i) { return i.from === w.from; })[0] : data.requests.indexOf(w.from) >= 0;
+    var hit = inv ? data.invites.filter(function (i) { return i.from === w.from && w.at - i.at < LIFE && data.friends.indexOf(i.from) >= 0 && /^[A-Za-z0-9]{12}$/.test(i.room); })[0] : data.requests.indexOf(w.from) >= 0;
     if (!hit) return;                                    // pas encore arrivée : on attend la suite
     wanted = null; clearTimeout(wantedTimer);
     if (inv) { stopWaiting(); joinRoomOf(hit); } else run(api().accept(w.from)).catch(paint);
@@ -490,7 +491,12 @@
   else if (page) paint();
   new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   setInterval(function () { paint(); inviteUI(); }, 60000);
-  setInterval(function () { renderHere(); inviteUI(); watchSent(); }, 2500);     // « Déjà ici » à jour                     // les invitations expirent après 30 minutes
+  var shown = 0;
+  setInterval(function () {
+    var n = user ? freshInvites().length : 0;
+    if (n !== shown) { shown = n; paint(); }                              // une invitation expirée disparaît aussi de la cloche
+    renderHere(); inviteUI(); watchSent();                               // « Déjà ici » à jour
+  }, 2500);
 
   // invitation acceptée depuis une autre salle : la page s'est rechargée, on entre maintenant
   var pend = null; if (!page) try { pend = sessionStorage.getItem('a2g-invite'); sessionStorage.removeItem('a2g-invite'); } catch (e) {}
