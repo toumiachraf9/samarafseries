@@ -2823,15 +2823,18 @@
   // Relais TURN : « openrelay » est un service public partagé, il peut être lent ou saturé.
   // Pour une connexion plus fiable, ajoute ici tes propres identifiants TURN (compte gratuit chez un fournisseur TURN),
   // puis garde openrelay en secours.
+  // openrelay : gardé en dernier, comme secours
+  var OPENRELAY = [
+    { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+    { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
+    { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
+  ];
   var PEER_OPTS = {
     config: {
       iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' },
-        { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
-        { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
-        { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
-      ],
+        { urls: 'stun:stun1.l.google.com:19302' }
+      ].concat(OPENRELAY),
       iceCandidatePoolSize: 4
     }
   };
@@ -2840,20 +2843,31 @@
 
   // Identifiants TURN temporaires fournis par ton Worker Cloudflare (voir le guide), ajoutés après openrelay. Tant que l'adresse n'est pas remplie, rien ne change.
   var TURN_URL = 'https://anything2gether.toumiachraf9.workers.dev';
-  var ICE_READY = (function () {
+  var turnOk = false;
+  function loadTurn(tries) {
     if (!TURN_URL || TURN_URL.indexOf('VOTRE-') !== -1) return Promise.resolve();
     var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    var tm = setTimeout(function () { if (ctrl) ctrl.abort(); }, 4000);
+    var tm = setTimeout(function () { if (ctrl) ctrl.abort(); }, 8000);   // 4 s ne suffisaient pas toujours en 4G
     return fetch(TURN_URL, ctrl ? { signal: ctrl.signal } : {})
-      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function (j) {
         clearTimeout(tm);
-        if (!j || !j.iceServers || !j.iceServers.length) return;
-        PEER_OPTS.config.iceServers = PEER_OPTS.config.iceServers.concat(j.iceServers);   // openrelay d'abord, Cloudflare ensuite
+        if (!j || !j.iceServers || !j.iceServers.length) throw new Error('réponse sans serveur');
+        if (turnOk) return;
+        turnOk = true;
+        // ordre : STUN, Cloudflare, puis openrelay
+        var stun = PEER_OPTS.config.iceServers.filter(function (s) { return OPENRELAY.indexOf(s) < 0; });
+        PEER_OPTS.config.iceServers = stun.concat(j.iceServers, OPENRELAY);
         RTCCore.CONFIG.iceServers = PEER_OPTS.config.iceServers;
+        ICE_FULL = null;   // la liste a changé : applyRoute doit repartir de la nouvelle
       })
-      .catch(function () { clearTimeout(tm); });   // service indisponible : on garde les serveurs de secours
-  })();
+      .catch(function (e) {
+        clearTimeout(tm);
+        if (tries > 1) return loadTurn(tries - 1);
+        console.error('[relais] identifiants Cloudflare indisponibles', e);
+      });
+  }
+  var ICE_READY = loadTurn(2);
   // on ne crée la connexion qu'une fois les serveurs relais prêts
   // choix de l'hôte : automatique, relais forcé, ou P2P forcé (sans serveur relais TURN)
   var ICE_FULL = null;
@@ -2883,7 +2897,7 @@
     return peerLoad;
   }
   function startPeer(id, onOpen) {
-    ICE_READY.then(function () {
+    ICE_READY.then(function () { return turnOk ? null : loadTurn(1); }).then(function () {
       return ensurePeer().then(function () { startPeerNow(id, onOpen); }, function () {
         $('home-error').textContent = tr('m_direct_load_fail');
         if (typeof setBusy === 'function') setBusy(false);
@@ -4811,7 +4825,7 @@
   // on refait une fois la tentative en passant par le relais (accessible depuis le réseau local aussi).
   var relayOnly = false, joinTry = 0;
   function joinRoom(id, code, afterRelayFail, step) {
-    step = step || 0;   // 0 : automatique, 1 : relais seul, 2 : automatique à nouveau
+    step = step || 0;   // 0 et 1 : automatique (P2P possible), 2 : relais seul
     if (!afterRelayFail) relayOnly = false;   // nouvelle entrée : on tente d'abord la connexion directe
     isHost = false; roomId = id; roomCode = code; roomMode = 'stream';
     joinedOnce = false; noReconnect = false; lastTry = Date.now();
@@ -4825,9 +4839,9 @@
         if (myTry !== joinTry || jc.open || isHost) return;
         var p = jc.peerConnection;   // pour le diagnostic : l'hôte a-t-il répondu, et où la liaison bloque-t-elle ?
         console.error('[rejoindre] essai ' + (step + 1) + (relayOnly ? ' relais' : ' auto') + ' : ' +
-          (p && p.remoteDescription ? 'hôte a répondu, ICE ' + p.iceConnectionState : 'aucune réponse de l’hôte'));
+          (p && p.remoteDescription ? 'hôte a répondu, ICE ' + p.iceConnectionState : 'aucune réponse de l’hôte') + (turnOk ? ', relais chargé' : ', SANS relais'));
         if (step < 2) {
-          relayOnly = step === 0;
+          relayOnly = step === 1;   // deux essais avec P2P possible, puis relais seul
           try { peer.destroy(); } catch (e) {}
           peer = null;
           joinRoom(id, code, true, step + 1);
