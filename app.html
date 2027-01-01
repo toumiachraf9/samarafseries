@@ -96,6 +96,8 @@
   html.i18n-wait #home { visibility: hidden; }   /* évite le flash de l'anglais avant la traduction (retiré par js/i18n-early.js) */
 
   /* ---------- accueil ---------- */
+  /* PC : un peu d'air entre le volet et l'astuce */
+  @media (min-width: 701px) and (min-height: 600px) { html body #home .home-bottom { margin-top: 48px !important; } }
   #home { min-height: 100%; display: grid; place-items: center; padding: clamp(16px, 4vh, 32px) max(16px, env(safe-area-inset-left, 0px)); }
   .home-wrap { width: 100%; max-width: 760px; display: grid; gap: clamp(14px, 3vh, 28px); }
   .brand { font-family: var(--f-display); font-weight: 700; font-size: clamp(24px, 5.4vw, 42px); letter-spacing: -0.02em; line-height: 1.1; margin: 0; text-wrap: balance; }
