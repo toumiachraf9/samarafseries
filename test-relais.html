@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test du relais</title>
+<style>body{font:16px system-ui;background:#0f141b;color:#eee;padding:16px}pre{white-space:pre-wrap;line-height:1.7}</style>
+</head><body>
+<h3>Test du relais (environ 20 secondes)</h3>
+<pre id="out">Test en cours…</pre>
+<script>
+(async function () {
+  var out = document.getElementById('out'), lines = [];
+  function say(t) { lines.push(t); out.textContent = lines.join('\n'); }
+  function send(text) {
+    return fetch('https://a2g-diag.toumiachraf9.workers.dev', { method: 'POST', body: JSON.stringify({
+      session: Math.random().toString(36).slice(2, 8), kind: 'test relais', detail: text.slice(0, 300), page: 'test-relais.html',
+      network: navigator.connection ? navigator.connection.effectiveType : '', device: navigator.userAgent.slice(0, 160) }) });
+  }
+  async function test(server) {
+    var pc = new RTCPeerConnection({ iceServers: [server], iceTransportPolicy: 'relay' }), n = 0, errors = [];
+    pc.onicecandidate = function (e) { if (e.candidate) n++; };
+    pc.onicecandidateerror = function (e) { if (errors.indexOf(e.errorCode) < 0) errors.push(e.errorCode); };
+    pc.createDataChannel('t');
+    await pc.setLocalDescription(await pc.createOffer());
+    await new Promise(function (r) { setTimeout(r, 15000); });
+    pc.close();
+    return n + (n ? '' : ' (erreur ' + (errors.join(',') || 'aucune') + ')');
+  }
+  try {
+    var j = await (await fetch('https://anything2gether.toumiachraf9.workers.dev')).json();
+    var jobs = [];
+    j.iceServers.forEach(function (s) {
+      [].concat(s.urls).forEach(function (url) {
+        if (!/^turns?:/.test(url) || /:53\b/.test(url)) return;
+        var name = url.replace('.cloudflare.com', '').replace('?transport=', ' ');
+        jobs.push(test({ urls: url, username: s.username, credential: s.credential })
+          .then(function (res) { return name + ' = ' + res; })
+          .catch(function (e) { return name + ' = ' + e.name; }));
+      });
+    });
+    var results = await Promise.all(jobs);
+    results.forEach(say);
+    await send(results.join(' | ').replace(/turn\./g, '.'));
+    say('\nRésultat envoyé. Merci !');
+  } catch (e) {
+    say('Échec : ' + e.name + ' ' + e.message);
+    send('échec : ' + e.name + ' ' + e.message).catch(function () {});
+  }
+})();
+</script>
+</body></html>
