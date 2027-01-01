@@ -44,7 +44,8 @@ try { var t = localStorage.getItem('samaraf-theme'); if (t && /#7ee8d4/i.test(t)
     'html[data-graphite]{--bg:#0b0d11;--panel:rgba(28,31,38,var(--pa,.8));--panel-2:rgba(42,46,56,calc(var(--pa,.8) + .1));--panel-solid:#1c1f26;--line:#3b404c;--fg:#f4f5f7;--muted:#a6acbc;--accent2:#aab1c2}' +
     'html[data-graphite] .mm-card,html[data-graphite] #fr-modal .fr-box,html[data-graphite] .a2g-ask{background:#1c1f26}' +
     /* le « 2 » du logo et le point d'attente restent bleus, quel que soit le thème */
-    'html body .logo b,html body .topbar .logo b,html body .topbar .logo span,html body .brand span{color:#8ab4ff;-webkit-text-fill-color:#8ab4ff;background:none}' +
+    'html body .logo b,html body .topbar .logo b,html body .brand span{color:#8ab4ff;-webkit-text-fill-color:#8ab4ff;background:none}' +
+    'html body .topbar .logo .logo-t{color:#f4f5f7;-webkit-text-fill-color:#f4f5f7;background:none}' +   /* le titre reste blanc, seul le « 2 » est bleu */
     'html body .dot.wait{background:#8ab4ff}';
   (document.head || document.documentElement).appendChild(css);
 })();
