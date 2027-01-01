@@ -2929,10 +2929,10 @@
   })();
   var evictions = 0;
   // Mise en relation : PeerJS (public) + notre Worker « a2g-signal ».
-  // L'hôte s'inscrit sur les deux. L'ami ne passe par le Worker qu'en mode test (test-worker.html), avec PeerJS en secours.
+  // L'hôte s'inscrit sur les deux. L'ami passe par le Worker, avec PeerJS en secours (test-worker.html permet de le couper sur un appareil).
   var SIG = { host: 'a2g-signal.toumiachraf9.workers.dev', port: 443, secure: true, path: '/' };
   var sigDown = false, sigStep = 0, sigJoin = null;
-  function sigTest() { try { return localStorage.getItem('a2g_sig') === '1'; } catch (e) { return false; } }
+  function sigTest() { try { return localStorage.getItem('a2g_sig') !== '0'; } catch (e) { return true; } }   // actif pour tous, '0' pour revenir à PeerJS
   function ajouterSecondRelais(main, id, token) {
     if (main.alt) return;
     var alt = main.alt = new Peer(id, Object.assign({}, PEER_OPTS, SIG, token ? { token: token } : {})), viaAlt = {};
@@ -2995,8 +2995,11 @@
       else if (c.label === 'range') { if (isHost) rgServe(c); }
       else if (isHost) {
         setupConn(c);
+        var ouverte = false;
+        c.on('open', function () { ouverte = true; });
         setTimeout(function () {
-          if (c.open) return;
+          // une liaison refermée exprès (vérification que la salle existe) n'est pas un échec
+          if (ouverte || c.open || !c.peerConnection || c.peerConnection.signalingState === 'closed') return;
           iceResume(c.peerConnection).then(function (res) { console.error('[hôte] liaison non ouverte (' + new Date().toLocaleTimeString() + ') ' + res); });
         }, 15000);
       }
