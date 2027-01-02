@@ -47,7 +47,7 @@
   video.addEventListener('loadedmetadata', function () { vp.classList.add('loaded'); vpNameSync(); vpStack(); });
   video.addEventListener('emptied', function () { vp.classList.remove('loaded'); vp.classList.add('is-paused', 'show'); vpNameSync(); vpStack(); });
   // afficher / masquer la barre (même durée que l'ancienne : elle se cache 2 s après le dernier mouvement, jamais en pause)
-  function vpStack() { if (typeof plSync === 'function') plSync(); if (typeof fsSyncBar === 'function') fsSyncBar(); }
+  function vpStack() { if (typeof fsSyncBar === 'function') fsSyncBar(); }
   function vpShow() {
     vp.classList.add('show'); clearTimeout(vpHideT);
     if (!video.paused && vpDrag === null && !vpMenuOpen) vpHideT = setTimeout(vpHide, 2000);
@@ -1829,28 +1829,9 @@
   if ($('btn-full')) $('btn-full').addEventListener('click', toggleCinema);
   $('p-cinema').addEventListener('click', toggleCinema);
   var pstage = $('pctl').parentElement;
-  // bouton playlist : apparaît au passage de la souris (ou au toucher) puis se cache
-  var plT = null;
-  // lecteur de fichiers : la pile de boutons suit exactement la barre de lecture (même moment d'apparition et de disparition)
-  function plExt() { var bx = $('yt'); return !!bx && !bx.hidden; }   // vidéo externe (YouTube…) : pas de barre de lecture
-  function plSync() {
-    var b = $('plstack'); if (!b || plExt()) return;
-    clearTimeout(plT);
-    b.classList.remove('on');   // lecteur de fichiers : playlist / clear sont maintenant dans la barre (vp-pl, vp-clr)
-  }
-  function plShow() {
-    var b = $('plstack'); if (!b || b.hidden) return;
-    if (!plExt()) return;   // lecteur de fichiers : c'est la barre qui décide
-    b.classList.add('on'); clearTimeout(plT); plT = setTimeout(function () { b.classList.remove('on'); }, 2200);
-  }
-  if (window.MutationObserver && $('yt')) new MutationObserver(function () { var b = $('plstack'); if (plExt()) { if (b) b.classList.remove('on'); } else plSync(); }).observe($('yt'), { attributes: true, attributeFilter: ['hidden'] });
-  plSync();
   $('vp-pl').addEventListener('click', function () { toggleQueue(); vpShow(); });
+  $('btn-pl').addEventListener('click', toggleQueue);
   $('vp-clr').addEventListener('click', function () { pClear(false); vpShow(); });
-  $('plbtn').addEventListener('click', function (e) { e.stopPropagation(); toggleQueue(); });
-  $('plclear').addEventListener('click', function (e) { e.stopPropagation(); pClear(false); });
-  pstage.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse') plShow(); });
-  pstage.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse') plShow(); });
   pstage.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse') pctlShow(); });
   pstage.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') { clearTimeout(pctlTimer); pctlHide(); } });
   pstage.addEventListener('pointerdown', function (e) { if (e.pointerType === 'touch' || e.pointerType === 'pen') pctlShow(); });
@@ -2742,11 +2723,9 @@
     document.addEventListener(ev, function () { if (barDown) { barDown = false; barTouch(); } }, true);
   });
   function barSync() {
-    var stk = $('plstack'); if (stk) stk.hidden = !isHost;   // boutons du lecteur : hôte seulement
     var srcVid = !!(hasVideo || yt.active || embedSrc);
     var srcNow = srcVid || !!(window.a2gFolio && window.a2gFolio.isOpen && window.a2gFolio.isOpen());   // la lecture se comporte comme une vidéo : volet des commandes ouvert 15 s puis rangé
-    if ($('plbtn')) $('plbtn').hidden = !srcNow;          // playlist : même règle que stop et clear (seulement pendant la lecture)
-    if ($('plclear')) $('plclear').hidden = !srcNow;
+    if ($('btn-pl')) $('btn-pl').hidden = !srcNow;   // « Playlist » à côté de Clear
     if ($('vp-pl')) $('vp-pl').hidden = !srcNow;   // boutons de la barre du lecteur : tout le monde
     if ($('vp-clr')) $('vp-clr').hidden = !srcNow;
     var bar = document.querySelector('.filebar'), sb = $('sizebar'), tg = $('bar-toggle');
@@ -6763,6 +6742,7 @@
     });
   }
   $('acct-profile').addEventListener('click', function () { location.href = 'profile.html'; });   // « Mon profil » est une page à part
+  if ($('acct-friends')) $('acct-friends').addEventListener('click', function () { location.href = 'friends.html'; });
   $('au-prof-back').addEventListener('click', function () { closeAuth(); });
   $('prof-theme-open').addEventListener('click', function () { $('tmodal').hidden = false; });
   $('prof-theme-save').addEventListener('click', function () {
@@ -7415,9 +7395,11 @@
   }
   // réactions flottantes sur la vidéo
   var FX_OK = ['👍', '😂', '❤️', '😮', '🔥', '👏', '😢', '🎉'];
+  // tous les émojis du sélecteur peuvent flotter (rien d'autre : un texte reçu d'un ami ne s'affiche pas)
+  function fxAllowed(e) { return FX_OK.indexOf(e) >= 0 || EMOTES.some(function (g) { return !!g.list && g.list.indexOf(e) >= 0; }); }
   // émoji + éclatement ; chez soi : au point cliqué (écran) ; chez les autres : sur la vidéo (remote)
   function showFx(e, at, remote) {
-    if (FX_OK.indexOf(e) < 0 || document.body.classList.contains('no-fx')) return;
+    if (!fxAllowed(e) || document.body.classList.contains('no-fx')) return;
     var ok = at && isFinite(at.x) && isFinite(at.y) && at.x >= 0 && at.x <= 1 && at.y >= 0 && at.y <= 1;
     var st = $('stage');
     var onVideo = (remote || !ok) && st;
@@ -7443,7 +7425,7 @@
     host.appendChild(main);
     setTimeout(function () { if (main.parentNode) main.parentNode.removeChild(main); }, 2200);
   }
-  function sendFx(e, at) { if (FX_OK.indexOf(e) < 0) return; showFx(e, at); broadcast({ t: 'fx', e: e, at: at || null }); }
+  function sendFx(e, at) { if (!fxAllowed(e)) return; showFx(e, at); broadcast({ t: 'fx', e: e, at: at || null }); }
   Object.assign(window.a2gRoom, {
     inRoom: function () { return !$('room').hidden; },
     hasVideo: function () { return !!hasVideo; },

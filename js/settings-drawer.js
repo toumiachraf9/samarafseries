@@ -346,7 +346,7 @@
       '.a2g-line { display: flex; gap: 6px; }',
       '.a2g-line input { flex: 1; min-width: 0; font: inherit; font-size: 13px; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line, rgba(255,255,255,.12)); background: var(--bg, #12111a); color: inherit; }',
       /* règles de l'hôte côté invités */
-      '.cfg-content:not(.a2g-host) #btn-yt, .cfg-content:not(.a2g-host) #btn-change, .cfg-content:not(.a2g-host) #btn-queue { display: none !important; }',
+      '.cfg-content:not(.a2g-host) #btn-yt, .cfg-content:not(.a2g-host) #btn-change, .cfg-content:not(.a2g-host) #btn-pl, .cfg-content:not(.a2g-host) #btn-queue { display: none !important; }',
       '.cfg-content:not(.a2g-host) .srctile:not(#src-games) { pointer-events: none; opacity: .4; filter: grayscale(.5); }',
       '.cfg-control:not(.a2g-host) .vp-big, .cfg-control:not(.a2g-host) .vp-play, .cfg-control:not(.a2g-host) .vp-seek, .cfg-control:not(.a2g-host) #btn-sync, .cfg-control:not(.a2g-host) .vp-sync { pointer-events: none; opacity: .5; }',
       /* cartes de l'hôte */

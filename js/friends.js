@@ -2,15 +2,15 @@
    friends.html : page complète (recherche, demandes, liste). Ailleurs : la cloche ouvre seulement les notifications (+ « inviter » dans une salle). */
 (function () {
   var TXT = {
-    fr: { back: 'Retour au salon…', here: 'Déjà ici', invCard: 't’invite dans sa salle', later: 'Ignorer', joining: 'Connexion à la salle…', slow: 'Cela peut prendre jusqu’à 30 secondes selon le réseau.', stop: 'Annuler', title: 'Amis', bell: 'Notifications', manage: 'Mes amis', invTitle: 'Inviter un ami', noFriend: 'Pas encore d’ami.', login: 'Connecte-toi pour ajouter des amis.', signin: 'Se connecter', wait: 'Chargement…', notif: 'Notifications', none: 'Aucune notification.', wants: 'veut être ton ami', inv: 't’invite dans sa salle', ok: 'Accepter', no: 'Refuser', join: 'Rejoindre',
-      search: 'Chercher un pseudo (ou pseudo#CODE)', nores: 'Aucun résultat.', add: 'Ajouter', sent: 'Demande envoyée', cancel: 'Annuler', friend: 'Déjà ami', mine: 'Mon nom à partager', copy: 'Copier', copied: 'Copié',
-      list: 'Mes amis', empty: 'Pas encore d’ami. Cherche un pseudo ci-dessus.', invite: 'Inviter', invited: 'Invité ✓', remove: 'Retirer', sure: 'Confirmer ?', hide: 'Ne pas apparaître dans la recherche',
-      err: 'Impossible pour le moment. Réessaie plus tard.', ldAcct: 'Chargement de votre compte…', ldNotif: 'Chargement des notifications…', ldFriends: 'Chargement de vos amis…', ldName: 'Chargement de votre nom…', ldProf: 'Chargement du profil…', ldSearch: 'Recherche en cours…', ldBusy: 'Patientez…', info: 'Voir le profil', close: 'Fermer', since: 'Amis depuis le', unfriend: 'Retirer des amis', inviteRoom: 'Inviter', gone: 'Cette salle n’est plus disponible.' },
-    en: { back: 'Going back to your room…', here: 'Already here', invCard: 'invites you to their room', later: 'Ignore', joining: 'Joining the room…', slow: 'This can take up to 30 seconds depending on the network.', stop: 'Cancel', title: 'Friends', bell: 'Notifications', manage: 'My friends', invTitle: 'Invite a friend', noFriend: 'No friends yet.', login: 'Sign in to add friends.', signin: 'Sign in', wait: 'Loading…', notif: 'Notifications', none: 'No notifications.', wants: 'wants to be your friend', inv: 'invites you to their room', ok: 'Accept', no: 'Decline', join: 'Join',
-      search: 'Search a nickname (or nickname#CODE)', nores: 'No results.', add: 'Add', sent: 'Request sent', cancel: 'Cancel', friend: 'Already friends', mine: 'My name to share', copy: 'Copy', copied: 'Copied',
+    fr: { dem: 'Demandes', back: 'Retour au salon…', here: 'Déjà ici', invCard: 'vous invite dans sa salle', later: 'Ignorer', joining: 'Connexion à la salle…', slow: 'Cela peut prendre jusqu’à 30 secondes selon le réseau.', stop: 'Annuler', title: 'Amis', bell: 'Notifications', manage: 'Mes amis', invTitle: 'Inviter un ami', noFriend: 'Pas encore d’ami.', login: 'Connectez-vous pour ajouter des amis.', signin: 'Se connecter', wait: 'Chargement…', notif: 'Notifications', none: 'Aucune notification.', wants: 'veut être votre ami', inv: 'vous invite dans sa salle', ok: 'Accepter', no: 'Refuser', join: 'Rejoindre',
+      search: 'Chercher un pseudo', nores: 'Aucun résultat.', add: 'Ajouter', sent: 'Demande envoyée', cancel: 'Annuler', friend: 'Déjà ami', mine: 'Mon nom à partager', copy: 'Copier', copied: 'Copié',
+      list: 'Mes amis', empty: 'Pas encore d’ami. Cherchez un pseudo ci-dessus.', invite: 'Inviter', invited: 'Invité ✓', remove: 'Retirer', sure: 'Confirmer ?', hide: 'Ne pas apparaître dans la recherche',
+      err: 'Impossible pour le moment. Réessayez plus tard.', ldAcct: 'Chargement de votre compte…', ldNotif: 'Chargement des notifications…', ldFriends: 'Chargement de vos amis…', ldName: 'Chargement de votre nom…', ldProf: 'Chargement du profil…', ldSearch: 'Recherche en cours…', ldBusy: 'Patientez…', info: 'Voir le profil', close: 'Fermer', since: 'Amis depuis le', unfriend: 'Retirer des amis', inviteRoom: 'Inviter', gone: 'Cette salle n’est plus disponible.' },
+    en: { dem: 'Requests', back: 'Going back to your room…', here: 'Already here', invCard: 'invites you to their room', later: 'Ignore', joining: 'Joining the room…', slow: 'This can take up to 30 seconds depending on the network.', stop: 'Cancel', title: 'Friends', bell: 'Notifications', manage: 'My friends', invTitle: 'Invite a friend', noFriend: 'No friends yet.', login: 'Sign in to add friends.', signin: 'Sign in', wait: 'Loading…', notif: 'Notifications', none: 'No notifications.', wants: 'wants to be your friend', inv: 'invites you to their room', ok: 'Accept', no: 'Decline', join: 'Join',
+      search: 'Search a nickname', nores: 'No results.', add: 'Add', sent: 'Request sent', cancel: 'Cancel', friend: 'Already friends', mine: 'My name to share', copy: 'Copy', copied: 'Copied',
       list: 'My friends', empty: 'No friends yet. Search a nickname above.', invite: 'Invite', invited: 'Invited ✓', remove: 'Remove', sure: 'Confirm?', hide: 'Do not show me in search',
       err: 'Not possible right now. Try again later.', ldAcct: 'Loading your account…', ldNotif: 'Loading notifications…', ldFriends: 'Loading your friends…', ldName: 'Loading your name…', ldProf: 'Loading profile…', ldSearch: 'Searching…', ldBusy: 'Please wait…', info: 'View profile', close: 'Close', since: 'Friends since', unfriend: 'Unfriend', inviteRoom: 'Invite', gone: 'This room is no longer available.' },
-    ar: { back: 'العودة إلى الغرفة…', here: 'موجود هنا', invCard: 'يدعوك إلى غرفته', later: 'تجاهل', joining: 'جارٍ دخول الغرفة…', slow: 'قد يستغرق الأمر حتى 30 ثانية حسب الشبكة.', stop: 'إلغاء', title: 'الأصدقاء', bell: 'الإشعارات', manage: 'أصدقائي', invTitle: 'ادعُ صديقًا', noFriend: 'لا يوجد أصدقاء بعد.', login: 'سجّل الدخول لإضافة أصدقاء.', signin: 'تسجيل الدخول', wait: 'جارٍ التحميل…', notif: 'الإشعارات', none: 'لا توجد إشعارات.', wants: 'يريد أن يكون صديقك', inv: 'يدعوك إلى غرفته', ok: 'قبول', no: 'رفض', join: 'انضمام',
+    ar: { dem: 'الطلبات', back: 'العودة إلى الغرفة…', here: 'موجود هنا', invCard: 'يدعوك إلى غرفته', later: 'تجاهل', joining: 'جارٍ دخول الغرفة…', slow: 'قد يستغرق الأمر حتى 30 ثانية حسب الشبكة.', stop: 'إلغاء', title: 'الأصدقاء', bell: 'الإشعارات', manage: 'أصدقائي', invTitle: 'ادعُ صديقًا', noFriend: 'لا يوجد أصدقاء بعد.', login: 'سجّل الدخول لإضافة أصدقاء.', signin: 'تسجيل الدخول', wait: 'جارٍ التحميل…', notif: 'الإشعارات', none: 'لا توجد إشعارات.', wants: 'يريد أن يكون صديقك', inv: 'يدعوك إلى غرفته', ok: 'قبول', no: 'رفض', join: 'انضمام',
       search: 'ابحث عن اسم مستعار', nores: 'لا توجد نتائج.', add: 'إضافة', sent: 'تم إرسال الطلب', cancel: 'إلغاء', friend: 'صديق بالفعل', mine: 'اسمي للمشاركة', copy: 'نسخ', copied: 'تم النسخ',
       list: 'أصدقائي', empty: 'لا يوجد أصدقاء بعد. ابحث عن اسم أعلاه.', invite: 'دعوة', invited: 'تمت الدعوة ✓', remove: 'حذف', sure: 'تأكيد؟', hide: 'عدم الظهور في البحث',
       err: 'تعذر ذلك الآن. حاول لاحقًا.', ldAcct: 'جارٍ تحميل حسابك…', ldNotif: 'جارٍ تحميل الإشعارات…', ldFriends: 'جارٍ تحميل أصدقائك…', ldName: 'جارٍ تحميل اسمك…', ldProf: 'جارٍ تحميل الملف…', ldSearch: 'جارٍ البحث…', ldBusy: 'انتظر…', info: 'عرض الملف الشخصي', close: 'إغلاق', since: 'أصدقاء منذ', unfriend: 'حذف الصديق', inviteRoom: 'دعوة', gone: 'لم تعد هذه الغرفة متاحة.' }
@@ -25,8 +25,9 @@
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function btn(label, fn, cls) { var b = el('button', 'btn small' + (cls ? ' ' + cls : ''), label); b.type = 'button'; b.addEventListener('click', function () { fn(b); }); return b; }
 
-  function loading(key) { var d = el('div', 'fr-load'); d.setAttribute('role', 'status'); d.appendChild(el('span', 'fr-mini')); d.appendChild(el('span', '', T(key))); return d; }
-  function busy(b) { b.disabled = true; b.textContent = ''; b.appendChild(el('span', 'fr-mini')); b.appendChild(el('span', '', ' ' + T('ldBusy'))); }
+  function spinner() { var s = el('span', 'fr-mini'); s.style.animationDelay = -(Math.round(performance.now()) % 800) + 'ms'; return s; }
+  function loading(key) { var d = el('div', 'fr-load'); d.setAttribute('role', 'status'); d.appendChild(spinner()); d.appendChild(el('span', '', T(key))); return d; }
+  function busy(b) { b.disabled = true; b.textContent = ''; b.appendChild(spinner()); b.appendChild(el('span', '', ' ' + T('ldBusy'))); }
   var OKPIC = /^(data:image\/(jpeg|png|webp);base64,|https:\/\/lh3\.googleusercontent\.com\/)[^"')\s]+$/;
   function closeInfo() { var o = document.getElementById('fr-info'); if (o) o.remove(); }
   function showInfo(uid) {                 // fiche : photo agrandie, nom, code ; pour un ami : date, inviter (en salle), retirer
@@ -104,6 +105,9 @@
     '.fr-av .fr-mini{width:20px;height:20px}.fr-tap{cursor:pointer}' +
     '#fr-info{z-index:2147482600}.fr-info-card{position:relative;width:min(320px,100%);box-sizing:border-box;display:grid;justify-items:center;gap:10px;text-align:center;padding:28px 20px 22px;border-radius:24px;background:#1b1f2c;color:#f3f5fa;border:1px solid var(--accent);box-shadow:0 20px 60px rgba(0,0,0,.6);animation:frPop .3s ease both}' +
     '.fr-big{width:min(220px,60vw);aspect-ratio:1;border-radius:50%;background:#2b2e3a center/cover;display:grid;place-items:center;font-size:72px;font-weight:600}.fr-info-card b{font-size:22px;overflow-wrap:anywhere}.fr-info-card small{font-size:15px;color:#a9a9b8}.fr-info-card .fr-x{position:absolute;top:10px;inset-inline-end:10px}' +
+    '.fr-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.fr-tile{display:grid;justify-items:center;align-content:start;gap:8px;padding:14px 6px;border-radius:18px;background:var(--panel-solid,#1c1f26);text-align:center;cursor:pointer;font-size:13px}' +
+    '.fr-tile .fr-av{width:68px;height:68px;font-size:24px}.fr-tile .fr-who{min-width:0;width:100%;justify-items:center}.fr-tile .fr-who small{display:none}.fr-tile .fr-who span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.fr-page .fr-req,.fr-page #fr-me{padding:12px;border-radius:18px;background:var(--panel-solid,#1c1f26)}.fr-page .fr-req{flex-wrap:nowrap}.fr-page .fr-req .fr-who{min-width:0}' +
     '.fr-link{color:var(--accent);text-align:center;padding:6px}.fr-toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2001;background:#16181f;color:#f1f1f6;border:1px solid var(--accent);border-radius:12px;padding:10px 14px;max-width:90vw;cursor:pointer}';
   document.head.appendChild(css);
 
@@ -130,21 +134,14 @@
   var top = el('div'), input = el('input'), found = el('div'), bottom = el('div'), msg = el('p', 'fr-muted');
   input.type = 'search'; input.id = 'fr-search'; input.autocomplete = 'off'; input.maxLength = 30;
   top.style.display = bottom.style.display = found.style.display = 'grid'; top.style.gap = bottom.style.gap = found.style.gap = '10px';
-  if (page) { [msg, top, input, found, bottom].forEach(function (n) { box.appendChild(n); }); page.appendChild(box); }
+  if (page) { [msg, input, found, top, bottom].forEach(function (n) { box.appendChild(n); }); page.appendChild(box); }
   else {
     box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); back.appendChild(box); document.body.appendChild(back);
     [head, msg, top, bottom].forEach(function (n) { box.appendChild(n); });
     back.addEventListener('click', function (e) { if (e.target === back) close(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !back.hidden) close(); });
   }
-  var accMenu = document.getElementById('acct-profile'), accFr = null;     // « Mes amis » dans le menu du compte
-  if (accMenu) {
-    accFr = el('button', 'acct-item'); accFr.type = 'button'; accFr.id = 'acct-friends'; accFr.setAttribute('role', 'menuitem');
-    accFr.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M18 8v6M15 11h6"/></svg>';
-    accFr.appendChild(el('span'));
-    accFr.addEventListener('click', function () { location.href = 'friends.html'; });
-    accMenu.parentNode.insertBefore(accFr, accMenu.nextSibling);
-  }
+  var accFr = document.getElementById('acct-friends');     // « Mes amis » : écrit dans app.html, visible dès l'ouverture du menu
   var typeT = null;
   input.addEventListener('input', function () { clearTimeout(typeT); typeT = setTimeout(search, 400); });
 
@@ -180,7 +177,7 @@
   function who(uid, sub) {
     need(uid);
     var c = cards[uid], row = el('div', 'fr-row'), av = el('span', 'fr-av'), txt = el('span', 'fr-who');
-    if (!c) { av.appendChild(el('span', 'fr-mini')); txt.appendChild(el('small', '', T('ldProf'))); }
+    if (!c) { av.appendChild(spinner()); txt.appendChild(el('small', '', T('ldProf'))); }
     else {
       if (OKPIC.test(c.avatar)) av.style.backgroundImage = 'url("' + c.avatar + '")';
       else av.textContent = (c.name || '?').charAt(0).toUpperCase();
@@ -357,6 +354,9 @@
     } else if (room() && room().joinInvite) { waiting(); room().joinInvite(tok, user.name); }
   }
 
+  // image d'une zone, sans la phase des spinners, avec l'état des cases
+  function snap(n) { return n.innerHTML.replace(/ style="animation-delay: [^"]*"/g, '') + [].map.call(n.querySelectorAll('input'), function (x) { return x.checked; }).join(); }
+  function swap(zone, next) { if (snap(zone) !== snap(next)) { zone.textContent = ''; while (next.firstChild) zone.appendChild(next.firstChild); } }
   function paint() {
     var inv = freshInvites(), count = data.requests.length + inv.length;
     bells.forEach(function (b) {
@@ -369,39 +369,41 @@
       var h = document.getElementById('fr-title'); if (h) h.textContent = T('title');
       input.hidden = !user;
       if (!user) {
-        top.textContent = found.textContent = bottom.textContent = '';
-        top.appendChild(authFailed ? el('p', 'fr-muted', T('err')) : authKnown ? el('p', 'fr-muted', T('login')) : loading('ldAcct'));
-        if (authKnown) { var a = el('a', 'fr-link', T('signin')); a.href = 'login.html'; top.appendChild(a); }
-        return;
+        found.textContent = bottom.textContent = '';
+        var gate = el('div');
+        gate.appendChild(authFailed ? el('p', 'fr-muted', T('err')) : authKnown ? el('p', 'fr-muted', T('login')) : loading('ldAcct'));
+        if (authKnown) { var a = el('a', 'fr-link', T('signin')); a.href = 'login.html'; gate.appendChild(a); }
+        swap(top, gate); return;
       }
     } else if (back.hidden) return;
     if (broken) msg.textContent = T('err');   // ex. règles Firebase pas encore publiées : le dire au lieu d'afficher une liste vide
     var here = !page && document.body.classList.contains('in-room');
     htitle.textContent = T(mode === 'invite' ? 'invTitle' : 'notif'); hclose.setAttribute('aria-label', T('close')); input.placeholder = T('search'); box.dir = (document.documentElement.lang || '').slice(0, 2) === 'ar' ? 'rtl' : 'ltr';
 
-    top.textContent = '';
+    var nTop = el('div'), nFound = el('div'), nBottom = el('div');
     top.style.display = mode === 'invite' ? 'none' : 'grid';
-    if (page) top.appendChild(el('h3', '', T('notif')));
-    if (mode !== 'invite' && !count) top.appendChild(loaded || broken ? el('p', 'fr-muted', T('none')) : loading('ldNotif'));
+    if (page && count) nTop.appendChild(el('h3', '', T('dem') + ' (' + count + ')'));
+    if (!page && mode !== 'invite' && !count) nTop.appendChild(loaded || broken ? el('p', 'fr-muted', T('none')) : loading('ldNotif'));
     inv.forEach(function (i) {
       var row = who(i.from, T('inv'));
       row.appendChild(btn(T('join'), function () { joinRoomOf(i); }, 'primary'));
       row.appendChild(btn('✕', function (b) { busy(b); run(api().dropInvite(i.from)).catch(paint); }));
-      top.appendChild(row);
+      if (page) row.classList.add('fr-req');
+      nTop.appendChild(row);
     });
     data.requests.forEach(function (uid) {
       var row = who(uid, T('wants'));
       row.appendChild(btn(T('ok'), function (b) { busy(b); run(api().accept(uid)).catch(paint); }, 'primary'));
-      row.appendChild(btn(T('no'), function (b) { busy(b); run(api().refuse(uid)).catch(paint); }));
-      top.appendChild(row);
+      var nob = btn(page ? '✕' : T('no'), function (b) { busy(b); run(api().refuse(uid)).catch(paint); }); nob.setAttribute('aria-label', T('no')); row.appendChild(nob);
+      if (page) row.classList.add('fr-req');
+      nTop.appendChild(row);
     });
 
-    if (mode !== 'invite' && window.a2gPush) { var pr = window.a2gPush.row(); if (pr) top.appendChild(pr); }
+    if (!page && mode !== 'invite' && window.a2gPush) { var pr = window.a2gPush.row(); if (pr) nTop.appendChild(pr); }
 
-    found.textContent = '';
-    if (searching) found.appendChild(loading('ldSearch'));
+    if (searching) nFound.appendChild(loading('ldSearch'));
     if (results) {
-      if (!results.length) found.appendChild(el('p', 'fr-muted', T('nores')));
+      if (!results.length) nFound.appendChild(el('p', 'fr-muted', T('nores')));
       results.forEach(function (c) {
         var row = who(c.uid);
         if (data.friends.indexOf(c.uid) >= 0) row.appendChild(el('small', 'fr-muted', T('friend')));
@@ -409,25 +411,31 @@
           row.appendChild(el('small', 'fr-muted', T('sent')));
           row.appendChild(btn(T('cancel'), function (b) { busy(b); run(api().cancel(c.uid)).catch(paint); }));
         } else row.appendChild(btn(T('add'), function (b) { busy(b); run(api().request(c.uid)).catch(paint); }, 'primary'));
-        found.appendChild(row);
+        nFound.appendChild(row);
       });
     }
 
-    bottom.textContent = '';
     var tok = here && room() && room().token ? room().token() : '';
     if (!page) {                                  // panneaux : « inviter » (salle) ou notifications ; la gestion des amis est sur la page
       if (mode === 'invite') {
         if (!tok) { close(); return; }
-        if (!data.friends.length) bottom.appendChild(el('p', 'fr-muted', T('noFriend')));
+        if (!data.friends.length) nBottom.appendChild(el('p', 'fr-muted', T('noFriend')));
       } else {
-        return;
+        swap(top, nTop); swap(found, nFound); swap(bottom, nBottom); return;
       }
     } else {
-      bottom.appendChild(el('h3', '', T('list')));
-      if (!data.friends.length) bottom.appendChild(loaded || broken ? el('p', 'fr-muted', T('empty')) : loading('ldFriends'));
+      nBottom.appendChild(el('h3', '', T('list') + (data.friends.length ? ' (' + data.friends.length + ')' : '')));
+      if (!data.friends.length) nBottom.appendChild(loaded || broken ? el('p', 'fr-muted', T('empty')) : loading('ldFriends'));
     }
+    var grid = page && data.friends.length ? el('div', 'fr-grid') : null;
+    if (grid) nBottom.appendChild(grid);
     data.friends.forEach(function (uid) {
       var row = who(uid);
+      if (grid) {                          // toucher la vignette ouvre la fiche (photo, date, retirer)
+        row.className = 'fr-tile';
+        row.addEventListener('click', function (e) { if (e.target === row) showInfo(uid); });
+        grid.appendChild(row); return;
+      }
       if (tok && room().here && room().here(uid)) row.appendChild(el('small', 'fr-muted', T('here')));
       else if (tok) {
         var done = Date.now() - (invited[uid + tok] || 0) < 20000;   // on peut réinviter après 20 s
@@ -437,22 +445,21 @@
         }, 'primary');
         ib.disabled = !!done; row.appendChild(ib);
       }
-      if (page) row.appendChild(btn(T('remove'), function (b) {       // deux touches pour éviter une suppression par erreur
-        if (b.dataset.sure) { busy(b); run(api().unfriend(uid)).catch(paint); } else { b.dataset.sure = '1'; b.textContent = T('sure'); }
-      }));
-      bottom.appendChild(row);
+      nBottom.appendChild(row);
     });
-    if (page && !card && !broken) { bottom.appendChild(el('h3', '', T('mine'))); bottom.appendChild(loading('ldName')); }
+    if (page && !card && !broken) { nBottom.appendChild(el('h3', '', T('mine'))); nBottom.appendChild(loading('ldName')); }
     if (page && card) {
-      bottom.appendChild(el('h3', '', T('mine')));
+      nBottom.appendChild(el('h3', '', T('mine')));
       var me = el('div', 'fr-row'); me.id = 'fr-me'; var full = card.name + '#' + card.tag;
       me.appendChild(el('span', 'fr-who', full));
       me.appendChild(btn(T('copy'), function (b) { if (navigator.clipboard) navigator.clipboard.writeText(full).then(function () { b.textContent = T('copied'); }, function () {}); }));
-      bottom.appendChild(me);
+      nBottom.appendChild(me);
       var lab = el('label', 'fr-row'); lab.id = 'fr-hidelab'; var ck = el('input'); ck.type = 'checkbox'; ck.id = 'fr-hide'; ck.checked = !!card.hidden;
       ck.addEventListener('change', function () { var on = ck.checked; card.hidden = on; run(api().setHidden(on)).catch(function () { card.hidden = !on; paint(); }); });
-      lab.appendChild(ck); lab.appendChild(el('span', '', T('hide'))); bottom.appendChild(lab);
+      lab.appendChild(ck); lab.appendChild(el('span', '', T('hide'))); nBottom.appendChild(lab);
+      var pr2 = window.a2gPush && window.a2gPush.row(); if (pr2) nBottom.appendChild(pr2);
     }
+    swap(top, nTop); swap(found, nFound); swap(bottom, nBottom);
   }
 
   function toast(text) {

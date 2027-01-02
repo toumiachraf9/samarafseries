@@ -3,6 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://apis.google.com https://www.googletagmanager.com https://unpkg.com https://cdn.jsdelivr.net https://www.youtube.com https://www.gstatic.com https://player.twitch.tv https://open.spotify.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://i.ytimg.com https://lh3.googleusercontent.com https://static-cdn.jtvnw.net; media-src 'self' blob: data: https:; worker-src 'self' blob:; connect-src 'self' blob: https://*.workers.dev https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com wss://0.peerjs.com https://0.peerjs.com https://*.googleapis.com https://*.firebaseapp.com https://accounts.spotify.com https://api.spotify.com https://cdn.plyr.io; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.twitch.tv https://www.twitch.tv https://clips.twitch.tv https://player.kick.com https://kick.com https://www.dailymotion.com https://www.facebook.com https://web.facebook.com https://open.spotify.com https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<!-- Téléchargement en parallèle des scripts (l'ordre d'exécution ne change pas) -->
+<link rel="preload" href="js/installed.js?v=35f89b8a" as="script">
+<link rel="preload" href="js/lang-wait.js?v=45797dd9" as="script">
+<link rel="preload" href="js/theme-blue.js?v=a063d977" as="script">
+<link rel="preload" href="js/ticket.js?v=f093cfb7" as="script">
+<link rel="preload" href="js/ask.js?v=dd8e7d6b" as="script">
+<link rel="preload" href="js/push.js?v=8b35db33" as="script">
+<link rel="preload" href="js/friends-lang.js?v=c723de09" as="script">
+<link rel="preload" href="js/theme-bg.js?v=3fb2ff70" as="script">
+<link rel="preload" href="js/friends.js?v=040facb1" as="script">
+<link rel="modulepreload" href="js/app-4-module.js?v=7a94e7ef">
+<link rel="preload" href="js/tour.js?v=8088c077" as="script">
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover">
 <meta name="description" content="anything2gether: watch public videos (YouTube, Dailymotion, Twitch, Kick, Facebook) or your own files together, in sync, with a chat. Free; videos are not stored on our servers.">
@@ -1021,14 +1033,16 @@
     <section class="pf-card" id="fr-page"></section>
   </div>
 </div>
+<script src="js/lang-wait.js?v=45797dd9"></script>
 <script src="js/theme-blue.js?v=a063d977"></script>
-<script src="js/ticket.js?v=f7db262c"></script>
+<script src="js/ticket.js?v=f093cfb7"></script>
 <script src="js/ask.js?v=dd8e7d6b"></script>
 <script src="js/push.js?v=8b35db33"></script>
 <script src="js/friends-lang.js?v=c723de09"></script>
 <script src="js/theme-bg.js?v=3fb2ff70"></script>
-<script src="js/friends.js?v=51fe3ab1"></script>
+<script src="js/friends.js?v=040facb1"></script>
 <script type="module" src="js/app-4-module.js?v=7a94e7ef"></script>
-<script src="js/tour.js?v=30c52ef1"></script>
+<script src="js/tour.js?v=8088c077"></script>
+<script src="js/titles.js?v=8b81f5f9"></script>
 </body>
 </html>

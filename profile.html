@@ -3,6 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://apis.google.com https://www.googletagmanager.com https://unpkg.com https://cdn.jsdelivr.net https://www.youtube.com https://www.gstatic.com https://player.twitch.tv https://open.spotify.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://i.ytimg.com https://lh3.googleusercontent.com https://static-cdn.jtvnw.net; media-src 'self' blob: data: https:; worker-src 'self' blob:; connect-src 'self' blob: https://*.workers.dev https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com wss://0.peerjs.com https://0.peerjs.com https://*.googleapis.com https://*.firebaseapp.com https://accounts.spotify.com https://api.spotify.com https://cdn.plyr.io; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.twitch.tv https://www.twitch.tv https://clips.twitch.tv https://player.kick.com https://kick.com https://www.dailymotion.com https://www.facebook.com https://web.facebook.com https://open.spotify.com https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<!-- Téléchargement en parallèle des scripts (l'ordre d'exécution ne change pas) -->
+<link rel="preload" href="js/installed.js?v=35f89b8a" as="script">
+<link rel="preload" href="js/lang-wait.js?v=45797dd9" as="script">
+<link rel="preload" href="js/theme-blue.js?v=a063d977" as="script">
+<link rel="modulepreload" href="js/app-4-module.js?v=7a94e7ef">
+<link rel="preload" href="js/ticket.js?v=f093cfb7" as="script">
+<link rel="preload" href="js/push.js?v=8b35db33" as="script">
+<link rel="preload" href="js/app-1.js?v=2d704b18" as="script">
+<link rel="preload" href="js/profile-page.js?v=86c1bf5c" as="script">
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover">
 <meta name="description" content="anything2gether: watch public videos (YouTube, Dailymotion, Twitch, Kick, Facebook) or your own files together, in sync, with a chat. Free; videos are not stored on our servers.">
@@ -1011,6 +1020,26 @@
   a.pf-btn { text-align: center; }
 </style>
 <link rel="preload" href="assets/fonts/unbounded-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>.pf-theme-all{display:grid;gap:18px;margin:4px 0 14px}
+  .tprev { height: 44px; border-radius: 10px; border: 1px solid var(--line); }
+  .tpresets { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+  .tpreset { height: 56px; border-radius: 10px; border: 2px solid transparent; color: #fff; font-size: 12px; font-weight: 700; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75); display: flex; align-items: flex-end; padding: 6px 8px; text-align: left; }
+  .tpreset.on { border-color: #fff; }
+  .tambs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .tambs button { padding: 0; overflow: hidden; border-radius: 10px; border: 2px solid var(--line); background: none; color: inherit; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .tambs button.on { border-color: var(--accent); }
+  .tambs button:disabled { opacity: .5; cursor: default; }
+  .tambs img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+  .tambs span { display: block; padding: 5px 4px; }
+  .tcolors { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .tcolors label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+  .trange { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; font-size: 13px; color: var(--muted); }
+  .trange input[type="range"] { grid-column: 1 / -1; width: 100%; min-height: 28px; accent-color: var(--accent); }
+  .tsel { background: #24212f; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font-size: 14px; min-height: 36px; }
+  .tmsg { margin: 0; color: var(--muted); font-size: 13px; min-height: 1.2em; }
+  .tchk { display: flex; gap: 10px; align-items: center; font-size: 14px; }
+  .tchk input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+</style>
 </head>
 <body>
 <div class="bgl" id="bg" aria-hidden="true"><div class="wp"></div><div class="dim"></div></div>
@@ -1054,7 +1083,47 @@
       <section class="pf-card prof-theme">
         <h2 id="pf-h-theme">Theme</h2>
         <p class="pf-p" id="pf-theme-p"></p>
-        <button class="pf-btn" id="prof-theme-save" type="button" disabled></button>
+        <div class="pf-theme-all">
+      <div class="tsec">
+        <div class="tprev" id="t-prev"></div>
+        <h4 data-i18n="h_templates">Presets</h4>
+        <div class="tpresets" id="t-presets"></div>
+      </div>
+      <div class="tsec">
+        <h4 data-i18n="h_my_colors">My colors (gradient)</h4>
+        <div class="tcolors">
+          <label><span data-i18n="h_color1">Color 1</span><input type="color" id="t-c0"></label>
+          <label><span data-i18n="h_color2">Color 2</span><input type="color" id="t-c1"></label>
+          <label><span data-i18n="h_color3">Color 3</span><input type="color" id="t-c2"></label>
+          <label><span data-i18n="h_accent">Accent</span><input type="color" id="t-ac"></label>
+        </div>
+        <div class="trange"><label for="t-ang" data-i18n="h_angle">Gradient angle</label><span id="t-ang-v"></span><input type="range" id="t-ang" min="0" max="360" step="5"></div>
+      </div>
+      <div class="tsec">
+        <h4 data-i18n="h_amb">Animated background</h4>
+        <label class="tchk" for="t-amb"><input type="checkbox" id="t-amb"> <span data-i18n="h_amb">Animated background</span></label>
+        <div class="tambs" id="t-ambs">
+          <button type="button" data-amb="classic" aria-pressed="false"><img src="assets/ambiance/amb-mini.webp" alt="" loading="lazy" width="240" height="135"><span data-i18n="h_amb_classic">Classic</span></button>
+          <button type="button" data-amb="space" aria-pressed="false"><img src="assets/ambiance/space-mini.webp" alt="" loading="lazy" width="240" height="135"><span data-i18n="h_amb_space">Space</span></button>
+          <button type="button" data-amb="nature" aria-pressed="false"><img src="assets/ambiance/nature-mini.webp" alt="" loading="lazy" width="240" height="135"><span data-i18n="h_amb_nature">Nature</span></button>
+          <button type="button" data-amb="ocean" aria-pressed="false"><img src="assets/ambiance/ocean-mini.webp" alt="" loading="lazy" width="240" height="135"><span data-i18n="h_amb_ocean">Ocean</span></button>
+        </div>
+        <p class="tmsg" data-i18n="h_amb_note">Images slowly drifting in the background. They replace your custom image while turned on.</p>
+      </div>
+      <div class="tsec">
+        <h4 data-i18n="h_wallpaper">Wallpaper</h4>
+        <div class="trow">
+          <button class="btn small primary" id="t-pick" type="button" data-i18n="h_pick_img">Choose an image</button>
+          <button class="btn small" id="t-nowp" type="button" data-i18n="h_remove_img">Remove image</button>
+          <select class="tsel" id="t-fit" data-i18n-aria="h_fit_aria" aria-label="Image display"><option value="cover" data-i18n="multi_fit_fill">Fill screen</option><option value="stretch" data-i18n="r_fit_fill">Stretch</option></select>
+        </div>
+        <div class="trange"><label for="t-dim" data-i18n="h_dim">Darken background</label><span id="t-dim-v"></span><input type="range" id="t-dim" min="0" max="85" step="5"></div>
+        <div class="trange"><label for="t-pa" data-i18n="h_opacity">Panel opacity</label><span id="t-pa-v"></span><input type="range" id="t-pa" min="40" max="100" step="5"></div>
+        <input type="file" id="t-file" accept="image/*" hidden>
+      </div>
+        <p class="tmsg" id="t-msg" role="status"></p>
+        </div>
+        <button class="pf-btn" id="prof-theme-save" hidden type="button" disabled></button>
         <button class="pf-btn" id="prof-theme-def" type="button" disabled></button>
         <p class="pf-st" id="prof-theme-msg" role="status" aria-live="polite"></p>
       </section>
@@ -1096,11 +1165,15 @@
     </div>
   </div>
 </div>
+<script src="js/lang-wait.js?v=45797dd9"></script>
 <script src="js/theme-blue.js?v=a063d977"></script>
 <script type="module" src="js/app-4-module.js?v=7a94e7ef"></script>
-<script src="js/ticket.js?v=f7db262c"></script>
+<script src="js/ticket.js?v=f093cfb7"></script>
 <script src="js/push.js?v=8b35db33"></script>
-<script src="js/theme-bg.js?v=3fb2ff70"></script>
-<script src="js/profile-page.js?v=241b94dd"></script>
+<script src="js/lang-boot.js"></script>
+<script src="js/i18n-early.js"></script>
+<script src="js/app-1.js?v=2d704b18"></script>
+<script src="js/profile-page.js?v=86c1bf5c"></script>
+<script src="js/titles.js?v=8b81f5f9"></script>
 </body>
 </html>

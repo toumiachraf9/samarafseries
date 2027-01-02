@@ -5,19 +5,19 @@
   var D = {
     en: { theme_def_btn: 'Reset to default theme', theme_def_ok: 'Default theme restored.', theme_def_err: "Couldn't restore the default theme.", rec_h: 'Recent rooms', rec_go: 'Open', rec_note: 'Opens the app with the room ID filled in. You still need the code.', lang_row: 'Language', lang_hint: 'Change it with the selector at the top of the app.', last_in: 'Last sign-in', del_h: 'Delete account', del_p: 'This permanently deletes your account and your saved profile and theme. This cannot be undone.', del_btn: 'Delete my account', del_yes: 'Yes, delete everything', del_cancel: 'Cancel', del_done: 'Account deleted.', del_err: "Couldn't delete the account. Try again.", del_recent: 'For security, sign out and sign back in, then try again.', title: 'My profile', back: 'Back', h_prof: 'Profile', h_theme: 'Theme', h_acct: 'Account', nick: 'Nickname', save: 'Save changes', saving: 'Saving…', saved: 'Profile saved.', save_err: "Couldn't save. Check your connection and try again.",
       photo: 'Change photo', photo_rm: 'Remove photo', photo_bad: "That file isn't a valid image.", photo_pend: 'New photo ready. Save to keep it.',
-      theme_p: 'Save the colors you picked on the home screen to your account, so they follow you on every device.', theme_btn: 'Save my theme', theme_ok: 'Theme saved to your account.', theme_err: "Couldn't save the theme.",
+      theme_p: 'Choose your colors and background here. Changes are saved automatically.', theme_btn: 'Save my theme', theme_ok: 'Theme saved to your account.', theme_err: "Couldn't save the theme.",
       email: 'E-mail', via: 'Signed in with', pic: 'Photo', created: 'Member since', google: 'Google', mail: 'E-mail and password', pic_google: 'Google', pic_custom: 'Custom', pic_none: 'None',
       reset: 'Change password', reset_ok: 'Reset e-mail sent. Check your inbox.', reset_err: "Couldn't send the e-mail. Try again in a moment.", out: 'Log out', out_q: 'Do you really want to log out?', out_no: 'Cancel', wp_skip: "Theme saved. This background is too large to be saved to your account; it stays usable on this device.", pw_p: "Your account is linked to Google. Add a password to also log in with your e-mail.", pw_ph: "At least 6 characters", pw_btn: "Save password", pw_ok: "Password saved. You can now log in with your e-mail.", pw_short: "Use at least 6 characters.", pw_recent: "For security, log out, log back in with Google, and try again.", pw_err: "Couldn't save the password. Check your connection and try again.",
       err_t: "We couldn't load your account. Check your connection and try again.", retry: 'Try again', home: 'Back to the app', guest_t: 'You are not signed in.', guest_btn: 'Sign in' },
     fr: { theme_def_btn: 'Rétablir le thème par défaut', theme_def_ok: 'Thème par défaut rétabli.', theme_def_err: 'Impossible de rétablir le thème par défaut.', rec_h: 'Salles récentes', rec_go: 'Ouvrir', rec_note: "Ouvrez l'application avec l'ID de la salle rempli. Il vous faut encore le code.", lang_row: 'Langue', lang_hint: "Changez-la avec le sélecteur en haut de l'application.", last_in: 'Dernière connexion', del_h: 'Supprimer le compte', del_p: "Cela supprime définitivement votre compte, votre profil et votre thème enregistrés. Action irréversible.", del_btn: 'Supprimer mon compte', del_yes: 'Oui, tout supprimer', del_cancel: 'Annuler', del_done: 'Compte supprimé.', del_err: "Impossible de supprimer le compte. Réessayez.", del_recent: 'Pour des raisons de sécurité, déconnectez-vous puis reconnectez-vous, et réessayez.', title: 'Mon profil', back: 'Retour', h_prof: 'Profil', h_theme: 'Thème', h_acct: 'Compte', nick: 'Pseudo', save: 'Enregistrer', saving: 'Enregistrement…', saved: 'Profil enregistré.', save_err: "Impossible d'enregistrer. Vérifiez votre connexion et réessayez.",
       photo: 'Changer la photo', photo_rm: 'Retirer la photo', photo_bad: "Ce fichier n'est pas une image valide.", photo_pend: 'Nouvelle photo prête. Enregistrez pour la garder.',
-      theme_p: "Enregistrez sur votre compte les couleurs choisies sur l'écran d'accueil pour les retrouver sur tous vos appareils.", theme_btn: 'Enregistrer mon thème', theme_ok: 'Thème enregistré sur votre compte.', theme_err: "Impossible d'enregistrer le thème.",
+      theme_p: 'Choisissez ici vos couleurs et votre fond. Les changements sont enregistrés automatiquement.', theme_btn: 'Enregistrer mon thème', theme_ok: 'Thème enregistré sur votre compte.', theme_err: "Impossible d'enregistrer le thème.",
       email: 'E-mail', via: 'Connexion par', pic: 'Photo', created: 'Membre depuis', google: 'Google', mail: 'E-mail et mot de passe', pic_google: 'Google', pic_custom: 'Personnalisée', pic_none: 'Aucune',
       reset: 'Changer le mot de passe', reset_ok: 'E-mail de réinitialisation envoyé. Vérifiez votre boîte de réception.', reset_err: "Impossible d'envoyer l'e-mail. Réessayez dans un instant.", out: 'Se déconnecter', out_q: "Voulez-vous vraiment vous déconnecter ?", out_no: 'Annuler', wp_skip: "Thème enregistré. Ce fond est trop grand pour être enregistré sur votre compte ; il reste utilisable sur cet appareil.", pw_p: "Votre compte est lié à Google. Ajoutez un mot de passe pour vous connecter aussi avec votre e-mail.", pw_ph: "Au moins 6 caractères", pw_btn: "Enregistrer le mot de passe", pw_ok: "Mot de passe enregistré. Vous pouvez maintenant vous connecter avec votre e-mail.", pw_short: "Utilisez au moins 6 caractères.", pw_recent: "Pour des raisons de sécurité, déconnectez-vous, reconnectez-vous avec Google, puis réessayez.", pw_err: "Impossible d'enregistrer le mot de passe. Vérifiez votre connexion et réessayez.",
       err_t: "Impossible de charger votre compte. Vérifiez votre connexion et réessayez.", retry: 'Réessayer', home: "Retour à l'application", guest_t: "Vous n'êtes pas connecté.", guest_btn: 'Se connecter' },
     ar: { theme_def_btn: 'استعادة المظهر الافتراضي', theme_def_ok: 'تمت استعادة المظهر الافتراضي.', theme_def_err: 'تعذّر استعادة المظهر الافتراضي.', rec_h: 'الغرف الأخيرة', rec_go: 'فتح', rec_note: 'يفتح التطبيق مع تعبئة رقم الغرفة. ما زلت تحتاج الرمز.', lang_row: 'اللغة', lang_hint: 'غيّرها من القائمة في أعلى التطبيق.', last_in: 'آخر تسجيل دخول', del_h: 'حذف الحساب', del_p: 'سيؤدي هذا إلى حذف حسابك والملف الشخصي والمظهر المحفوظ نهائيًا. لا يمكن التراجع عن ذلك.', del_btn: 'حذف حسابي', del_yes: 'نعم، احذف كل شيء', del_cancel: 'إلغاء', del_done: 'تم حذف الحساب.', del_err: 'تعذّر حذف الحساب. أعد المحاولة.', del_recent: 'لأسباب أمنية، سجّل الخروج ثم ادخل مجددًا وأعد المحاولة.', title: 'ملفي الشخصي', back: 'رجوع', h_prof: 'الملف الشخصي', h_theme: 'المظهر', h_acct: 'الحساب', nick: 'الاسم المستعار', save: 'حفظ التغييرات', saving: 'جارٍ الحفظ…', saved: 'تم حفظ الملف الشخصي.', save_err: 'تعذّر الحفظ. تحقّق من اتصالك وأعد المحاولة.',
       photo: 'تغيير الصورة', photo_rm: 'إزالة الصورة', photo_bad: 'هذا الملف ليس صورة صالحة.', photo_pend: 'الصورة الجديدة جاهزة. احفظ للاحتفاظ بها.',
-      theme_p: 'احفظ في حسابك الألوان التي اخترتها في الشاشة الرئيسية لتجدها على كل أجهزتك.', theme_btn: 'حفظ مظهري', theme_ok: 'تم حفظ المظهر في حسابك.', theme_err: 'تعذّر حفظ المظهر.',
+      theme_p: 'اختر ألوانك وخلفيتك هنا. تُحفظ التغييرات تلقائيًا.', theme_btn: 'حفظ مظهري', theme_ok: 'تم حفظ المظهر في حسابك.', theme_err: 'تعذّر حفظ المظهر.',
       email: 'البريد الإلكتروني', via: 'طريقة الدخول', pic: 'الصورة', created: 'عضو منذ', google: 'Google', mail: 'البريد وكلمة المرور', pic_google: 'Google', pic_custom: 'مخصّصة', pic_none: 'لا يوجد',
       reset: 'تغيير كلمة المرور', reset_ok: 'تم إرسال رسالة إعادة التعيين. تحقّق من بريدك.', reset_err: 'تعذّر إرسال الرسالة. أعد المحاولة بعد قليل.', out: 'تسجيل الخروج', out_q: 'هل تريد تسجيل الخروج فعلاً؟', out_no: 'إلغاء', wp_skip: "تم حفظ المظهر. هذه الخلفية كبيرة جداً لحفظها في حسابك؛ ستبقى متاحة على هذا الجهاز.", pw_p: "حسابك مرتبط بـ Google. أضف كلمة مرور لتسجيل الدخول أيضاً بالبريد الإلكتروني.", pw_ph: "6 أحرف على الأقل", pw_btn: "حفظ كلمة المرور", pw_ok: "تم حفظ كلمة المرور. يمكنك الآن تسجيل الدخول بالبريد الإلكتروني.", pw_short: "استخدم 6 أحرف على الأقل.", pw_recent: "لأسباب أمنية، سجّل الخروج ثم ادخل بحساب Google وأعد المحاولة.", pw_err: "تعذّر حفظ كلمة المرور. تحقّق من اتصالك وأعد المحاولة.",
       err_t: 'تعذّر تحميل حسابك. تحقّق من اتصالك وأعد المحاولة.', retry: 'إعادة المحاولة', home: 'العودة إلى التطبيق', guest_t: 'لم تسجّل الدخول.', guest_btn: 'تسجيل الدخول' }
@@ -127,7 +127,35 @@
     if (!partial) setHint(u);
     fill(u, partial);
   }
-  window.addEventListener('a2g-user', function (e) { onUser(e.detail); });
+  // réglages du thème dans la page : enregistrés sur le compte, comme dans l'application
+  var saveT = null;
+  function pushTheme() {
+    clearTimeout(saveT);
+    saveT = setTimeout(function () {
+      if (!window.a2gAuth || !acct || !loaded) return;
+      var raw = null, wpd = null;
+      try { raw = localStorage.getItem('samaraf-theme'); wpd = localStorage.getItem('samaraf-wp'); } catch (e) {}
+      window.a2gAuth.saveTheme(raw || '{}', wpd || '').then(function (r) {
+        setStatus('prof-theme-msg', r && r.wallpaperSkipped ? T.wp_skip : T.theme_ok, 'ok');
+      }, function () { setStatus('prof-theme-msg', T.theme_err, 'err'); });
+    }, 800);
+  }
+  window.addEventListener('a2g-theme-changed', pushTheme);
+  window.addEventListener('a2g-wallpaper-changed', pushTheme);
+  function themeTs(json) { try { return +JSON.parse(json).ts || 0; } catch (e) { return 0; } }
+  function syncAccountTheme(d) {
+    var t = d && d.theme, w = d && d.wallpaper, changed = false;
+    try {
+      var local = localStorage.getItem('samaraf-theme'), mine = +localStorage.getItem('samaraf-theme-ts') || 0;
+      // mon choix sur cet appareil est plus récent que celui du compte : on le garde et on met le compte à jour
+      if (d && d.uid && local && mine && themeTs(local) === mine && mine > themeTs(t)) { pushTheme(); return; }
+      if (t && t !== '{}' && local !== t) { localStorage.setItem('samaraf-theme', t); changed = true; }
+      if (w && localStorage.getItem('samaraf-wp') !== w) { localStorage.setItem('samaraf-wp', w); changed = true; }
+    } catch (e) {}
+    if (changed && window.__theme) { window.__theme.reload(); window.__theme.refresh(); }
+  }
+
+  window.addEventListener('a2g-user', function (e) { onUser(e.detail); if (e.detail) syncAccountTheme(e.detail); });
   if (window.__a2gUser !== undefined) onUser(window.__a2gUser);
 
   $('pf-retry').addEventListener('click', function () { location.reload(); });
@@ -206,7 +234,7 @@
   $('prof-theme-def').addEventListener('click', function () {
     var btn = this, now = Date.now(), json = JSON.stringify(Object.assign({}, THEME_DEFAULT, { ts: now }));
     try { localStorage.setItem('samaraf-theme', json); localStorage.setItem('samaraf-theme-ts', String(now)); localStorage.removeItem('samaraf-wp'); } catch (e) {}
-    window.dispatchEvent(new Event('a2g-theme-bg'));
+    if (window.__theme) { window.__theme.reload(); window.__theme.refresh(); }
     if (!window.a2gAuth || !acct) { setStatus('prof-theme-msg', T.theme_def_ok, 'ok'); return; }
     busy(btn, true); setStatus('prof-theme-msg', '');
     window.a2gAuth.saveTheme(json, '')

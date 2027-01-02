@@ -149,8 +149,8 @@ html:has(.folio.pane),html:has(.folio.pane) body{height:100%;overflow:hidden}
 /* barre de lecture : toute la longueur disponible en affichage pivoté, sans chevauchement */
 .focus-mode.rot .reader-controls{width:min(640px,calc(100vh - 24px));width:min(640px,calc(100dvh - 24px))}
 @media(max-width:480px){.focus-mode:not(.rot) .reader-controls{width:calc(100vw - 12px);height:auto;flex-wrap:wrap;justify-content:center;row-gap:2px;padding-block:5px}.focus-mode:not(.rot) .reader-controls .page-progress{order:-1;flex:1 0 100%}}
-/* erreurs en rouge, messages tournés comme le livre */
-.reader-notice.error,.guide-error{background:#a3211b;border-color:#ff9d8f;color:#fff}
+/* erreurs aux couleurs du lecteur, messages tournés comme le livre */
+.reader-notice.error,.guide-error{background:#2a1b12;border-color:#d6ae76;color:#f5e6c9}
 .folio-modal .dialog-notice{color:#b3231c}
 .folio.rot .reader-notice{left:50%;top:50%;bottom:auto;max-width:calc(100vh - 40px);max-width:calc(100dvh - 40px);transform:translate(-50%,-50%) rotate(-90deg) translateY(calc(50vw - 100px))}
 .folio.rot.rot-cw .reader-notice{transform:translate(-50%,-50%) rotate(90deg) translateY(calc(50vw - 100px))}
@@ -1851,4 +1851,5 @@ if (EMBED) setTimeout(() => wake(), 0);
 
 window.__folio = { S, derive, turn, guide, G, guideView }; // handy for debugging
 })();
-</script></body></html>
+</script><script src="js/titles.js?v=0"></script>
+</body></html>

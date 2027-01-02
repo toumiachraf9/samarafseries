@@ -5,6 +5,38 @@
 <meta name="robots" content="noindex">
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://apis.google.com https://www.googletagmanager.com https://unpkg.com https://cdn.jsdelivr.net https://www.youtube.com https://www.gstatic.com https://player.twitch.tv https://open.spotify.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://i.ytimg.com https://lh3.googleusercontent.com https://static-cdn.jtvnw.net; media-src 'self' blob: data: https:; worker-src 'self' blob:; connect-src 'self' blob: https://*.workers.dev wss://*.workers.dev https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com wss://0.peerjs.com https://0.peerjs.com https://*.googleapis.com https://*.firebaseapp.com https://accounts.spotify.com https://api.spotify.com; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.twitch.tv https://www.twitch.tv https://clips.twitch.tv https://player.kick.com https://kick.com https://www.dailymotion.com https://www.facebook.com https://web.facebook.com https://open.spotify.com https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<!-- Téléchargement en parallèle des scripts (l'ordre d'exécution ne change pas) -->
+<link rel="preload" href="js/diag.js?v=011feef0" as="script">
+<link rel="preload" href="js/installed.js?v=35f89b8a" as="script">
+<link rel="preload" href="js/theme-blue.js?v=a063d977" as="script">
+<link rel="preload" href="js/fonts-async.js?v=c955a2be" as="script">
+<link rel="preload" href="js/img-fallback.js" as="script">
+<link rel="preload" href="js/lang-boot.js" as="script">
+<link rel="preload" href="js/i18n-early.js" as="script">
+<link rel="preload" href="js/app-1.js?v=2d704b18" as="script">
+<link rel="preload" href="js/devpanel.js?v=a380c1eb" as="script">
+<link rel="preload" href="js/app-2.js?v=fb714a1d" as="script">
+<link rel="preload" href="js/games-content.js?v=1f8e6576" as="script">
+<link rel="preload" href="js/quiz-banks.js?v=7c56017f" as="script">
+<link rel="preload" href="js/wheel.js?v=ac0f65f9" as="script">
+<link rel="preload" href="js/games.js?v=64e8448e" as="script">
+<link rel="preload" href="js/folio-bridge.js?v=b267ab0b" as="script">
+<link rel="preload" href="js/app-3.js?v=f9df84f3" as="script">
+<link rel="preload" href="js/ticket.js?v=f093cfb7" as="script">
+<link rel="preload" href="js/ask.js?v=dd8e7d6b" as="script">
+<link rel="preload" href="js/settings-drawer.js?v=39031833" as="script">
+<link rel="preload" href="js/push.js?v=8b35db33" as="script">
+<link rel="preload" href="js/friends.js?v=040facb1" as="script">
+<link rel="modulepreload" href="js/app-4-module.js?v=7a94e7ef">
+<link rel="preload" href="js/desk-fit.js" as="script">
+<link rel="preload" href="js/namefield-adaptive.js?v=412d4331" as="script">
+<link rel="preload" href="js/yt-search.js?v=ffc9f286" as="script">
+<link rel="preload" href="js/pull-refresh.js?v=f9b32135" as="script">
+<link rel="preload" href="js/kb-freeze.js?v=b59a3bc2" as="script">
+<link rel="preload" href="js/panel-tabs.js?v=d4e71f4a" as="script">
+<link rel="preload" href="js/panel-anim.js?v=11427eb0" as="script">
+<link rel="preload" href="js/home-error.js?v=994f633b" as="script">
+<link rel="preload" href="js/tour.js?v=8088c077" as="script">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover, interactive-widget=resizes-visual">
 <meta name="description" content="anything2gether: watch public videos (YouTube, Dailymotion, Twitch, Kick, Facebook) or your own files together, in sync, with a chat. Free; videos are not stored on our servers.">
 <link rel="canonical" href="https://toumiachraf9.github.io/anything2gether/app.html">
@@ -26,7 +58,7 @@
 <meta name="twitter:image" content="https://toumiachraf9.github.io/anything2gether/assets/og-image.png">
 <meta name="theme-color" content="#0b0d11">
 <link rel="manifest" href="manifest.webmanifest">
-<script src="js/diag.js?v=36ab955f"></script>
+<script src="js/diag.js?v=011feef0"></script>
 <script src="js/installed.js?v=35f89b8a"></script>
 <link rel="icon" type="image/png" sizes="64x64" href="assets/icon-01-5e150412.png">
 <link rel="apple-touch-icon" sizes="192x192" id="app-icon" href="assets/icon-02-02f68231.png">
@@ -1231,13 +1263,6 @@
   /* pseudo : petit volet lisible, même opacité que les autres volets */
   #name-label { display: inline-block; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 2px 10px; color: var(--fg); }
   /* bouton playlist dans le lecteur : couleur du thème, visible au passage de la souris */
-  .plstack { position: absolute; top: 50%; right: 10px; transform: translateY(-50%); z-index: 9; display: flex; flex-direction: column; gap: 8px; opacity: 0; pointer-events: none; transition: opacity .4s ease-in-out; }   /* .4s ease-in-out = même fondu que la barre Plyr */
-  .plstack.on { opacity: 1; pointer-events: auto; }
-  .plstack[hidden] { display: none; }
-  .plbtn { width: 30px; height: 30px; padding: 0; background: transparent; border: 0; color: var(--fg); cursor: pointer; transition: transform .2s ease; }
-  .plbtn:active { transform: scale(.9); }
-  .plbtn svg { width: 30px; height: 30px; display: block; }
-  .plbtn[hidden] { display: none; }
   /* panneau de la file d'attente : volet translucide, animé */
   .qpanel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 14px 40px rgba(0,0,0,.35); padding: 10px; animation: qIn .35s cubic-bezier(.2,.8,.2,1) both; }
   @keyframes qIn { from { opacity: 0; transform: translateY(-8px) scale(.98); } to { opacity: 1; transform: none; } }
@@ -1937,6 +1962,7 @@ html body #intro-box .how-back { position: fixed; top: 10px; inset-inline-end: 1
         <div class="acct-head"><span class="acct-av" id="acct-av" aria-hidden="true"></span><span id="acct-text"></span></div>
         <hr class="acct-hr">
         <button class="acct-item" id="acct-profile" type="button" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg><span data-i18n="h_my_profile">My profile</span></button>
+        <button class="acct-item" id="acct-friends" type="button" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M18 8v6M15 11h6"/></svg><span data-i18n="acct_friends">My friends</span></button>
         <button class="acct-item danger" id="acct-out" type="button" role="menuitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg><span data-i18n="logout">Log out</span></button>
       </div>
     </div>
@@ -2126,7 +2152,6 @@ html body #intro-box .how-back { position: fixed; top: 10px; inset-inline-end: 1
         <div id="yt" hidden></div>
         <div class="shbar" id="shbar" hidden><button class="btn small" id="sh-prev" type="button">▲</button><span id="sh-label"></span><button class="btn small" id="sh-next" type="button">▼</button></div>
         <div class="pctl pctl-cin" id="pctl-cin" hidden><button class="btn small" id="p-cinema" type="button" data-i18n="h_cinema">🎬 Cinema</button></div>
-        <div class="plstack" id="plstack" hidden><button class="plbtn" id="plbtn" type="button" data-i18n-title="pl_title" aria-label="Playlist" title="Playlist"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="7" cy="8" r="1.4" fill="currentColor"/><path d="M10 8h7M7 12h10M7 16h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><button class="plbtn" id="plclear" type="button" data-i18n-title="pl_clear" aria-label="Clear" hidden title="Clear"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
         <div class="pctl" id="pctl" hidden><button class="btn small" id="p-stop" type="button">■ <span data-i18n="pl_stop">Stop</span></button><button class="btn small" id="p-clear" type="button">✕ <span data-i18n="pl_clear">Clear</span></button></div>
 
         <div class="drop" id="drop">
@@ -2192,6 +2217,7 @@ html body #intro-box .how-back { position: fixed; top: 10px; inset-inline-end: 1
         <span class="bw" id="bw" hidden></span>
         <span class="bw" id="send-prog" hidden></span>
         <!-- ordre = importance : choisir une vidéo, plateformes, file d'attente, synchro, jeux, réglages (mobile), thème -->
+        <button class="btn small" id="btn-pl" type="button" data-i18n="pl_title" hidden>Playlist</button>
         <button class="btn small" id="btn-change" type="button" title="Clear" aria-label="Clear">Clear</button>
         <button class="btn small" id="btn-yt" type="button" data-i18n="r_yt">▶ Play from platforms</button>
         <button class="btn small" id="btn-queue" type="button" data-i18n="r_qtitle" hidden>Queue</button>
@@ -2411,7 +2437,7 @@ html body #intro-box .how-back { position: fixed; top: 10px; inset-inline-end: 1
   </div>
 </div>
 <script src="js/i18n-early.js"></script>
-<script src="js/app-1.js?v=1486c76c"></script>
+<script src="js/app-1.js?v=2d704b18"></script>
 
 <script src="js/devpanel.js?v=a380c1eb"></script>
 <script src="js/app-2.js?v=fb714a1d"></script>
@@ -2420,12 +2446,12 @@ html body #intro-box .how-back { position: fixed; top: 10px; inset-inline-end: 1
 <script src="js/wheel.js?v=ac0f65f9"></script>
 <script src="js/games.js?v=64e8448e"></script>
 <script src="js/folio-bridge.js?v=b267ab0b"></script>
-<script src="js/app-3.js?v=5a1c0002"></script>
-<script src="js/ticket.js?v=f7db262c"></script>
+<script src="js/app-3.js?v=f9df84f3"></script>
+<script src="js/ticket.js?v=f093cfb7"></script>
 <script src="js/ask.js?v=dd8e7d6b"></script>
-<script src="js/settings-drawer.js?v=26ebd561"></script>
+<script src="js/settings-drawer.js?v=39031833"></script>
 <script src="js/push.js?v=8b35db33"></script>
-<script src="js/friends.js?v=51fe3ab1"></script>
+<script src="js/friends.js?v=040facb1"></script>
 <script type="module" src="js/app-4-module.js?v=7a94e7ef"></script>
 <style id="namefield-adaptive">
   #home .namefield { width: fit-content; max-width: 100%; flex-wrap: wrap; row-gap: 2px; }
@@ -2805,6 +2831,7 @@ html body #home #cards > .card > button.choose-back.choose-back.wait::after { co
 <script src="js/panel-tabs.js?v=d4e71f4a"></script>
 <script src="js/panel-anim.js?v=11427eb0"></script>
 <script src="js/home-error.js?v=994f633b"></script>
-<script src="js/tour.js?v=30c52ef1"></script>
+<script src="js/tour.js?v=8088c077"></script>
+<script src="js/titles.js?v=8b81f5f9"></script>
 </body>
 </html>

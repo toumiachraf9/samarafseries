@@ -73,7 +73,7 @@
     ambience(!!theme.amb);
     var m = document.querySelector('meta[name="theme-color"]');
     if (m) m.setAttribute("content", c[0]);
-    $("t-prev").style.background = grad;
+    if ($("t-prev")) $("t-prev").style.background = grad;
   }
   function syncUI() {
     $("t-amb").checked = !!theme.amb;
@@ -203,7 +203,7 @@
     try { localStorage.removeItem(WPKEY); } catch (e) {}
     theme.wpId = ""; wpHave = ""; commit(); window.dispatchEvent(new Event("a2g-wallpaper-changed")); say("Image retirée.");
   });
-  $("t-reset").addEventListener("click", function () {
+  if ($("t-reset")) $("t-reset").addEventListener("click", function () {
     theme = JSON.parse(JSON.stringify(DEF)); wp = null; wpHave = "";
     try { localStorage.removeItem(WPKEY); } catch (e) {}
     commit(); window.dispatchEvent(new Event("a2g-wallpaper-changed")); say("Thème d'origine rétabli.");
@@ -217,11 +217,14 @@
     $("tmodal").hidden = true;
     if (opener && opener.focus) { try { opener.focus(); } catch (e) {} }
   }
-  $("btn-theme").addEventListener("click", function () { openTheme(this); });
-  $("home-theme").addEventListener("click", function () { openTheme(this); });
-  $("t-close").addEventListener("click", closeTheme);
-  $("tmodal").addEventListener("click", function (e) { if (e.target === this) closeTheme(); });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("tmodal").hidden) closeTheme(); });
+  // page profil : les réglages sont directement dans la page, sans fenêtre
+  if ($("tmodal")) {
+    $("btn-theme").addEventListener("click", function () { openTheme(this); });
+    $("home-theme").addEventListener("click", function () { openTheme(this); });
+    $("t-close").addEventListener("click", closeTheme);
+    $("tmodal").addEventListener("click", function (e) { if (e.target === this) closeTheme(); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("tmodal").hidden) closeTheme(); });
+  }
 
   // le thème est personnel : il n'est ni envoyé aux amis ni reçu d'eux
   function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
@@ -230,5 +233,5 @@
     reload: function () { load(); apply(); }
   };
 
-  load(); apply();
+  load(); apply(); if (!$("tmodal")) syncUI();
 })();

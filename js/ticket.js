@@ -14,14 +14,18 @@
     each('>*') + '{flex:none}' +
     'html body .mmodal .mmodal-box h2{margin:0;font-size:18px;color:var(--tk-ink)}html body .mmodal .mmodal-box p{margin:0;font-size:14px;color:var(--tk-mute)}' +
     'html body .mmodal .mm-ic{align-self:center;width:46px;height:46px;margin:0;border-radius:15px;display:grid;place-items:center;background:var(--tk-soft)}' +
-    'html body .mmodal .mm-ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}html body .mmodal .mm-ic.danger{color:#ff6b81}' +
+    'html body .mmodal .mm-ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}html body .mmodal .mm-ic.danger{background:var(--tk-soft);color:var(--accent,#f4f5f7)}' +
     'html body .mmodal .mm-opt{background:var(--tk-soft);border:1.5px solid transparent;border-radius:16px;text-align:start}' +
     'html body .mmodal .mm-opt:has(input:checked){border-color:var(--accent,#f4f5f7)}html body .mmodal .mm-opt small{color:var(--tk-mute)}' +
     /* boutons : côte à côte, taille normale */
     'html body .mmodal .mmodal-btns,html body #fr-card .fr-btns,html body #fr-info .fr-btns{display:flex;flex-direction:row;justify-content:center;gap:10px;margin:2px 0 0}' +
     'html body .mmodal .mmodal-btns .btn,html body #fr-card .fr-btns .btn,html body #fr-info .fr-btns .btn{flex:1;width:auto;max-width:170px;min-height:40px;margin:0;padding:8px 10px;border:0;border-radius:13px;background:var(--tk-soft);color:var(--tk-ink);font-family:inherit;font-size:14px;font-weight:600;line-height:1.3;box-shadow:none}' +
     'html body .mmodal .mmodal-btns .btn.primary,html body #fr-card .fr-btns .btn.primary,html body #fr-info .fr-btns .btn.primary{background:var(--accent,#f4f5f7);color:var(--accent-ink,#14161b)}' +
-    'html body #fr-info .fr-btns .btn.danger{background:var(--tk-soft);color:#ff9aa8}' +
+    'html body #fr-info .fr-btns .btn.danger{background:var(--tk-soft);color:var(--tk-ink)}' +
+    /* message d'erreur de l'accueil : même carte que les autres fenêtres, plus de rouge */
+    'html body #home #home-error:not(.is-wait):not(:empty){background:color-mix(in srgb,var(--tc1,#1c1f26) 50%,#1c1f26)!important;border:0!important;border-radius:28px!important;color:#f4f5f7!important;padding:22px 18px 18px!important}' +
+    'html body #home #home-error:not(.is-wait):not(:empty)::before{content:"!";display:grid;place-items:center;width:46px;height:46px;margin:0 auto 12px;border-radius:15px;background:color-mix(in srgb,var(--tc1,#1c1f26) 40%,#333844);color:var(--accent,#f4f5f7);font-size:22px;font-weight:700}' +
+    'html body #home #home-error:not(.is-wait):not(:empty)::after{background:var(--accent,#f4f5f7)!important;color:var(--accent-ink,#14161b)!important;width:170px!important;border-radius:13px!important;padding:10px 0!important}' +
     /* attente « Connexion à la salle » : au milieu de l'écran */
     'html body #fr-wait{align-items:center;background:rgba(4,7,12,.66)}' +
     'html body #fr-wait .fr-ban{flex-direction:column;gap:14px;text-align:center}html body #fr-wait .fr-ban div{flex:none;width:100%}' +
